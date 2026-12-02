@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.48";
+const APP_VER = "0.9.49";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -623,7 +623,7 @@ $("setup").addEventListener("click", e => { if (e.target.closest("[data-back]"))
 const sixOk = (a, b, msg) => { if (!/^\d{6}$/.test(a)) { msg.textContent = "PIN is 6 digits"; return false; } if (a !== b) { msg.textContent = "The two PINs are different"; return false; } return true; };
 async function openForm(id) {
   const f = showForm(id);
-  if (id === "regForm") return;
+  if (id === "regForm") { syncDmy($("rgBday")); return; }
   try { who = await M.api("team"); store.set("mWho", who); } catch (e) { f.querySelector(".msg").textContent = e.message; return; }
   // names are typed (the server no longer lists the team to someone not signed in); this device suggests the ones it knows
   const me = store.get("mUser", ""), ms = who.members || [], known = store.get("mNames", []) || [];
@@ -1274,6 +1274,46 @@ function dmyToIso(s) {
   return mi >= 0 ? `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 }
 const isoToDmy = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? `${+m[3]}/${+m[2]}/${m[1]}` : (s || ""); };
+const isoToDmyPad = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ""); };
+function parseDmyInput(s) {
+  s = String(s || "").trim();
+  let m = /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/.exec(s);
+  if (!m) m = /^(\d{2})(\d{2})(\d{4})$/.exec(s);
+  if (!m) return "";
+  let day = +m[1], mo = +m[2], y = +m[3];
+  if (m[3].length === 2) y += 2000;
+  const d = new Date(y, mo - 1, day);
+  if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day) return "";
+  return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+function syncDmy(nat) { if (nat && nat._dmy) nat._dmy.value = isoToDmyPad(nat.value); }
+function enhanceDates(root) {
+  (root || document).querySelectorAll('input[type="date"]:not(.dmy-nat)').forEach(nat => {
+    const wrap = document.createElement("span"); wrap.className = "dmy-wrap";
+    const txt = document.createElement("input"); txt.type = "text"; txt.className = "dmy-in";
+    txt.inputMode = "numeric"; txt.placeholder = "DD/MM/YYYY"; txt.maxLength = 10; txt.autocomplete = "off";
+    if (nat.getAttribute("aria-label")) txt.setAttribute("aria-label", nat.getAttribute("aria-label"));
+    const cal = document.createElement("span"); cal.className = "dmy-cal"; cal.setAttribute("aria-hidden", "true");
+    cal.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+    nat.parentNode.insertBefore(wrap, nat);
+    nat.classList.add("dmy-nat"); nat.tabIndex = -1;
+    cal.appendChild(nat); wrap.append(txt, cal);
+    nat._dmy = txt; txt.value = isoToDmyPad(nat.value);
+    nat.addEventListener("change", () => { txt.value = isoToDmyPad(nat.value); });
+    txt.addEventListener("input", () => {
+      const v = txt.value.trim();
+      if (!v) { if (nat.value) { nat.value = ""; nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); } return; }
+      const iso = parseDmyInput(v);
+      if (iso && iso !== nat.value) { nat.value = iso; nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+    txt.addEventListener("blur", () => {
+      const v = txt.value.trim();
+      if (!v) { nat.value = ""; return; }
+      const iso = parseDmyInput(v);
+      if (iso) { nat.value = iso; txt.value = isoToDmyPad(iso); } else txt.value = isoToDmyPad(nat.value);
+    });
+  });
+}
 function splitJob(r) {
   if (Array.isArray(r.parts)) return { title: r.name, parts: r.parts.filter(p => p && typeof p === "object") };
   const segs = String(r.name || "").split(" / ");
@@ -1394,7 +1434,7 @@ function bkDetail(id) {
     last ? `<span class="dx-by"><b>${esc(last.by || "Someone")}</b> ${esc((ACT[last.action] || last.action || "").toLowerCase())} <time title="${esc(String(last.at).slice(0, 16).replace("T", " "))}">${esc(relAt(last.at))}</time></span>`
       : made ? `<span class="dx-by">Added ${esc(relAt(made))}</span>` : "");
   const days = many ? `<ol class="dx-days">${w.parts.map((p, k) => `<li><span class="dt-n">${ROMAN(k + 1)}.</span><span>${esc([p.date ? fmtDates([p.date]) : "", p.label].filter(Boolean).join("  ")) || "–"}</span>${links[k] ? linkA(links[k], "dt-link") : ""}</li>`).join("")}</ol>` : "";
-  const rest = links.slice(many ? w.parts.length : 0);
+  const rest = many ? links.slice(w.parts.length) : [];
   return `<div class="dx"><p class="dx-line">${line}<button type="button" class="dx-edit" data-job-edit="${esc(r.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 8.5l3 3"/></svg>Edit</button></p>${days}${rest.length ? `<div class="dx-acts">${rest.map(l => linkA(l, "dt-link")).join("")}</div>` : ""}</div>`;
 }
 function bkToggle(row) {
@@ -1587,7 +1627,7 @@ function wizGo(form, i, first) {
   const msg = form.querySelector(".msg"); if (msg) msg.textContent = "";
   if (w.o.enter) w.o.enter(i);
   if (!first) fx(back ? "close" : "nav");
-  const f = form.querySelector(`[data-wz="${i + 1}"] input:not([type=date]):not([type=checkbox]), [data-wz="${i + 1}"] select, [data-wz="${i + 1}"]:is(input, select)`);
+  const f = form.querySelector(`[data-wz="${i + 1}"] input:not([type=date]):not([type=checkbox]):not(.dmy-in), [data-wz="${i + 1}"] select, [data-wz="${i + 1}"]:is(input, select)`);
   if (f && (matchMedia("(hover: hover)").matches || i === 0 || f.type === "number")) setTimeout(() => f.focus({ preventScroll: true }), first ? 60 : 260);
 }
 // the step a field is on: a check on Save that fails on an earlier step goes back to it
@@ -1605,6 +1645,7 @@ function jfParts() { return [...$("jfParts").querySelectorAll(".jf-part")].map(e
 function jfSetParts(ps) {
   const many = ps.length > 1;
   $("jfParts").innerHTML = ps.map((p, i) => `<div class="jf-part">${many ? `<span class="jf-pn">${ROMAN(i + 1)}.</span>` : ""}<input type="date" value="${esc(p.date || "")}" aria-label="Day ${i + 1}"><input class="jf-pl" value="${esc(p.label || "")}" placeholder="Note, e.g. venue" aria-label="Day ${i + 1} note">${many ? `<button type="button" class="ibtn sm jf-rm" data-i="${i}" aria-label="Remove day ${i + 1}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ""}</div>`).join("");
+  enhanceDates($("jfParts"));
 }
 function jfCats() {
   const st = classicState(), cur = $("jfCat").value || (jf.r ? baseOf(sectionOf(jf.r)) : baseOf(bk.cat || "Event"));
@@ -1777,7 +1818,7 @@ $("jfDrives").addEventListener("click", e => { const b = e.target.closest("[data
 function jfAddDrive() { const d = $("jfDriveNew").value.trim().replace(/\s+/g, " ").toUpperCase(); if (!d || !jf) return; if (d.includes(",")) { $("jfMsg").textContent = "A drive name can't have a comma."; return; } if (!jf.extra.includes(d)) jf.extra.push(d); jf.drives.add(d); $("jfDriveNew").value = ""; jfDrives(); }
 $("jfDriveAdd").addEventListener("click", jfAddDrive);
 $("jfDriveNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); jfAddDrive(); } });
-$("jfAddPart").addEventListener("click", () => { const ps = jfParts(); ps.push({ date: "", label: "" }); jfSetParts(ps); const ds = $("jfParts").querySelectorAll("input[type=date]"); ds[ds.length - 1].focus(); });
+$("jfAddPart").addEventListener("click", () => { const ps = jfParts(); ps.push({ date: "", label: "" }); jfSetParts(ps); const ds = $("jfParts").querySelectorAll(".dmy-in"); ds[ds.length - 1].focus(); });
 $("jfParts").addEventListener("click", e => { const b = e.target.closest(".jf-rm"); if (!b) return; const ps = jfParts(); ps.splice(+b.dataset.i, 1); jfSetParts(ps.length ? ps : [{ date: "", label: "" }]); jfDrives(); });
 $("jfParts").addEventListener("change", () => { if (jf) jfDrives(); });
 $("jfNoteChips").addEventListener("click", e => {
@@ -2026,12 +2067,13 @@ function openShoot(s, onSaved) {
   const ds = datesOf(s).sort();
   $("sfTitle").textContent = s.id ? "Edit shoot" : "New shoot";
   $("sfName").value = s.name || ""; $("sfFrom").value = ds[0] || ""; $("sfTo").value = ds.length > 1 ? ds[ds.length - 1] : "";
+  syncDmy($("sfFrom")); syncDmy($("sfTo"));
   $("sfLoc").value = s.location || ""; $("sfTime").value = timeOf(s); $("sfNotes").value = notesOf(s); $("sfMsg").textContent = "";
   sfType = s.type || "both"; sfCrew = new Set(crewOf(s));
   drawSeg(); drawCrew(); $("sfDel").hidden = !s.id; sheetShow($("shootScrim"));
   if (!s.id) wizOn($("shootForm"), { titles: ["What's the shoot?", "When and where?", "Video or photo?", "Who's going?"],
     check: i => i === 0 && !$("sfName").value.trim() ? ["Fill in the name.", "sfName"] : i === 1 && !$("sfFrom").value ? ["Pick the day.", "sfFrom"] : null,
-    need: b => { $("sfMsg").textContent = b[0]; $(b[1]).focus(); } });
+    need: b => { $("sfMsg").textContent = b[0]; const el = $(b[1]); (el && el._dmy || el).focus(); } });
   else { wizOff($("shootForm")); $("sfName").focus(); }
 }
 function drawSeg() { document.querySelectorAll("#sfType button").forEach(b => b.classList.toggle("on", b.dataset.v === sfType)); }
@@ -3363,8 +3405,8 @@ function festAfterData() {
 }
 function drawFest(s) {
   s = s || festStatus(); const t = s && s.theme, el = $("festNow"); if (!el) return;
-  el.textContent = (simDate() ? "Pretending today is " + s.date + ". " : "") + (!t ? "No festival coming up in the next 14 days." : t.daysLeft ? t.en + " in " + t.daysLeft + " day" + (t.daysLeft > 1 ? "s" : "") + "." : "Today: " + t.en + "!");
-  $("simDate").value = simDate(); $("simBox").hidden = $("simClear").hidden = !isDev();
+  el.textContent = (simDate() ? "Pretending today is " + (isoToDmyPad(s.date) || s.date) + ". " : "") + (!t ? "No festival coming up in the next 14 days." : t.daysLeft ? t.en + " in " + t.daysLeft + " day" + (t.daysLeft > 1 ? "s" : "") + "." : "Today: " + t.en + "!");
+  $("simDate").value = simDate(); syncDmy($("simDate")); $("simBox").hidden = $("simClear").hidden = !isDev();
 }
 $("simDate").addEventListener("change", e => { store.set("mSimDate", e.target.value || ""); festKey = festKeyNow(); scenes(true, true); });
 $("simClear").addEventListener("click", () => { store.set("mSimDate", ""); festKey = festKeyNow(); scenes(true); });
@@ -3566,7 +3608,7 @@ if ("serviceWorker" in navigator && !window.__TAURI__ && (location.protocol === 
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });   // back from the background: look for one
   }).catch(() => {}));
-drawTheme(); themeBar(); drawAI(); drawVoice();
+drawTheme(); themeBar(); drawAI(); drawVoice(); enhanceDates(document);
 // Studio M loading: the beam sweeps the logo, it breathes out, then the PIN screen
 lock();
 setTimeout(() => bootOut($("boot")), 1200);   // one sweep of the beam, then the PIN pad

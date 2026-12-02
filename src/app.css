@@ -1528,3 +1528,15 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 :root:not([data-theme="dark"]) .mbtn::before { background: radial-gradient(closest-side, rgba(255, 160, 80, .14), transparent 70%) }
 .tabs a.on::after { box-shadow: 0 0 4px rgba(244, 128, 32, .5) }
 .tabs a.on svg { filter: none }
+
+/* ---- 0.9.49: detail row width & DD/MM/YYYY date input ---- */
+.page p.dx-line { max-width: none; width: 100% }
+.bk-row:focus-visible { outline-offset: -2px }
+.dmy-wrap { position: relative; display: flex; align-items: center; width: 100% }
+.dmy-in { width: 100%; padding-right: 36px; font-variant-numeric: tabular-nums }
+.dmy-cal { position: absolute; right: 2px; top: 0; bottom: 0; width: 34px; display: grid; place-items: center; color: var(--muted); pointer-events: auto }
+.dmy-cal svg { width: 16px; height: 16px; pointer-events: none }
+.dmy-cal:hover { color: var(--fg) }
+.dmy-nat { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; margin: 0; cursor: pointer; background: transparent }
+.dmy-nat::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer }
+@media (max-width: 599px) { .jf-part .dmy-wrap { grid-row: 1 } }
