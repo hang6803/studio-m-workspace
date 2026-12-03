@@ -494,7 +494,7 @@ window.MCanvas = (function () {
   // go of his animations, so that is him standing still), then no frames at all until he is back. Frames where nothing moved
   // paint nothing; when nothing has moved for half a second (reduced motion, Settings → Animations) it checks 10 times a second.
   let raf = 0, idleT = 0, still = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
   function frame() {
     raf = 0; let moved = false;
     for (const it of live) {
