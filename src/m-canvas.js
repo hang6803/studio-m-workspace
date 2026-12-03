@@ -9,8 +9,8 @@
 // html.away, reduced motion, Settings → Animations) keeps acting on those divs; each frame the canvas reads their computed
 // transform / opacity / colour and paints 小M in that pose. Nothing about his moves is copied here.
 //
-// Used for the always-there 小M only (PIN screen, the 小M button, avatars). Festival / birthday scenes and an outfit (hat or
-// held thing) still use xiaom.js' CSS-3D 小M. Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
+// Used for the always-there 小M (PIN screen, the 小M button, avatars) and all festival outfits. Full-screen celebration
+// scenes (#cele) still use xiaom.js' CSS-3D 小M. Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
 // window.MCanvas is null and the app uses xiaom.js as before; if a canvas can't be set up, that one 小M is swapped for the CSS one.
 window.MCanvas = (function () {
   "use strict";
@@ -158,14 +158,45 @@ window.MCanvas = (function () {
     slab({ w: 92, h: 92, r: 46, depth: 16, z: F + 8, front: WHITE, side: GREY, eye: true, html: eyeFace });
   })();
 
-  // ---------- lightweight single-canvas festival outfits (santa, party, bowl) ----------
+  // ---------- lightweight single-canvas festival outfits ----------
   const TUFT_OK = new Set(["", "zongzi", "ox", "rat", "rabbit", "goat", "monkey", "dog"]);
+  const NO_MOUTH = new Set(["bowl", "orange", "ketupat", "diya", "lotus", "cake"]);
   const OP = {
     santaBody: new Path2D("M34 40 C38 20 54 6 74 8 C86 9 93 17 91 24 C81 20 75 27 77 40 Z"),
     partyCone: new Path2D("M42 41 L60 2 L78 41 Z"),
     partyBand: new Path2D("M54.5 14 L65.5 14 L67.9 19 L52.1 19 Z M48.9 26 L71.1 26 L73.4 31 L46.6 31 Z"),
+    cnyDome: new Path2D("M33 41 C33 24 45 17 60 17 C75 17 87 24 87 41 Z"),
+    cnyRibs: new Path2D("M60 17 V41 M46 20 Q44 30 44 41 M74 20 Q76 30 76 41"),
+    songkok: new Path2D("M34 42 L37 20 Q60 15 83 20 L86 42 Z"),
+    zongzi: new Path2D("M66 33 L90 33 L78 10 Z"),
+    zongziLines: new Path2D("M70 26 L86 26 M78 10 L78 33"),
+    zongziTie: new Path2D("M22 44 L12 40 M22 44 L13 50"),
+    pumpkinStem: new Path2D("M60 12 C59 8 61 5 65 4"),
+    pumpkinEyes: new Path2D("M52 27 L56 22 L58 28 Z M62 28 L64 22 L68 27 Z"),
+    pumpkinMouth: new Path2D("M53 33 L57 35 L60 33 L63 35 L67 33"),
+    orangeLeaf: new Path2D("M60 86 Q66 80 72 84 Q66 88 60 86 Z"),
+    lanternRibs: new Path2D("M110 56 C104 60 104 72 110 76 M110 56 C116 60 116 72 110 76"),
+    ketupat: new Path2D("M60 84 L74 98 L60 112 L46 98 Z"),
+    ketupatWeave: new Path2D("M53 91 L67 105 M67 91 L53 105 M60 84 L60 112 M46 98 L74 98"),
+    ketupatTie: new Path2D("M60 84 Q64 78 66 74 M60 84 Q56 78 58 72"),
+    lotusCenter: new Path2D("M60 82 C66 90 66 100 60 106 C54 100 54 90 60 82 Z"),
+    lotusTip: new Path2D("M60 82 C62 86 62 88 60 90 C58 88 58 86 60 82 Z"),
+    lotusSides: new Path2D("M60 106 C50 104 43 96 43 88 C51 90 57 97 60 106 Z M60 106 C70 104 77 96 77 88 C69 90 63 97 60 106 Z"),
+    lotusVeins: new Path2D("M45 90 C47 92 48 93 49 95 M75 90 C73 92 72 93 71 95"),
+    lotusBase: new Path2D("M42 106 Q60 114 78 106"),
+    flagCres: new Path2D("M6.5 2.2 A3 3 0 1 0 6.5 7.8 A2.4 2.4 0 1 1 6.5 2.2 Z"),
+    diyaFlame: new Path2D("M60 78 C55 86 55 92 60 94 C65 92 65 86 60 78 Z"),
+    diyaCore: new Path2D("M60 86 C58 89 58 92 60 93 C62 92 62 89 60 86 Z"),
+    diyaDish: new Path2D("M42 96 Q60 114 80 96 Q86 94 88 92 Q84 100 78 101 Q60 108 44 99 Z"),
+    diyaTrim: new Path2D("M48 101 Q60 106 72 101"),
+    cakeFlame: new Path2D("M60 69 C56.5 74 56.5 77.5 60 79 C63.5 77.5 63.5 74 60 69 Z"),
+    cakeIcing: new Path2D("M42 98 Q42 92 46 92 H74 Q78 92 78 98 Q74 102 70 98 Q66 103 62 98 Q58 103 54 98 Q50 103 46 98 Q44 101 42 98 Z"),
     bowl: new Path2D("M40 93 H80 Q78 110 60 110 Q42 110 40 93 Z")
   };
+  const pawPart = (x, y, z) => ({ d: 10, tp: 0, ox: x, z, draw: (c, end) => {
+    c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
+    if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
+  } });
   function buildOutfit(parts) {
     const out = [];
     let ord = 1000;
@@ -199,6 +230,45 @@ window.MCanvas = (function () {
         c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 3, 5.5, 0, 7); c.fill();
         if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
       } }
+    ]),
+    cny: buildOutfit([
+      { d: 96, tp: 0, draw: (c, end) => {
+        c.fillStyle = end ? "#141414" : "#323232"; c.fill(OP.cnyDome);
+        if (end) { c.globalAlpha = .3; c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke(OP.cnyRibs); c.globalAlpha = 1; }
+      } },
+      { d: 104, tp: 0, draw: (c, end) => { c.fillStyle = end ? "#262626" : "#323232"; c.beginPath(); c.roundRect(31, 36, 58, 7, 3.5); c.fill(); } },
+      { d: 10, tp: 0, draw: (c, end) => {
+        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 14, 5, 0, 7); c.fill();
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
+      } }
+    ]),
+    songkok: buildOutfit([
+      { d: 84, tp: .3, draw: (c, end) => { c.fillStyle = end ? "#141414" : "#323232"; c.fill(OP.songkok); } }
+    ]),
+    zongzi: buildOutfit([
+      { d: D + 8, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(22, 40, 76, 7, 3.5); c.fill(); } },
+      { d: 4, z: -12, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.zongziTie); } },
+      { d: 24, tp: 0, ox: 78, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.zongzi);
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.zongzi);
+          c.globalAlpha = .6; c.lineWidth = 1.2; c.stroke(OP.zongziLines); c.globalAlpha = 1;
+        }
+      } }
+    ]),
+    pumpkin: buildOutfit([
+      { d: 4, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.lineCap = "round"; c.stroke(OP.pumpkinStem); } },
+      { d: 60, tp: 0, draw: (c, end) => {
+        const drawLob = (cx, cy, rx, ry) => {
+          c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.fill();
+          if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke(); }
+        };
+        drawLob(46, 28, 13, 13); drawLob(74, 28, 13, 13); drawLob(60, 27, 12, 15);
+      } },
+      { d: 0, z: 31, draw: c => {
+        c.fillStyle = "#141414"; c.fill(OP.pumpkinEyes);
+        c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.pumpkinMouth);
+      } }
     ])
   };
   const HOLD_P = {
@@ -217,8 +287,110 @@ window.MCanvas = (function () {
           c.strokeStyle = "#f48020"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(46, 100); c.lineTo(74, 100); c.stroke();
         }
       } },
-      { d: 10, tp: 0, ox: 40, z: F + 22, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(40, 99, 5, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } },
-      { d: 10, tp: 0, ox: 80, z: F + 22, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(80, 99, 5, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } }
+      pawPart(40, 99, F + 22), pawPart(80, 99, F + 22)
+    ]),
+    orange: buildOutfit([
+      { d: 44, tp: 0, z: F + 24, draw: (c, end) => {
+        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 98, 12, 0, 7); c.fill();
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke();
+          c.fillStyle = "#fff"; c.fill(OP.orangeLeaf); c.lineWidth = 1; c.stroke(OP.orangeLeaf);
+          c.globalAlpha = .5; c.beginPath(); c.arc(56, 94, 2, 0, 7); c.fill(); c.globalAlpha = 1;
+        }
+      } },
+      pawPart(46, 99, F + 22), pawPart(74, 99, F + 22)
+    ]),
+    lantern: buildOutfit([
+      { d: 4, z: F + 12, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 88); c.lineTo(110, 50); c.stroke(); } },
+      { d: 34, tp: 0, ox: 110, z: F + 12, draw: (c, end) => {
+        if (end) { c.strokeStyle = "#a3a3a3"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(110, 50); c.lineTo(110, 56); c.stroke(); }
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.ellipse(110, 66, 9, 10, 0, 0, 7); c.fill();
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.2; c.stroke();
+          c.strokeStyle = "#f48020"; c.stroke(OP.lanternRibs);
+          c.lineWidth = 1.5; c.lineCap = "round"; c.beginPath(); c.moveTo(110, 76); c.lineTo(110, 84); c.stroke();
+        }
+      } },
+      pawPart(98, 90, F + 12)
+    ]),
+    ketupat: buildOutfit([
+      { d: 3, z: F + 16, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 2; c.lineCap = "round"; c.stroke(OP.ketupatTie); } },
+      { d: 16, tp: .4, z: F + 16, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.ketupat);
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.ketupat);
+          c.strokeStyle = "#f48020"; c.lineWidth = 1.2; c.stroke(OP.ketupatWeave);
+        }
+      } },
+      pawPart(45, 100, F + 16), pawPart(75, 100, F + 16)
+    ]),
+    lotus: buildOutfit([
+      { d: 14, tp: .2, z: F + 26, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.lotusCenter);
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(OP.lotusCenter); c.fillStyle = "#f48020"; c.fill(OP.lotusTip); }
+      } },
+      { d: 30, tp: 0, z: F + 22, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.lotusSides);
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.lotusSides);
+          c.strokeStyle = "#f48020"; c.lineCap = "round"; c.stroke(OP.lotusVeins);
+        }
+      } },
+      { d: 24, tp: 0, z: F + 20, draw: c => { c.strokeStyle = "#f48020"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.lotusBase); } },
+      pawPart(45, 104, F + 20), pawPart(75, 104, F + 20)
+    ]),
+    flag: buildOutfit([
+      { d: 4, z: F + 12, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 90); c.lineTo(104, 40); c.stroke(); } },
+      { d: 2, ox: 118, z: F + 12, draw: (c, end) => {
+        c.save(); c.translate(104, 40);
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fillRect(0, 0, 30, 18);
+        if (end) {
+          c.fillStyle = "#cc0001";
+          for (let y = 0; y < 17; y += 2.6) c.fillRect(0, y, 30, 1.3);
+          c.fillStyle = "#010066"; c.fillRect(0, 0, 14, 10);
+          c.fillStyle = "#ffcc00"; c.fill(OP.flagCres); c.beginPath(); c.arc(9.6, 5, 1.3, 0, 7); c.fill();
+          c.strokeStyle = "#141414"; c.lineWidth = 1; c.strokeRect(0, 0, 30, 18);
+        }
+        c.restore();
+      } },
+      pawPart(98, 92, F + 12)
+    ]),
+    diya: buildOutfit([
+      { d: 6, tp: 0, z: F + 22, draw: (c, end) => {
+        c.save(); c.translate(0, 10);
+        c.fillStyle = end ? "#f48020" : "#cf6612"; c.fill(OP.diyaFlame);
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(OP.diyaFlame); c.fillStyle = "#fff"; c.fill(OP.diyaCore); }
+        c.restore();
+      } },
+      { d: 16, tp: 0, ox: 62, z: F + 22, draw: (c, end) => {
+        c.save(); c.translate(0, 10);
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.diyaDish);
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.diyaDish);
+          c.strokeStyle = "#f48020"; c.lineWidth = 1.5; c.stroke(OP.diyaTrim);
+        }
+        c.restore();
+      } },
+      pawPart(43, 111, F + 20), pawPart(77, 113, F + 20)
+    ]),
+    cake: buildOutfit([
+      { d: 8, tp: 0, z: F + 24, draw: (c, end) => {
+        c.fillStyle = end ? "#f48020" : "#cf6612"; c.fill(OP.cakeFlame);
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(OP.cakeFlame); }
+      } },
+      { d: 8, tp: 0, z: F + 24, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(58, 79, 4, 13, 1); c.fill();
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(); }
+      } },
+      { d: 56, tp: 0, z: F + 24, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(42, 94, 36, 16, 3); c.fill();
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke();
+          c.fillStyle = "#f48020"; c.fill(OP.cakeIcing);
+          c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.cakeIcing);
+        }
+      } },
+      pawPart(41, 103, F + 22), pawPart(79, 103, F + 22)
     ])
   };
   const supports = (hat, hold) => (!hat || Object.prototype.hasOwnProperty.call(HAT_P, hat)) && (!hold || Object.prototype.hasOwnProperty.call(HOLD_P, hold));
@@ -283,7 +455,7 @@ window.MCanvas = (function () {
     const hs = cs.heart.display === "none" ? 0 : (cs.heart.transform !== "none" ? new DOMMatrix(cs.heart.transform).a : 1);
     const sw = cs.sweat.transform !== "none" ? new DOMMatrix(cs.sweat.transform).f : 0;
     const st = { lid: lidM ? lidM.f : -58, side, pupil: pm && (pm.e || pm.f || pm.a !== 1) ? pm : null, blush: op(cs.blush), brow: op(cs.brow), sweat: op(cs.sweat), sweatY: sw,
-      heart: hs, burst: op(cs.burst), noMouth: it.hold === "bowl" };
+      heart: hs, burst: op(cs.burst), noMouth: NO_MOUTH.has(it.hold) };
     const burstM = st.burst > .01 ? dyn.translate(28, -H / 2 - 22, 0).multiply(tf(cs.burst) || M("translateZ(12px)")) : null;
     const proj = (m, x, y) => { const p = m.transformPoint({ x, y, z: 0, w: 1 }), zz = k * p.z, s = d / Math.max(1, d - zz);
       return [POx + (Ox + k * p.x - POx) * s, POy + (Oy + k * p.y - POy) * s]; };

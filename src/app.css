@@ -1072,8 +1072,8 @@ html { touch-action: pan-x pan-y }
 :is(.bk-rows, .rows, #listRows):has(.m-host) { overflow: visible }
 /* a job opened in place, as in the Apps Script Backup: it unfolds under its name (no box), sharpening out of a blur */
 .bk-det, .bk-det[class] { grid-column: 2 / -2; display: grid; grid-template-rows: 0fr; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0;
-  opacity: 0; filter: blur(6px); transition: grid-template-rows .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, filter .3s, margin .35s cubic-bezier(.2, .8, .2, 1) }
-.bk-row.open > .bk-det { grid-template-rows: 1fr; opacity: 1; filter: none; margin-top: -4px }
+  opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, margin .35s cubic-bezier(.2, .8, .2, 1) }
+.bk-row.open > .bk-det { grid-template-rows: 1fr; opacity: 1; margin-top: -4px }
 .bk-det-in { min-height: 0; overflow: hidden }
 .dx { display: flex; flex-direction: column; gap: 8px; padding: 0 0 2px }
 .dx-line { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6 }
@@ -1117,11 +1117,11 @@ body.on-team .avatar { background: var(--accent); color: var(--accent-ink); box-
 .tm-av.r-admin { background: color-mix(in srgb, var(--fg) 72%, var(--bg)) }
 .tm.me .tm-av { background: var(--accent); color: var(--accent-ink) }
 /* the fold: rows 0fr -> 1fr, so it opens to exactly its own height */
-.tm-edit { display: grid; grid-template-rows: 0fr; margin-top: -14px; opacity: 0; filter: blur(4px); transition: grid-template-rows .5s cubic-bezier(.2, .9, .25, 1), margin-top .5s cubic-bezier(.2, .9, .25, 1), opacity .3s, filter .4s }
+.tm-edit { display: grid; grid-template-rows: 0fr; margin-top: -14px; opacity: 0; transition: grid-template-rows .5s cubic-bezier(.2, .9, .25, 1), margin-top .5s cubic-bezier(.2, .9, .25, 1), opacity .3s }
 .tm-edit-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px }
-.tm.editing .tm-edit { grid-template-rows: 1fr; margin-top: 0; opacity: 1; filter: none }
+.tm.editing .tm-edit { grid-template-rows: 1fr; margin-top: 0; opacity: 1 }
 .tm.editing .tm-edit-in { padding-top: 14px; border-top: 1px solid var(--line-soft, var(--line)); overflow: visible }
-.tm:not(.editing) .tm-edit { visibility: hidden; transition: grid-template-rows .4s cubic-bezier(.4, 0, .2, 1), margin-top .4s cubic-bezier(.4, 0, .2, 1), opacity .2s, filter .3s, visibility 0s .4s }
+.tm:not(.editing) .tm-edit { visibility: hidden; transition: grid-template-rows .4s cubic-bezier(.4, 0, .2, 1), margin-top .4s cubic-bezier(.4, 0, .2, 1), opacity .2s, visibility 0s .4s }
 .te-row { display: flex; flex-direction: column; gap: 6px; margin: 0 }
 .te-l { font-size: 12px; color: var(--muted) }
 .te-bd { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 6px } .te-bd select { padding: 8px 10px; font-size: 14px }
@@ -1168,18 +1168,7 @@ h1, h2, h3, .tm-name b { text-wrap: balance }
 .small, .muted.small { line-height: 1.5 }
 .card > p.muted.small, .setup-card > p.muted { letter-spacing: .005em }
 
-/* 2) every entrance comes into focus as it arrives. Not on touch screens: a moving blur is redrawn from scratch every frame,
-   which is what stuttered on phones, so there the plain versions above (fade and slide only) stay in force */
-@media not all and (pointer: coarse) {
-@keyframes rise { from { opacity: 0; transform: translateY(8px); filter: blur(6px) } }
-@keyframes pop { from { opacity: 0; transform: scale(.94); filter: blur(8px) } }
-@keyframes cardIn { from { opacity: 0; transform: translateY(-8px) scale(.96); filter: blur(8px) } }
-@keyframes vtOut { to { opacity: 0; transform: translateX(-14px); filter: blur(6px) } }
-@keyframes vtIn { from { opacity: 0; transform: translateX(18px); filter: blur(8px) } }
-@keyframes wzin { from { opacity: 0; transform: translateX(28px); filter: blur(6px) } } @keyframes wzback { from { opacity: 0; transform: translateX(-28px); filter: blur(6px) } }
-@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px) scale(.96); filter: blur(6px) } }
-@keyframes fade { from { opacity: 0; filter: blur(4px) } }
-}
+/* 2) entrances stay GPU-composited (transform + opacity only, no per-frame moving blur) */
 /* long lists: only the rows you can see blur in (the rest just fade), so a 300-row list opens as fast as before */
 @keyframes riseLite { from { opacity: 0; transform: translateY(8px) } }
 :is(#listRows, .rows, .bk-rows) > :nth-child(n+25) { animation-name: riseLite }
@@ -1218,8 +1207,8 @@ h1, h2, h3, .tm-name b { text-wrap: balance }
 :root[data-theme="dark"] { --key: rgba(255, 170, 100, .55); --lamp: rgba(255, 200, 150, .5); --bloom: rgba(255, 140, 50, .7);
   --hi: inset 0 1px 0 rgba(255, 236, 214, .14), inset 0 -1px 0 rgba(0, 0, 0, .45);
   --sheen: linear-gradient(180deg, rgba(255, 240, 225, .085), rgba(255, 255, 255, 0) 48%) }
-/* the light layer sits over the whole app and only brightens (soft light): blacks stay black, lit things glow */
-.light { position: fixed; inset: 0; z-index: 27; pointer-events: none; mix-blend-mode: soft-light; overflow: hidden; contain: strict }
+/* the light layer sits behind the page so warm key/lamp glow never forces full-screen soft-light re-blending */
+.light { position: fixed; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: normal; overflow: hidden; contain: strict }
 .light .key { position: absolute; inset: 0; background: radial-gradient(75% 60% at 88% -6%, var(--key), transparent 70%), radial-gradient(60% 45% at 10% 108%, rgba(120, 150, 220, .22), transparent 70%) }
 .light .lamp { position: absolute; left: 0; top: 0; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
   background: radial-gradient(closest-side, var(--lamp), rgba(255, 200, 150, .18) 45%, transparent 100%); opacity: 0; transition: opacity .6s ease;
@@ -1265,9 +1254,8 @@ body.lamp-tap.lamp-off .light .lamp { opacity: 0; transition: opacity .7s ease-o
 /* ---- 0.9.6: on a computer, pop-ups are dialogs in the middle, not drawers. They rise in from a soft blur with a little
    spring and sink back the same way; no grab handle, no drag-to-close. The page behind goes out of focus. ---- */
 @keyframes dlgIn { 0% { opacity: 0; transform: translateY(18px) scale(.94) } 60% { opacity: 1 } 100% { transform: none } }
-@media not all and (pointer: coarse) { @keyframes dlgIn { 0% { opacity: 0; transform: translateY(18px) scale(.94); filter: blur(10px) } 60% { opacity: 1; filter: blur(0) } 100% { transform: none } } }
 @media (min-width: 900px) {
-  .scrim, .scrim[class] { place-items: center; padding: 32px; backdrop-filter: blur(6px) saturate(1.1); -webkit-backdrop-filter: blur(6px) saturate(1.1) }
+  .scrim, .scrim[class] { place-items: center; padding: 32px }
   .scrim > .sheet { max-height: min(84vh, calc(100vh - 64px)); border-radius: var(--r-sheet); border-bottom: 1px solid var(--rim, var(--line));
     padding-top: 22px; padding-bottom: 20px; animation: dlgIn .46s cubic-bezier(.2, 1.16, .32, 1) both; transform-origin: 50% 60% }
   .scrim > .sheet::before { display: none }

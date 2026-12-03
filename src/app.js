@@ -18,7 +18,7 @@ const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Touch screens (phones, tablets): animations move and fade but never blur. A moving blur is redrawn from scratch every frame,
 // which is what made page changes, cards and 小M's jumps stutter on a phone. Computers keep the soft focus.
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const noBlur = frames => TOUCH ? frames.map(f => { const g = Object.assign({}, f); delete g.filter; return g; }) : frames;
+const noBlur = frames => frames.map(f => { const g = Object.assign({}, f); delete g.filter; return g; });
 // a toggle you just turned on gives one jelly wobble (only the one you pressed, not on every redraw)
 document.addEventListener("click", e => { const b = e.target.closest(".seg button, .chips button, .fchip, .te-role button"); if (!b || STILL) return;
   requestAnimationFrame(() => { const el = b.isConnected ? b : null; if (!el || !el.classList.contains("on")) return; el.classList.remove("jel"); void el.offsetWidth; el.classList.add("jel"); el.addEventListener("animationend", () => el.classList.remove("jel"), { once: true }); }); });
@@ -3378,6 +3378,13 @@ function startFestParticles(s, z) {
       if (kind === "petal") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.283); g.fill(); g.restore(); }
       else if (kind === "leaf") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.moveTo(-p.r, 0); g.quadraticCurveTo(0, -p.r * .38, p.r, 0); g.quadraticCurveTo(0, p.r * .38, -p.r, 0); g.fill(); g.restore(); }
       else if (kind === "star") { const tw = Math.sin(p.age / p.life * Math.PI); g.globalAlpha = alpha * tw; g.beginPath(); g.arc(p.x, p.y, p.r * (1 + tw), 0, 6.283); g.fill(); }
+      else if (kind === "lantern") {
+        g.save(); g.translate(p.x + Math.sin(p.t * .02) * 3, p.y);
+        g.beginPath(); g.ellipse(0, 0, p.r, p.r * .85, 0, 0, 6.283); g.fill();
+        g.globalAlpha = alpha * .9; g.fillStyle = "#f2c14e";
+        g.fillRect(-p.r * .45, -p.r * .95, p.r * .9, p.r * .2); g.fillRect(-p.r * .45, p.r * .75, p.r * .9, p.r * .2);
+        g.restore();
+      }
       else { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
     }
     g.globalAlpha = 1;
