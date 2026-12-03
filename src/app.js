@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.49";
+const APP_VER = "0.9.50";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -18,7 +18,7 @@ const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Touch screens (phones, tablets): animations move and fade but never blur. A moving blur is redrawn from scratch every frame,
 // which is what made page changes, cards and 小M's jumps stutter on a phone. Computers keep the soft focus.
 const TOUCH = matchMedia("(pointer: coarse)").matches;
-const noBlur = frames => TOUCH ? frames.map(f => { const g = Object.assign({}, f); delete g.filter; return g; }) : frames;
+const noBlur = frames => frames.map(f => { const g = Object.assign({}, f); delete g.filter; return g; });
 // a toggle you just turned on gives one jelly wobble (only the one you pressed, not on every redraw)
 document.addEventListener("click", e => { const b = e.target.closest(".seg button, .chips button, .fchip, .te-role button"); if (!b || STILL) return;
   requestAnimationFrame(() => { const el = b.isConnected ? b : null; if (!el || !el.classList.contains("on")) return; el.classList.remove("jel"); void el.offsetWidth; el.classList.add("jel"); el.addEventListener("animationend", () => el.classList.remove("jel"), { once: true }); }); });
@@ -3322,15 +3322,114 @@ function festStatus() {
   const people = Object.entries(birthdays || {}).map(([name, birthday]) => ({ name, birthday }));
   return F.status(simDate() || new Date(), { people, me: session.name });
 }
+function startFestParticles(s, z) {
+  const T = window.XiaoMFestTheme, t = s && s.theme, kind = t && T && T.KIND && T.KIND[t.id];
+  if (!kind) return () => {};
+  const lv = T.level(t), down = kind === "snow" || kind === "petal" || kind === "leaf" || kind === "spark" || kind === "dust";
+  const cv = document.createElement("canvas");
+  cv.className = "fest-particles";
+  cv.setAttribute("aria-hidden", "true");
+  cv.style.cssText = `position:fixed;left:0;top:0;width:100%;height:${down ? "52vh" : "100%"};pointer-events:none;opacity:.88;z-index:${z != null ? z : 15}`;
+  document.body.appendChild(cv);
+  const g = cv.getContext("2d"), pal = (T.COLOR && {
+    newyear: ["#f48020", "#ffd166", "#ffffff"], merdeka: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"], malaysiaday: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"],
+    cny: ["#e5383b", "#d62828"], chapgohmei: ["#e5383b", "#f48020"], aidilfitri: ["#f2d16b", "#ffffff", "#5fd39a"], haji: ["#f2d16b", "#ffffff", "#5fd3c0"],
+    wesak: ["#f7c6d9", "#ffffff", "#f2a541"], duanwu: ["#6bab3f", "#a7c957", "#4c9a2a"], midautumn: ["#f2d59a", "#ffe8b8", "#f48020"],
+    deepavali: ["#ff9933", "#ffcc66", "#ff6b3d"], dongzhi: ["#ffffff", "#ffd6e0", "#ffe9c7"], christmas: ["#ffffff", "#e9f2f8"],
+    qingming: ["#9e9e9e"], zhongyuan: ["#9e9e9e"]
+  }[t.id]) || ["#ffffff"];
+  const BASE = { spark: 12, lantern: 7, star: 16, petal: 12, leaf: 9, glow: 14, ember: 16, bubble: 8, snow: 26, dust: 8 };
+  const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
+  let W = 0, H = 0, list = [], raf = 0, alive = true, last = 0;
+  const away = () => document.hidden || document.documentElement.classList.contains("away");
+  function spawn(fresh) {
+    const p = { c: pick(pal), x: rnd(0, W), y: 0, t: rnd(0, 1000) };
+    const up = !down && kind !== "star";
+    p.y = fresh ? rnd(0, H) : (up ? H + 20 : -16);
+    if (kind === "snow") { p.r = rnd(1.2, 3.2); p.vy = rnd(.45, 1.25); p.vx = rnd(-.3, .3); p.o = rnd(.35, .85); }
+    else if (kind === "dust") { p.r = rnd(.8, 1.8); p.vy = rnd(.16, .4); p.vx = rnd(-.1, .1); p.o = rnd(.15, .35); }
+    else if (kind === "petal") { p.r = rnd(4, 6.5); p.vy = rnd(.6, 1.3); p.vx = rnd(-.5, .5); p.o = rnd(.45, .8); p.rot = rnd(0, 6.3); p.vr = rnd(-.04, .04); }
+    else if (kind === "leaf") { p.r = rnd(6, 10); p.vy = rnd(.7, 1.4); p.vx = rnd(-.6, .6); p.o = rnd(.4, .7); p.rot = rnd(0, 6.3); p.vr = rnd(-.05, .05); }
+    else if (kind === "star") { p.r = rnd(1, 2.4); p.vy = 0; p.vx = 0; p.o = rnd(.4, .9); p.y = rnd(0, H); p.life = rnd(120, 300); p.age = fresh ? rnd(0, p.life) : 0; }
+    else if (kind === "spark") { p.r = rnd(1.2, 2.5); p.vy = rnd(.4, .9); p.vx = rnd(-.25, .25); p.o = rnd(.35, .8); }
+    else { p.r = kind === "lantern" ? rnd(5, 9) : rnd(1.5, 4.5); p.vy = -rnd(.3, .7); p.vx = rnd(-.16, .16); p.o = rnd(.45, .85); }
+    return p;
+  }
+  function size() {
+    const b = cv.getBoundingClientRect();
+    W = Math.max(1, Math.round(b.width)); H = Math.max(1, Math.round(b.height));
+    cv.width = W; cv.height = H;   // DPR=1: soft ambient particles, 4x fewer pixels than 2x Retina
+    const area = (W * H) / (1280 * (down ? 416 : 800));
+    let want = Math.round((BASE[kind] || 12) * [0, .45, .7, 1][lv] * Math.min(1.3, Math.max(.45, area)));
+    if (t.kind === "quiet") want = Math.round((BASE[kind] || 8) * .5);
+    list = list.slice(0, want);
+    while (list.length < want) list.push(spawn(true));
+    if (STILL) paint();
+  }
+  function paint() {
+    g.clearRect(0, 0, W, H);
+    const fStart = H * .32, fSpan = Math.max(1, H - fStart);
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      let alpha = p.o;
+      if (down && p.y > fStart) alpha *= Math.max(0, 1 - Math.pow((p.y - fStart) / fSpan, 1.5));
+      if (alpha < .01) continue;
+      g.globalAlpha = alpha; g.fillStyle = p.c;
+      if (kind === "petal") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.283); g.fill(); g.restore(); }
+      else if (kind === "leaf") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.moveTo(-p.r, 0); g.quadraticCurveTo(0, -p.r * .38, p.r, 0); g.quadraticCurveTo(0, p.r * .38, -p.r, 0); g.fill(); g.restore(); }
+      else if (kind === "star") { const tw = Math.sin(p.age / p.life * Math.PI); g.globalAlpha = alpha * tw; g.beginPath(); g.arc(p.x, p.y, p.r * (1 + tw), 0, 6.283); g.fill(); }
+      else if (kind === "lantern") {
+        g.save(); g.translate(p.x + Math.sin(p.t * .02) * 3, p.y);
+        g.beginPath(); g.ellipse(0, 0, p.r, p.r * .85, 0, 0, 6.283); g.fill();
+        g.globalAlpha = alpha * .9; g.fillStyle = "#f2c14e";
+        g.fillRect(-p.r * .45, -p.r * .95, p.r * .9, p.r * .2); g.fillRect(-p.r * .45, p.r * .75, p.r * .9, p.r * .2);
+        g.restore();
+      }
+      else { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+  function step(now) {
+    raf = 0;
+    if (!alive || away()) return;
+    if (now - last >= 32) {   // ~30 fps cap
+      last = now;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i]; p.t++;
+        if (kind === "star") { if (++p.age > p.life) list[i] = spawn(false); continue; }
+        p.x += p.vx + (kind === "snow" || kind === "petal" || kind === "leaf" ? Math.sin(p.t * .03) * .45 : 0);
+        p.y += p.vy;
+        if (p.rot != null) p.rot += p.vr;
+        if (p.y > H + 20 || p.y < -24 || p.x < -24 || p.x > W + 24) list[i] = spawn(false);
+      }
+      paint();
+    }
+    raf = requestAnimationFrame(step);
+  }
+  const wake = () => { if (alive && !STILL && !away() && !raf) raf = requestAnimationFrame(step); };
+  const mo = new MutationObserver(wake);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  size();
+  addEventListener("resize", size); document.addEventListener("visibilitychange", wake); addEventListener("focus", wake);
+  if (!STILL && !away()) raf = requestAnimationFrame(step);
+  let fadeT = 0, endT = 0;
+  if (lv < 3) { cv.style.transition = "opacity 2s ease"; fadeT = setTimeout(() => { cv.style.opacity = "0"; endT = setTimeout(stop, 2100); }, 8000); }
+  return stop;
+  function stop() {
+    clearTimeout(fadeT); clearTimeout(endT); alive = false; cancelAnimationFrame(raf); raf = 0;
+    mo.disconnect(); removeEventListener("resize", size); document.removeEventListener("visibilitychange", wake); removeEventListener("focus", wake);
+    cv.remove();
+  }
+}
 function scenes(on, replay) {
   clearTimeout(FX.wait); FX.stop(); FX.stop = () => {}; clearTimeout(FX.t);
   const T = window.XiaoMFestTheme;
   if (!on) { if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) Pet.wear(face(false)); return; }
   const s = festStatus(); if (!s || !T) return;
   T.apply(s);
-  FX.stop = T.particles(s, { z: 15 });   // above the page, below menus (20), 小M (26) and sheets
+  FX.stop = startFestParticles(s, 15);   // above the page, below menus (20), 小M (26) and sheets
   const [hat, hold] = T.outfit(s);
-  if (X) Pet.wear(hat || hold ? X.camSVG(hat, hold, "M") : face(false));
+  if (X) Pet.wear(hat || hold ? (MC && MC.supports(hat, hold) ? MC.html(false, "M", hat, hold) : X.camSVG(hat, hold, "M")) : face(false));
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
   if (c && (replay || C.shouldPlay(c))) { C.markPlayed(c); celebrate(c); }
