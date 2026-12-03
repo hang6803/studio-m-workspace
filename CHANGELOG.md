@@ -1,5 +1,6 @@
 # Changelog
 
+- 0.9.55 — Soften the pointer ambient glow so no harsh circular halo appears behind the sidebar or cards, unify 小M's standing foot height on card and sheet borders across desktop and phone, fix the viewport lift offset that displaced 小M on Team and Drives cards, and perch 小M cleanly on the first job card in Drive and Editor views without overlapping group headings or tools.
 - 0.9.54 — Fix 3D clipping, center blades and Z-sorting bleed-through across all full-screen festival and birthday celebration scenes, move hats cleanly in front of 小M's forehead, smooth out 小M's feet, lower the Halloween pumpkin stem clear of his eye, and size the Halloween banner pill to fit its text.
 - 0.9.53 — Redesign all festival hats and held props on 小M's canvas with clean 3D shading, crisp outlines and proper depth ordering (fixing the grey tapered slices, center slit and forehead clipping), stop mouse movement from invalidating root CSS variables on every frame, drop the full-screen SVG noise filter, and keep Mac update notifications visible after unlock.
 - 0.9.52 — Feather wide celebration clouds and puffs with an elliptical radial gradient so their top and bottom edges stay completely soft.

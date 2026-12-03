@@ -907,9 +907,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 /* 小M standing on the page's main panel (as on the Backup page), and his own layer in page transitions */
 .m-seat { position: relative; height: 0; z-index: 6; pointer-events: none }
 .cal-box > .m-seat { position: absolute; left: 0; right: 0; top: 0 }
-.cal-box > .m-seat .mbtn.perched { bottom: -3px }   /* feet on the edge, not on the weekday row */
-.mbtn.perched { position: absolute; left: auto; top: auto; right: 18px; bottom: -14px; pointer-events: auto }
-@media (max-width: 899px) { .mbtn.perched { right: 10px; bottom: -11px } }
+.cal-box > .m-seat .mbtn.perched { bottom: -5px }   /* feet on the edge, not on the weekday row */
+.mbtn.perched { position: absolute; left: auto; top: auto; right: 18px; bottom: -5px; pointer-events: auto }
+@media (max-width: 899px) { .mbtn.perched, .cal-box > .m-seat .mbtn.perched, .m-host > .m-seat .mbtn.perched { right: 10px; bottom: -4px } }
 .mbtn { view-transition-name: mpet }
 ::view-transition-old(mpet) { display: none }
 ::view-transition-new(mpet) { animation: none }
@@ -1006,9 +1006,9 @@ html { touch-action: pan-x pan-y }
 /* sitting on a pop-up's top edge */
 .mbtn.on-sheet { position: fixed; right: auto; bottom: auto; z-index: 32; width: 60px; height: 60px }
 /* the card he stands on lets him stand above its edge */
-.m-host { overflow: visible !important }
+.m-host { overflow: visible !important; z-index: 4 }
 .m-host > .m-seat { position: absolute; left: 0; right: 0; top: 0; height: 0 }
-.m-host > .m-seat .mbtn.perched { bottom: -3px }
+.m-host > .m-seat .mbtn.perched { bottom: -5px }
 /* 小M in space (Home): floating in the graph, swimming when you turn it */
 .mbtn.space { position: absolute; left: 0; top: 0; right: auto; bottom: auto; z-index: 2; pointer-events: auto; will-change: translate, rotate, scale }
 .mbtn.space .pet-face { animation: mFloat 5.2s ease-in-out infinite }
@@ -1207,12 +1207,13 @@ h1, h2, h3, .tm-name b { text-wrap: balance }
   --sheen: linear-gradient(180deg, rgba(255, 240, 225, .085), rgba(255, 255, 255, 0) 48%) }
 /* the light layer sits behind the page so warm key/lamp glow never forces full-screen soft-light re-blending */
 .light { position: fixed; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: normal; overflow: hidden; contain: strict }
-.light .key { position: absolute; inset: 0; background: radial-gradient(75% 60% at 88% -6%, var(--key), transparent 70%), radial-gradient(60% 45% at 10% 108%, rgba(120, 150, 220, .22), transparent 70%) }
-.light .lamp { position: absolute; left: 0; top: 0; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
-  background: radial-gradient(closest-side, var(--lamp), rgba(255, 200, 150, .18) 45%, transparent 100%); opacity: 0; transition: opacity .6s ease;
+.light .key { position: absolute; inset: 0; background: radial-gradient(75% 60% at 88% -6%, var(--key), transparent 70%), radial-gradient(60% 45% at 10% 108%, rgba(120, 150, 220, .05), transparent 70%) }
+.light .lamp { position: absolute; left: 0; top: 0; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--lamp) 0%, color-mix(in srgb, var(--lamp) 48%, transparent) 28%, color-mix(in srgb, var(--lamp) 15%, transparent) 56%, color-mix(in srgb, var(--lamp) 3%, transparent) 80%, transparent 100%);
+  opacity: 0; transition: opacity .6s ease;
   transform: translate3d(var(--mx, 50vw), var(--my, 40vh), 0); will-change: transform }
 body.lamp-on .light .lamp { opacity: 1 }
-body.lamp-tap .light .lamp { width: 420px; height: 420px; margin: -210px 0 0 -210px; opacity: 1; transition: opacity .08s }
+body.lamp-tap .light .lamp { width: 560px; height: 560px; margin: -280px 0 0 -280px; opacity: 1; transition: opacity .08s }
 body.lamp-tap.lamp-off .light .lamp { opacity: 0; transition: opacity .7s ease-out }
 :root:not([data-theme="dark"]) .light { opacity: .7 }
 
@@ -1474,7 +1475,7 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
   --d1: 0 1px 2px rgba(20, 18, 14, .04), 0 2px 6px -2px rgba(20, 18, 14, .06);
   --d2: 0 1px 2px rgba(20, 18, 14, .05), 0 8px 20px -10px rgba(20, 18, 14, .1);
   --glow-a: rgba(244, 128, 32, .04); --glow-b: transparent;
-  --key: rgba(255, 196, 140, .16); --lamp: rgba(255, 214, 170, .22); --bloom: rgba(244, 128, 32, .32);
+  --key: rgba(255, 196, 140, .08); --lamp: rgba(255, 185, 120, .055); --bloom: rgba(244, 128, 32, .32);
   --vignette: radial-gradient(120% 90% at 50% 40%, transparent 65%, rgba(60, 40, 20, .025));
 }
 :root[data-theme="dark"] {
@@ -1488,7 +1489,7 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
   --d1: 0 1px 2px rgba(0, 0, 0, .22), 0 4px 10px -4px rgba(0, 0, 0, .35);
   --d2: 0 1px 2px rgba(0, 0, 0, .25), 0 10px 24px -10px rgba(0, 0, 0, .45);
   --glow-a: rgba(244, 128, 32, .035); --glow-b: transparent;
-  --key: rgba(255, 185, 130, .14); --lamp: rgba(255, 205, 160, .18); --bloom: rgba(244, 128, 32, .38);
+  --key: rgba(255, 185, 130, .065); --lamp: rgba(255, 196, 145, .04); --bloom: rgba(244, 128, 32, .38);
   --vignette: radial-gradient(120% 90% at 50% 40%, transparent 62%, rgba(0, 0, 0, .28));
 }
 
