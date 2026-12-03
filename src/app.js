@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.50";
+const APP_VER = "0.9.51";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -2854,8 +2854,10 @@ function awaySync(e) {
   const on = document.hidden ? true : back ? false : t === "pointerout" ? !e.relatedTarget && !document.hasFocus() : !document.hasFocus();
   if (on === AWAY.on) return; AWAY.on = on;
   document.documentElement.classList.toggle("away", on);
-  space.away(on);
-  if (graph) { if (on) graph.stop(); else if (session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start(); }
+  if (!document.documentElement.classList.contains("cele-open")) {
+    space.away(on);
+    if (graph) { if (on) graph.stop(); else if (session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start(); }
+  }
 }
 addEventListener("blur", awaySync); addEventListener("focus", awaySync); document.addEventListener("visibilitychange", awaySync); awaySync();
 ["pointermove", "pointerdown", "keydown"].forEach(t => addEventListener(t, e => { if (AWAY.on) awaySync(e); }, { capture: true, passive: true }));
@@ -3341,7 +3343,7 @@ function startFestParticles(s, z) {
   const BASE = { spark: 12, lantern: 7, star: 16, petal: 12, leaf: 9, glow: 14, ember: 16, bubble: 8, snow: 26, dust: 8 };
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
   let W = 0, H = 0, list = [], raf = 0, alive = true, last = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
   function spawn(fresh) {
     const p = { c: pick(pal), x: rnd(0, W), y: 0, t: rnd(0, 1000) };
     const up = !down && kind !== "star";
@@ -3434,9 +3436,62 @@ function scenes(on, replay) {
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
   if (c && (replay || C.shouldPlay(c))) { C.markPlayed(c); celebrate(c); }
 }
+function celeOptimize(stage) {
+  if (!stage) return;
+  const kOf = s => { const m = (s.style.transform || "").match(/scale[XY]\(([0-9.]+)\)/); return m ? parseFloat(m[1]) : 1; };
+  const isRim = sib => {
+    if (!sib) return false;
+    const ch = [...sib.children].filter(c => c.classList.contains("slice"));
+    return ch.length >= 8 && ch.every(c => (c.style.transform || "").includes("rotateY(90deg)"));
+  };
+  stage.querySelectorAll("div").forEach(el => {
+    const slices = [...el.children].filter(ch => ch.classList.contains("slice"));
+    if (slices.length < 4) return;
+    const t0 = slices[0].style.transform || "";
+    const inBody = el.parentElement && el.parentElement.classList.contains("cm-body");
+    const plainSlab = slices.every(s => { const tr = s.style.transform || ""; return tr.includes("translateZ(") && !/rotateY\(|scale[XY]\(/.test(tr); });
+    if (inBody && plainSlab && (isRim(el.nextElementSibling) || isRim(el.previousElementSibling))) {
+      slices.slice(1, -1).forEach(s => s.remove());
+      return;
+    }
+    if (inBody && t0.includes("rotateX(90deg)")) return;
+    const zSlices = slices.filter(s => { const tr = s.style.transform || ""; return tr.includes("translateZ(") && !tr.includes("rotateY("); });
+    if (zSlices.length >= 6) {
+      zSlices.forEach(s => { if (s.style.filter) s.style.filter = ""; });
+      const last = zSlices.length - 1, mid = Math.round(last / 2);
+      const tapered = kOf(zSlices[0]) < .9 || kOf(zSlices[last]) < .9;
+      if (!tapered) {
+        if (zSlices.length > 7) {
+          const keep = new Set([0, mid, last]);
+          for (let k = 1; k < 6; k++) keep.add(Math.round(k * last / 6));
+          zSlices.forEach((s, i) => { if (!keep.has(i)) s.remove(); });
+        }
+      } else {
+        const keep = new Set([0, mid, last]);
+        let prevK = kOf(zSlices[mid]);
+        for (let i = mid + 1; i < last; i++) { const k = kOf(zSlices[i]); if (Math.abs(prevK - k) >= .14) { keep.add(i); prevK = k; } }
+        if (inBody) {
+          prevK = kOf(zSlices[mid]);
+          for (let i = mid - 1; i > 0; i--) { const k = kOf(zSlices[i]); if (Math.abs(prevK - k) >= .28) { keep.add(i); prevK = k; } }
+        }
+        zSlices.forEach((s, i) => { if (!keep.has(i)) s.remove(); });
+      }
+    }
+  });
+}
+function celeResumeBg() {
+  document.documentElement.classList.remove("cele-open");
+  if (!AWAY.on) {
+    space.away(false);
+    if (graph && session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start();
+  }
+}
 function celebrate(c) {
   clearTimeout(FX.out);
-  $("celeStage").innerHTML = c.html || ""; $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  $("celeStage").innerHTML = c.html || "";
+  celeOptimize($("celeStage"));
+  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  document.documentElement.classList.add("cele-open"); space.away(true); if (graph) graph.stop();
   const el = $("cele"); el.classList.remove("out"); el.hidden = false;
   if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   if (!c.html) mood("happy");
@@ -3455,7 +3510,7 @@ function celeTone() {
   const el = $("cele"), st = $("celeStage"); el.style.removeProperty("--cele-bg"); if (el.hidden || !st.firstChild) return;
   const W = innerWidth, H = innerHeight, cols = v => (v.match(/rgba?\([^)]+\)/g) || []).filter(c => !/,\s*0\)$/.test(c));
   let hi = null, lo = null;
-  st.querySelectorAll("*").forEach(n => {
+  st.querySelectorAll(".flat").forEach(n => {
     const r = n.getBoundingClientRect(); if (r.width < W * .8 || r.height < 8) return;
     const cs = getComputedStyle(n), img = cs.backgroundImage, c = /linear-gradient/.test(img) ? cols(img) : cs.backgroundColor && !/rgba\(.*,\s*0\)|transparent/.test(cs.backgroundColor) ? [cs.backgroundColor] : [];
     if (!c.length) return;
@@ -3471,7 +3526,7 @@ function celeTone() {
   // and that made Hang's boat scene stutter on the phone. A phone gets none at all: there the scene's sky and sea already
   // reach past the screen's sides, and its top and bottom meet the same colour
   const moving = n => n.closest(".m25") || (() => { for (let e = n; e && e !== st; e = e.parentElement) if (e.getAnimations().length) return true; return false; })();
-  st.querySelectorAll("*").forEach(n => { const r = n.getBoundingClientRect(), side = r.width > boxW * 1.02 && r.height > 8 && (r.left > 1 || r.right < W - 1), v = vert(n);
+  st.querySelectorAll(".flat").forEach(n => { const r = n.getBoundingClientRect(), side = r.width > boxW * 1.02 && r.height > 8 && (r.left > 1 || r.right < W - 1), v = vert(n);
     if (TOUCH || (!side && !v) || !(n.style.background || n.style.backgroundImage || /background/.test(n.getAttribute("style") || "")) || moving(n)) return;
     const m = [side ? X : "", v].filter(Boolean);
     n.style.webkitMaskImage = n.style.maskImage = m.join(", ");
@@ -3485,8 +3540,8 @@ function celeClose(now) {
   if (now) clearTimeout(FX.out);
   if (el.hidden) return;
   if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop();
-  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; return; }
-  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; }, 350);
+  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; celeResumeBg(); return; }
+  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; celeResumeBg(); }, 350);
 }
 $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });
