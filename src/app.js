@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.52";
+const APP_VER = "0.9.53";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -25,9 +25,9 @@ document.addEventListener("click", e => { const b = e.target.closest(".seg butto
 // The lamp: with a mouse it follows the pointer and lights whatever is under it; with a finger it flashes where you
 // touch and fades. Only the layer's position changes (a transform), so it costs nothing to repaint.
 (() => {
-  const R = document.documentElement.style; let q = 0, x = 0, y = 0, off = 0;
-  const put = () => { q = 0; R.setProperty("--mx", x + "px"); R.setProperty("--my", y + "px"); };
-  addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; x = e.clientX; y = e.clientY; document.body.classList.add("lamp-on"); if (!q) q = requestAnimationFrame(put); }, { passive: true });
+  const lamp = document.querySelector(".light .lamp"); let q = 0, x = 0, y = 0, off = 0;
+  const put = () => { q = 0; if (lamp) lamp.style.transform = `translate3d(${x}px,${y}px,0)`; };
+  addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || (typeof AWAY !== "undefined" && AWAY.on)) return; x = e.clientX; y = e.clientY; document.body.classList.add("lamp-on"); if (!q) q = requestAnimationFrame(put); }, { passive: true });
   document.addEventListener("mouseleave", () => document.body.classList.remove("lamp-on"));
   addEventListener("pointerdown", e => { if (e.pointerType === "mouse" || STILL) return; x = e.clientX; y = e.clientY; put();
     const b = document.body.classList; b.remove("lamp-off"); b.add("lamp-tap"); clearTimeout(off);
@@ -232,7 +232,7 @@ function toast(text, label, fn) {
   const t = $("toast"); t.textContent = text;
   if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
   if (/^(Couldn't|Can't|Failed|Error|No connection)|failed|not saved/i.test(text)) fx("err");
-  t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, label ? 5000 : 2400); }
+  t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, label ? 10000 : 2400); }
 function range(from, to) {   // every day from..to (max 31), as YYYY-MM-DD
   const a = parseYmd(from), b = parseYmd(to || from); if (!a || !b || b < a) return a ? [from] : [];
   const out = []; for (const d = new Date(a); d <= b && out.length < 31; d.setDate(d.getDate() + 1)) out.push(ymd(d));
@@ -691,6 +691,7 @@ function unlock() {
   if (!location.hash || location.hash === "#/") history.replaceState(null, "", "#/home");
   const loaded = graph ? holdBoot() : () => {};
   showM(); drawAll(); render(true); refresh().then(() => { loaded(); takeShare(); });   // festivals / birthdays start once the first refresh brings the birthdays (festAfterData)
+  if (updFound) setTimeout(() => { if (updFound && !$("shell").hidden) toast(`M Workspace ${updFound.version} is ready`, "Update", updInstall); }, 1200);
 }
 // the 3D graph is made the first time a computer-sized Home needs it; on a phone Home is Ask M and the graph is never built
 function makeGraph() {
