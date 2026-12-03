@@ -80,7 +80,7 @@ window.MCanvas = (function () {
     c.lineCap = "round";
     if (st.brow > .01) { c.globalAlpha = st.brow; c.strokeStyle = "#141414"; c.lineWidth = 2.6; c.stroke(PATH.brow); c.globalAlpha = 1; }
     if (st.sweat > .01) { c.save(); c.globalAlpha = st.sweat; c.translate(0, st.sweatY); c.fillStyle = "#fff"; c.fill(PATH.sweat); c.restore(); }
-    c.strokeStyle = "#141414"; c.lineWidth = 2.2; c.stroke(PATH.mouth);
+    if (!st.noMouth) { c.strokeStyle = "#141414"; c.lineWidth = 2.2; c.stroke(PATH.mouth); }
     c.restore();
   }
   // the back: the camera's screen with its heart (scr-rec / scr-num aren't used by the app's own 小M)
@@ -158,6 +158,71 @@ window.MCanvas = (function () {
     slab({ w: 92, h: 92, r: 46, depth: 16, z: F + 8, front: WHITE, side: GREY, eye: true, html: eyeFace });
   })();
 
+  // ---------- lightweight single-canvas festival outfits (santa, party, bowl) ----------
+  const TUFT_OK = new Set(["", "zongzi", "ox", "rat", "rabbit", "goat", "monkey", "dog"]);
+  const OP = {
+    santaBody: new Path2D("M34 40 C38 20 54 6 74 8 C86 9 93 17 91 24 C81 20 75 27 77 40 Z"),
+    partyCone: new Path2D("M42 41 L60 2 L78 41 Z"),
+    partyBand: new Path2D("M54.5 14 L65.5 14 L67.9 19 L52.1 19 Z M48.9 26 L71.1 26 L73.4 31 L46.6 31 Z"),
+    bowl: new Path2D("M40 93 H80 Q78 110 60 110 Q42 110 40 93 Z")
+  };
+  function buildOutfit(parts) {
+    const out = [];
+    let ord = 1000;
+    const OSTEP = 8;
+    parts.forEach(p => {
+      const d = p.d || 0, z = p.z || 0, tp = p.tp != null ? p.tp : 1, ox = p.ox != null ? p.ox : 60;
+      const n = d ? Math.max(2, Math.round(d / OSTEP)) : 0;
+      for (let i = 0; i <= n; i++) {
+        const zz = n ? -d / 2 + d * i / n : 0, t = n ? zz / (d / 2) : 0, k = Math.max(.04, tp + (1 - tp) * Math.sqrt(Math.max(0, 1 - t * t)));
+        const end = i === 0 || i === n;
+        const m = M().translate(-130, -160, z + zz).multiply(about(M().scale(k, 1, 1), (ox + 5) * 2, 130, 0));
+        out.push({ layer: "b", m, w: 260, h: 260, ord: ord++, draw: c => {
+          c.save(); c.scale(2, 2); c.translate(5, 10);
+          p.draw(c, end);
+          c.restore();
+        } });
+      }
+    });
+    return out;
+  }
+  const HAT_P = {
+    santa: buildOutfit([
+      { d: 72, tp: 0, ox: 56, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.santaBody); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.santaBody); } } },
+      { d: 100, tp: .25, ox: 60, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(29, 34, 62, 11, 5.5); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } },
+      { d: 12, tp: 0, ox: 92, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(92, 24, 6, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } }
+    ]),
+    party: buildOutfit([
+      { d: 40, tp: 0, ox: 60, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.partyCone);
+        if (end) { c.fillStyle = "#f48020"; c.fill(OP.partyBand); c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.partyCone); }
+        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 3, 5.5, 0, 7); c.fill();
+        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
+      } }
+    ])
+  };
+  const HOLD_P = {
+    bowl: buildOutfit([
+      { d: 10, z: F + 24, draw: (c, end) => {
+        [[52, 91, "#fff"], [60, 88, "#f48020"], [68, 91, "#fff"]].forEach(([x, y, col]) => {
+          c.fillStyle = end ? col : (col === "#fff" ? "#dcdcdc" : "#cf6612");
+          c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
+          if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.2; c.stroke(); }
+        });
+      } },
+      { d: 56, tp: 0, z: F + 24, draw: (c, end) => {
+        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.bowl);
+        if (end) {
+          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.bowl);
+          c.strokeStyle = "#f48020"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(46, 100); c.lineTo(74, 100); c.stroke();
+        }
+      } },
+      { d: 10, tp: 0, ox: 40, z: F + 22, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(40, 99, 5, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } },
+      { d: 10, tp: 0, ox: 80, z: F + 22, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(80, 99, 5, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } }
+    ])
+  };
+  const supports = (hat, hold) => (!hat || Object.prototype.hasOwnProperty.call(HAT_P, hat)) && (!hold || Object.prototype.hasOwnProperty.call(HOLD_P, hold));
+
   // ---------- the HTML the app puts in place of xiaom.js' camSVG ----------
   // the flat overlay (zzz / ? / confetti) is xiaom.js' own: taken from one CSS 小M, once
   let OVER = "";
@@ -169,8 +234,9 @@ window.MCanvas = (function () {
     '<div class="abs cm-eyeside-s" style="--eye-s:#dcdcdc;background:#dcdcdc"></div><div class="abs cm-pupil"></div><div class="abs cm-lid"></div>' +
     '<div class="abs scr-heart"></div></div></div></div></div></div></div>';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  function html(back, label) {
-    return '<div class="cam-svg m25s m25 mc' + (back ? " cam-back" : "") + '" role="img" aria-label="' + esc(label || (back ? "M, seen from behind" : "M")) + '">' +
+  function html(back, label, hat, hold) {
+    const attrs = (hat && HAT_P[hat] ? ' data-hat="' + esc(hat) + '"' : "") + (hold && HOLD_P[hold] ? ' data-hold="' + esc(hold) + '"' : "");
+    return '<div class="cam-svg m25s m25 mc' + (back ? " cam-back" : "") + '"' + attrs + ' role="img" aria-label="' + esc(label || (back ? "M, seen from behind" : "M")) + '">' +
       '<canvas class="mc-cv" aria-hidden="true"></canvas>' + SKEL + OVER + "</div>";
   }
 
@@ -183,6 +249,7 @@ window.MCanvas = (function () {
     if (!ctx) throw new Error("no canvas");
     const P2 = s => getComputedStyle(s);   // live CSSStyleDeclaration objects: read each frame, no new lookups
     const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true,
+      hat: root.dataset.hat || "", hold: root.dataset.hold || "",
       cs: { t: P2(q(root, "m25t")), r: P2(q(root, "m25r")), all: P2(q(root, "cm-all")), body: P2(q(root, "cm-body")), tuft: P2(q(root, "cm-tuft")),
         burst: P2(q(root, "cm-burst")), blush: P2(q(root, "cm-blush")), brow: P2(q(root, "cm-brow")), sweat: P2(q(root, "cm-sweat")),
         side: P2(q(root, "cm-eyeside-s")), pupil: P2(q(root, "cm-pupil")), lid: P2(q(root, "cm-lid")), heart: P2(q(root, "scr-heart")) } };
@@ -216,12 +283,15 @@ window.MCanvas = (function () {
     const hs = cs.heart.display === "none" ? 0 : (cs.heart.transform !== "none" ? new DOMMatrix(cs.heart.transform).a : 1);
     const sw = cs.sweat.transform !== "none" ? new DOMMatrix(cs.sweat.transform).f : 0;
     const st = { lid: lidM ? lidM.f : -58, side, pupil: pm && (pm.e || pm.f || pm.a !== 1) ? pm : null, blush: op(cs.blush), brow: op(cs.brow), sweat: op(cs.sweat), sweatY: sw,
-      heart: hs, burst: op(cs.burst) };
+      heart: hs, burst: op(cs.burst), noMouth: it.hold === "bowl" };
     const burstM = st.burst > .01 ? dyn.translate(28, -H / 2 - 22, 0).multiply(tf(cs.burst) || M("translateZ(12px)")) : null;
     const proj = (m, x, y) => { const p = m.transformPoint({ x, y, z: 0, w: 1 }), zz = k * p.z, s = d / Math.max(1, d - zz);
       return [POx + (Ox + k * p.x - POx) * s, POy + (Oy + k * p.y - POy) * s]; };
     const items = [];
-    for (const pr of P) {
+    const hideTuft = !!(it.hat && !TUFT_OK.has(it.hat));
+    const list = P.concat(HAT_P[it.hat] || [], HOLD_P[it.hold] || []);
+    for (const pr of list) {
+      if (hideTuft && pr.layer === "t") continue;
       let m;
       if (pr.layer === "w") m = pr.m; else if (pr.layer === "b") m = dyn.multiply(pr.m); else if (pr.layer === "t") m = tuftM.multiply(pr.m);
       else { if (!burstM) continue; m = burstM; }
@@ -290,5 +360,5 @@ window.MCanvas = (function () {
 
   // cost(n): ms per full redraw of the first 小M on screen, n times (for checking frame cost on a phone from the console)
   const cost = (n = 60) => { const it = [...live].find(x => x.w && x.h); if (!it) return null; const t = performance.now(); for (let i = 0; i < n; i++) { it.sig = ""; draw(it); } return +((performance.now() - t) / n).toFixed(3); };
-  return { html, count: () => live.size, cost };
+  return { html, supports, count: () => live.size, cost };
 })();
