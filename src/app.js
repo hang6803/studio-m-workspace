@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.54";
+const APP_VER = "0.9.55";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -2701,6 +2701,10 @@ function perchWant() {
   const sel = stationSel();
   if (sel) { const els = stationEls(); if (els.length) { perch.st = clamp(perch.st || 0, 0, els.length - 1); return [els[perch.st], true, true]; } }
   if (perch.st > 0) { const els = stationEls(); if (els[perch.st]) return [els[perch.st], true, true]; perch.st = 0; }
+  if (shownView === "list" && route.name !== "drives" && document.querySelector("#listRows .bk-group")) {
+    const firstRow = document.querySelector("#listRows .bk-row");
+    if (firstRow) return [firstRow, true, true];
+  }
   const w = PERCH[shownView]; return w && [document.querySelector(w[0]), w[1]];
 }
 // Sitting on a card, 小M lives inside the scrolling page, so a jump above the page's top edge was cut off under the top
@@ -2711,13 +2715,19 @@ function glideFrom(a) { const z = MBTN.getBoundingClientRect(), dx = a.left - z.
   if (!STILL && z.width && a.width && (Math.abs(dx) > 3 || Math.abs(dy) > 3) && Math.hypot(dx, dy) < 600 && !MBTN.getAnimations().some(x => x.playState === "running"))
     (MBTN._an || MBTN.animate.bind(MBTN))([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: SNAP }); }   // a glide is not a jump: it doesn't lift him (that looped into a twitch)
 function unliftM(quiet) { clearTimeout(liftT); if (!MBTN.classList.contains("lifted")) return; const a = MBTN.getBoundingClientRect();
-  MBTN.classList.remove("lifted"); ["position", "left", "top", "right", "bottom", "width", "height", "zIndex"].forEach(k => { MBTN.style[k] = ""; });
+  MBTN.classList.remove("lifted");
+  if (MBTN._seat && MBTN._seat.isConnected && MBTN.parentElement !== MBTN._seat && MBTN.classList.contains("perched")) MBTN._seat.appendChild(MBTN);
+  MBTN._seat = null;
+  ["position", "left", "top", "right", "bottom", "width", "height", "zIndex"].forEach(k => { MBTN.style[k] = ""; });
+  if (MBTN._right) { MBTN.style.right = MBTN._right; MBTN._right = ""; }
   if (!quiet) glideFrom(a); }
 // after a jump lands, he looks at the page once more (it may have finished drawing under him: room above, buttons) and settles
-function landM() { if (!MBTN.classList.contains("lifted")) return; const a = MBTN.getBoundingClientRect(); unliftM(true);
+function landM() { if (!MBTN.classList.contains("lifted")) return;
+  if (MBTN.getAnimations().some(a => a.playState === "running" && (!a.effect || a.effect.getComputedTiming().iterations !== Infinity))) { liftT = setTimeout(landM, 150); return; }
+  const a = MBTN.getBoundingClientRect(); unliftM(true);
   if (MBTN.classList.contains("perched") && typeof perch === "function") perch(); glideFrom(a); }
 // a page redrawn under him (Team cards, Drives) can take his card away with him on it: put him back on the page
-const mLost = () => !MBTN.isConnected || (MBTN.classList.contains("perched") && !$("views").contains(seat));
+const mLost = () => !MBTN.classList.contains("lifted") && (!MBTN.isConnected || (MBTN.classList.contains("perched") && !$("views").contains(seat)));
 new MutationObserver(() => { if (session && !MBTN.hidden && mLost() && typeof perch === "function") requestAnimationFrame(() => { if (!mLost()) return;
   MBTN.getAnimations().forEach(a => { if (!a.effect || a.effect.getComputedTiming().iterations !== Infinity) a.cancel(); });   // a jump onto the card that just went away
   perch(); }); })
@@ -2725,10 +2735,13 @@ new MutationObserver(() => { if (session && !MBTN.hidden && mLost() && typeof pe
 function liftM(ms, rest) {
   if (!MBTN.classList.contains("perched") || MBTN.hidden) return;
   if (!MBTN.classList.contains("lifted")) {
-    // his resting spot, not where the jump has him this frame: the jump's own transform plays on top of it, so measuring
-    // with getBoundingClientRect (which includes it) landed him off his spot and then snapped him back when he was set down
-    const op = MBTN.offsetParent; if (!op || !MBTN.offsetWidth) return;
-    const o = op.getBoundingClientRect(), r = rest && rest.width ? rest : { left: o.left + op.clientLeft + MBTN.offsetLeft, top: o.top + op.clientTop + MBTN.offsetTop, width: MBTN.offsetWidth, height: MBTN.offsetHeight };
+    // Compute resting rect from parent seat (immune to any running jump transform on MBTN), then lift to body so position:fixed is viewport-relative
+    const s = MBTN.parentElement, sr = s && s.getBoundingClientRect();
+    const r = rest && rest.width ? rest : (sr && MBTN.offsetWidth ? { left: sr.left + MBTN.offsetLeft, top: sr.top + MBTN.offsetTop, width: MBTN.offsetWidth, height: MBTN.offsetHeight } : null);
+    if (!r || !r.width) return;
+    MBTN._seat = s;
+    MBTN._right = MBTN.style.right || "";
+    document.body.appendChild(MBTN);
     Object.assign(MBTN.style, { position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", zIndex: 31 });
     MBTN.classList.add("lifted");
     const v = $("views"), back = () => unliftM(); v.addEventListener("scroll", back, { once: true, passive: true });   // scrolling: back on his card at once
@@ -2742,9 +2755,9 @@ MBTN.addEventListener("animationstart", e => { if (e.target !== MBTN) return;   
   requestAnimationFrame(() => { if (MBTN.classList.contains("perched")) liftM(ms, rest); }); return a; }; }
 function perch(from, how) {
   const b = MBTN; if (!b.isConnected) document.body.appendChild(b);
+  if (b.hidden || mOpen) { unliftM(); return; }
+  if (b.getAnimations().some(a => a.playState === "running") && !from) return;   // mid-jump: a redraw doesn't move or unlift him
   unliftM();
-  if (b.hidden || mOpen) return;
-  if (b.getAnimations().some(a => a.playState === "running") && !from) return;   // mid-jump: a redraw doesn't move him
   // a pop-up is open: he sits on its top edge
   const sc = document.querySelector(".scrim:not([hidden])");
   if (sc && !sc._closing) { const sh = sc.querySelector(".sheet"); seat.remove(); if (b.parentElement !== document.body) document.body.appendChild(b);
@@ -2867,7 +2880,7 @@ document.addEventListener("pointerout", e => { if (!e.relatedTarget && !AWAY.on)
 let sitRO = null;
 function sitOn(b, sh) {
   const put = () => { if (!b.classList.contains("on-sheet")) return; const r = sh.getBoundingClientRect(), w = b.offsetWidth;
-    b.style.left = Math.round(Math.min(innerWidth - w - 8, r.right - w - 22)) + "px"; b.style.top = Math.round(r.top - w * .72) + "px"; };
+    b.style.left = Math.round(Math.min(innerWidth - w - 8, r.right - w - 22)) + "px"; b.style.top = Math.round(r.top - w + 4) + "px"; };
   put(); if (sitRO) sitRO.disconnect(); if (window.ResizeObserver) { sitRO = new ResizeObserver(put); sitRO.observe(sh); }
   if (window.visualViewport && !sitOn.vv) { sitOn.vv = true; visualViewport.addEventListener("resize", () => { const s = document.querySelector(".scrim:not([hidden]) > .sheet"); if (s && b.classList.contains("on-sheet")) sitOn(b, s); }); }
 }
@@ -2899,9 +2912,21 @@ function fitPerch(b, inside, station) {
     // on a job row he looks along its top edge for the spot that hides least of the row above (its name, tags, drive, Back up)
     const host = seat.parentElement;
     if (host.matches(".bk-row, .row")) {
-      const prev = host.previousElementSibling, hr = host.getBoundingClientRect();
-      const things = prev && !prev.classList.contains("bk-th") ? [...prev.querySelectorAll("b, .mr, .mt, .bk-drv > *, .bk-more, .bk-when, .bk-no, .bk-parts li, span, a, button")].filter(x => x.offsetParent && !x.children.length || x.matches("button, a, .mt"))
-        .map(x => x.getBoundingClientRect()).filter(q => q.width && q.bottom > hr.top - b.offsetHeight) : [];
+      const prev = host.previousElementSibling, hr = host.getBoundingClientRect(), page = host.closest(".view");
+      const things = [];
+      if (prev && !prev.classList.contains("bk-th")) {
+        [...prev.querySelectorAll("b, .mr, .mt, .bk-drv > *, .bk-more, .bk-when, .bk-no, .bk-parts li, span, a, button")]
+          .filter(x => (x.offsetParent && !x.children.length) || x.matches("button, a, .mt"))
+          .map(x => x.getBoundingClientRect()).filter(q => q.width && q.bottom > hr.top - b.offsetHeight)
+          .forEach(q => things.push(q));
+      }
+      if (page) {
+        [...page.querySelectorAll(".bk-gh, .list-tools button, .list-tools a, .list-tools .fchip, .list-tools .chip, .list-tools span")]
+          .filter(x => x.offsetParent)
+          .map(x => x.getBoundingClientRect())
+          .filter(q => q.width && q.bottom > hr.top - b.offsetHeight && q.top < hr.top)
+          .forEach(q => things.push(q));
+      }
       const cover = () => { const r = b.getBoundingClientRect(), L = r.left + 8, R = r.right - 8, T = r.top + 6, B = r.bottom - 4;
         return things.reduce((a, q) => a + Math.max(0, Math.min(R, q.right) - Math.max(L, q.left)) * Math.max(0, Math.min(B, q.bottom) - Math.max(T, q.top)), 0); };
       let best = 8, least = Infinity;
