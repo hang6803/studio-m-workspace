@@ -158,23 +158,23 @@ window.MCanvas = (function () {
     slab({ w: 92, h: 92, r: 46, depth: 16, z: F + 8, front: WHITE, side: GREY, eye: true, html: eyeFace });
   })();
 
-  // ---------- lightweight single-canvas festival outfits ----------
+  // ---------- sculpted single-canvas festival outfits (full-width 2.5D depth, 3D gradients, crisp outlines) ----------
   const TUFT_OK = new Set(["", "zongzi", "ox", "rat", "rabbit", "goat", "monkey", "dog"]);
   const NO_MOUTH = new Set(["bowl", "orange", "ketupat", "diya", "lotus", "cake"]);
   const OP = {
-    santaBody: new Path2D("M34 40 C38 20 54 6 74 8 C86 9 93 17 91 24 C81 20 75 27 77 40 Z"),
-    partyCone: new Path2D("M42 41 L60 2 L78 41 Z"),
-    partyBand: new Path2D("M54.5 14 L65.5 14 L67.9 19 L52.1 19 Z M48.9 26 L71.1 26 L73.4 31 L46.6 31 Z"),
-    cnyDome: new Path2D("M33 41 C33 24 45 17 60 17 C75 17 87 24 87 41 Z"),
-    cnyRibs: new Path2D("M60 17 V41 M46 20 Q44 30 44 41 M74 20 Q76 30 76 41"),
-    songkok: new Path2D("M34 42 L37 20 Q60 15 83 20 L86 42 Z"),
-    zongzi: new Path2D("M66 33 L90 33 L78 10 Z"),
-    zongziLines: new Path2D("M70 26 L86 26 M78 10 L78 33"),
-    zongziTie: new Path2D("M22 44 L12 40 M22 44 L13 50"),
-    pumpkinStem: new Path2D("M60 12 C59 8 61 5 65 4"),
-    pumpkinEyes: new Path2D("M52 27 L56 22 L58 28 Z M62 28 L64 22 L68 27 Z"),
-    pumpkinMouth: new Path2D("M53 33 L57 35 L60 33 L63 35 L67 33"),
-    orangeLeaf: new Path2D("M60 86 Q66 80 72 84 Q66 88 60 86 Z"),
+    santaBody: new Path2D("M31 39 C35 16 53 3 75 6 C89 8 96 17 93 26 C82 21 76 28 78 39 Z"),
+    partyCone: new Path2D("M40 39 L60 1 L80 39 Z"),
+    partyBand: new Path2D("M53 14 L67 14 L70 19.5 L50 19.5 Z M47 26.5 L73 26.5 L75.6 32 L44.4 32 Z"),
+    cnyDome: new Path2D("M31 39 C31 20 44 13 60 13 C76 13 89 20 89 39 Z"),
+    cnyRibs: new Path2D("M60 13 V36 M45 16 Q43 26 43 36 M75 16 Q77 26 77 36"),
+    songkok: new Path2D("M33 40 L37 16 Q60 11 83 16 L87 40 Z"),
+    zongzi: new Path2D("M66 34 L92 34 L79 9 Z"),
+    zongziLines: new Path2D("M71 26 L87 26 M79 9 L79 34"),
+    zongziTie: new Path2D("M22 40 L11 36 M22 40 L12 46"),
+    pumpkinStem: new Path2D("M60 15 C59 10 61 6 66 5"),
+    pumpkinEyes: new Path2D("M52 29 L56 24 L58 30 Z M62 30 L64 24 L68 29 Z"),
+    pumpkinMouth: new Path2D("M53 34 L57 36 L60 34 L63 36 L67 34"),
+    orangeLeaf: new Path2D("M60 86 Q67 79 73 83 Q67 88 60 86 Z"),
     lanternRibs: new Path2D("M110 56 C104 60 104 72 110 76 M110 56 C116 60 116 72 110 76"),
     ketupat: new Path2D("M60 84 L74 98 L60 112 L46 98 Z"),
     ketupatWeave: new Path2D("M53 91 L67 105 M67 91 L53 105 M60 84 L60 112 M46 98 L74 98"),
@@ -193,24 +193,28 @@ window.MCanvas = (function () {
     cakeIcing: new Path2D("M42 98 Q42 92 46 92 H74 Q78 92 78 98 Q74 102 70 98 Q66 103 62 98 Q58 103 54 98 Q50 103 46 98 Q44 101 42 98 Z"),
     bowl: new Path2D("M40 93 H80 Q78 110 60 110 Q42 110 40 93 Z")
   };
-  const pawPart = (x, y, z) => ({ d: 10, tp: 0, ox: x, z, draw: (c, end) => {
-    c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
-    if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
+  const rad3d = (c, x, y, r, stops) => { const g = c.createRadialGradient(x - r * .32, y - r * .36, r * .08, x, y, r * 1.15); stops.forEach(s => g.addColorStop(s[0], s[1])); return g; };
+  const lin3d = (c, x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(s => g.addColorStop(s[0], s[1])); return g; };
+  const ink = (c, w = 1.6) => { c.strokeStyle = "#141414"; c.lineWidth = w; c.lineJoin = "round"; c.lineCap = "round"; };
+  const pawPart = (x, y, z) => ({ z, d: 8, draw: (c, front) => {
+    c.beginPath(); c.arc(x, y, 5, 0, 7);
+    c.fillStyle = front ? rad3d(c, x, y, 5, [[0, "#ffa552"], [.55, "#f48020"], [1, "#c45d0b"]]) : "#b8550a";
+    c.fill();
+    if (front) { ink(c, 1.5); c.stroke(); }
   } });
-  function buildOutfit(parts) {
+  function buildSculpt(parts) {
     const out = [];
     let ord = 1000;
-    const OSTEP = 8;
     parts.forEach(p => {
-      const d = p.d || 0, z = p.z || 0, tp = p.tp != null ? p.tp : 1, ox = p.ox != null ? p.ox : 60;
-      const n = d ? Math.max(2, Math.round(d / OSTEP)) : 0;
-      for (let i = 0; i <= n; i++) {
-        const zz = n ? -d / 2 + d * i / n : 0, t = n ? zz / (d / 2) : 0, k = Math.max(.04, tp + (1 - tp) * Math.sqrt(Math.max(0, 1 - t * t)));
-        const end = i === 0 || i === n;
-        const m = M().translate(-130, -160, z + zz).multiply(about(M().scale(k, 1, 1), (ox + 5) * 2, 130, 0));
+      const z = p.z != null ? p.z : F + 2, d = p.d != null ? p.d : 12;
+      const steps = d ? Math.min(4, Math.max(2, Math.round(d / 5))) : 0;
+      for (let i = 0; i <= steps; i++) {
+        const zz = steps ? z - d + (d * i) / steps : z;
+        const front = i === steps;
+        const m = M().translate(-130, -160, zz);
         out.push({ layer: "b", m, w: 260, h: 260, ord: ord++, draw: c => {
           c.save(); c.scale(2, 2); c.translate(5, 10);
-          p.draw(c, end);
+          p.draw(c, front);
           c.restore();
         } });
       }
@@ -218,179 +222,247 @@ window.MCanvas = (function () {
     return out;
   }
   const HAT_P = {
-    santa: buildOutfit([
-      { d: 72, tp: 0, ox: 56, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.santaBody); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.santaBody); } } },
-      { d: 100, tp: .25, ox: 60, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(29, 34, 62, 11, 5.5); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } },
-      { d: 12, tp: 0, ox: 92, draw: (c, end) => { c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(92, 24, 6, 0, 7); c.fill(); if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); } } }
-    ]),
-    party: buildOutfit([
-      { d: 40, tp: 0, ox: 60, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.partyCone);
-        if (end) { c.fillStyle = "#f48020"; c.fill(OP.partyBand); c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.partyCone); }
-        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 3, 5.5, 0, 7); c.fill();
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
-      } }
-    ]),
-    cny: buildOutfit([
-      { d: 96, tp: 0, draw: (c, end) => {
-        c.fillStyle = end ? "#141414" : "#323232"; c.fill(OP.cnyDome);
-        if (end) { c.globalAlpha = .3; c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke(OP.cnyRibs); c.globalAlpha = 1; }
+    santa: buildSculpt([
+      { z: F + 1, d: 14, draw: (c, front) => {
+        c.fillStyle = front ? rad3d(c, 58, 22, 34, [[0, "#ff5c52"], [.5, "#d92d20"], [1, "#941818"]]) : "#8a1818";
+        c.fill(OP.santaBody);
+        if (front) { ink(c, 1.6); c.stroke(OP.santaBody); }
       } },
-      { d: 104, tp: 0, draw: (c, end) => { c.fillStyle = end ? "#262626" : "#323232"; c.beginPath(); c.roundRect(31, 36, 58, 7, 3.5); c.fill(); } },
-      { d: 10, tp: 0, draw: (c, end) => {
-        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 14, 5, 0, 7); c.fill();
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(); }
+      { z: F + 4, d: 10, draw: (c, front) => {
+        c.beginPath(); c.roundRect(27, 32, 66, 12, 6);
+        c.fillStyle = front ? lin3d(c, 27, 32, 27, 44, [[0, "#ffffff"], [.65, "#f2efe9"], [1, "#dad5cd"]]) : "#cfc9c2";
+        c.fill();
+        if (front) { ink(c, 1.6); c.stroke(); }
+      } },
+      { z: F + 5, d: 8, draw: (c, front) => {
+        c.beginPath(); c.arc(93, 25, 7, 0, 7);
+        c.fillStyle = front ? rad3d(c, 93, 25, 7, [[0, "#ffffff"], [.65, "#efece6"], [1, "#cfc9c2"]]) : "#c6c0b8";
+        c.fill();
+        if (front) { ink(c, 1.6); c.stroke(); }
       } }
     ]),
-    songkok: buildOutfit([
-      { d: 84, tp: .3, draw: (c, end) => { c.fillStyle = end ? "#141414" : "#323232"; c.fill(OP.songkok); } }
+    party: buildSculpt([
+      { z: F + 2, d: 12, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 40, 1, 80, 39, [[0, "#ffffff"], [.6, "#f2efe9"], [1, "#dad5cd"]]) : "#ccc7bf";
+        c.fill(OP.partyCone);
+        if (front) {
+          c.save(); c.clip(OP.partyCone);
+          c.fillStyle = lin3d(c, 44, 0, 76, 0, [[0, "#ff9d42"], [.55, "#f48020"], [1, "#cc620a"]]);
+          c.fill(OP.partyBand);
+          c.restore();
+          ink(c, 1.6); c.stroke(OP.partyCone);
+        }
+      } },
+      { z: F + 4, d: 8, draw: (c, front) => {
+        c.beginPath(); c.arc(60, 2.5, 5.5, 0, 7);
+        c.fillStyle = front ? rad3d(c, 60, 2.5, 5.5, [[0, "#ffb066"], [.55, "#f48020"], [1, "#c45d0b"]]) : "#b8550a";
+        c.fill();
+        if (front) { ink(c, 1.5); c.stroke(); }
+      } }
     ]),
-    zongzi: buildOutfit([
-      { d: D + 8, draw: (c, end) => { c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(22, 40, 76, 7, 3.5); c.fill(); } },
-      { d: 4, z: -12, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.zongziTie); } },
-      { d: 24, tp: 0, ox: 78, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.zongzi);
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.zongzi);
-          c.globalAlpha = .6; c.lineWidth = 1.2; c.stroke(OP.zongziLines); c.globalAlpha = 1;
+    cny: buildSculpt([
+      { z: F + 1, d: 14, draw: (c, front) => {
+        c.fillStyle = front ? rad3d(c, 52, 22, 32, [[0, "#43434a"], [.55, "#1f1f24"], [1, "#0d0d10"]]) : "#121215";
+        c.fill(OP.cnyDome);
+        if (front) {
+          c.save(); c.strokeStyle = "rgba(255,212,135,.42)"; c.lineWidth = 1.1; c.stroke(OP.cnyRibs); c.restore();
+          ink(c, 1.6); c.stroke(OP.cnyDome);
+        }
+      } },
+      { z: F + 4, d: 10, draw: (c, front) => {
+        c.beginPath(); c.roundRect(28, 34, 64, 8, 4);
+        c.fillStyle = front ? lin3d(c, 28, 34, 28, 42, [[0, "#d93636"], [.6, "#b02020"], [1, "#7d1414"]]) : "#7a1414";
+        c.fill();
+        if (front) {
+          c.strokeStyle = "rgba(255,212,135,.55)"; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(31, 35.4); c.lineTo(89, 35.4); c.stroke();
+          ink(c, 1.5); c.beginPath(); c.roundRect(28, 34, 64, 8, 4); c.stroke();
+        }
+      } },
+      { z: F + 5, d: 8, draw: (c, front) => {
+        c.beginPath(); c.arc(60, 11, 5.5, 0, 7);
+        c.fillStyle = front ? rad3d(c, 60, 11, 5.5, [[0, "#ffd27a"], [.5, "#f48020"], [1, "#b8550a"]]) : "#b8550a";
+        c.fill();
+        if (front) { ink(c, 1.5); c.stroke(); }
+      } }
+    ]),
+    songkok: buildSculpt([
+      { z: F + 2, d: 14, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 33, 14, 87, 40, [[0, "#3b3b42"], [.5, "#1a1a1f"], [1, "#0b0b0d"]]) : "#101013";
+        c.fill(OP.songkok);
+        if (front) {
+          c.strokeStyle = "rgba(255,214,140,.5)"; c.lineWidth = 1.1;
+          c.beginPath(); c.moveTo(34, 38); c.lineTo(86, 38); c.stroke();
+          ink(c, 1.6); c.stroke(OP.songkok);
         }
       } }
     ]),
-    pumpkin: buildOutfit([
-      { d: 4, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.lineCap = "round"; c.stroke(OP.pumpkinStem); } },
-      { d: 60, tp: 0, draw: (c, end) => {
-        const drawLob = (cx, cy, rx, ry) => {
-          c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.fill();
-          if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke(); }
-        };
-        drawLob(46, 28, 13, 13); drawLob(74, 28, 13, 13); drawLob(60, 27, 12, 15);
+    zongzi: buildSculpt([
+      { z: F + 2, d: 4, draw: c => { c.strokeStyle = "#f2efe9"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.zongziTie); } },
+      { z: F + 4, d: 8, draw: (c, front) => {
+        c.beginPath(); c.roundRect(22, 36, 76, 8, 4);
+        c.fillStyle = front ? lin3d(c, 22, 36, 22, 44, [[0, "#ffffff"], [.65, "#f0ede7"], [1, "#d8d3ca"]]) : "#ccc7bf";
+        c.fill();
+        if (front) { ink(c, 1.4); c.stroke(); }
       } },
-      { d: 0, z: 31, draw: c => {
+      { z: F + 5, d: 10, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 66, 9, 92, 34, [[0, "#b8e084"], [.55, "#74b342"], [1, "#4c7d26"]]) : "#4a7825";
+        c.fill(OP.zongzi);
+        if (front) {
+          c.strokeStyle = "#fff4d6"; c.lineWidth = 1.3; c.stroke(OP.zongziLines);
+          ink(c, 1.5); c.stroke(OP.zongzi);
+        }
+      } }
+    ]),
+    pumpkin: buildSculpt([
+      { z: F + 2, d: 4, draw: c => { c.strokeStyle = "#5c8c38"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.pumpkinStem); } },
+      { z: F + 3, d: 12, draw: (c, front) => {
+        const lobe = (cx, cy, rx, ry) => {
+          c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 7);
+          c.fillStyle = front ? rad3d(c, cx, cy, ry, [[0, "#ffaa52"], [.55, "#f48020"], [1, "#b84d08"]]) : "#b84d08";
+          c.fill();
+          if (front) { ink(c, 1.6); c.stroke(); }
+        };
+        lobe(46, 30, 12.5, 11.5); lobe(74, 30, 12.5, 11.5); lobe(60, 29, 11.5, 13.5);
+      } },
+      { z: F + 5, d: 0, draw: c => {
         c.fillStyle = "#141414"; c.fill(OP.pumpkinEyes);
-        c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.pumpkinMouth);
+        ink(c, 1.4); c.stroke(OP.pumpkinMouth);
       } }
     ])
   };
   const HOLD_P = {
-    bowl: buildOutfit([
-      { d: 10, z: F + 24, draw: (c, end) => {
-        [[52, 91, "#fff"], [60, 88, "#f48020"], [68, 91, "#fff"]].forEach(([x, y, col]) => {
-          c.fillStyle = end ? col : (col === "#fff" ? "#dcdcdc" : "#cf6612");
-          c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill();
-          if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.2; c.stroke(); }
+    bowl: buildSculpt([
+      { z: F + 24, d: 8, draw: (c, front) => {
+        [[52, 91, "#fff", "#e0dbd2"], [60, 88, "#f48020", "#ffa85c"], [68, 91, "#fff", "#e0dbd2"]].forEach(([x, y, c1, c2]) => {
+          c.beginPath(); c.arc(x, y, 5, 0, 7);
+          c.fillStyle = front ? rad3d(c, x, y, 5, [[0, c2], [.6, c1], [1, c1 === "#fff" ? "#cfc9c0" : "#c45d0b"]]) : (c1 === "#fff" ? "#ccc7bf" : "#b8550a");
+          c.fill();
+          if (front) { ink(c, 1.2); c.stroke(); }
         });
       } },
-      { d: 56, tp: 0, z: F + 24, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.bowl);
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.bowl);
-          c.strokeStyle = "#f48020"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(46, 100); c.lineTo(74, 100); c.stroke();
+      { z: F + 25, d: 12, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 40, 93, 80, 110, [[0, "#ffffff"], [.6, "#f2efe9"], [1, "#d6d1c8"]]) : "#ccc7bf";
+        c.fill(OP.bowl);
+        if (front) {
+          ink(c, 1.6); c.stroke(OP.bowl);
+          c.strokeStyle = "#f48020"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(46, 100); c.lineTo(74, 100); c.stroke();
         }
       } },
-      pawPart(40, 99, F + 22), pawPart(80, 99, F + 22)
+      pawPart(40, 99, F + 26), pawPart(80, 99, F + 26)
     ]),
-    orange: buildOutfit([
-      { d: 44, tp: 0, z: F + 24, draw: (c, end) => {
-        c.fillStyle = end ? "#f48020" : "#cf6612"; c.beginPath(); c.arc(60, 98, 12, 0, 7); c.fill();
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke();
-          c.fillStyle = "#fff"; c.fill(OP.orangeLeaf); c.lineWidth = 1; c.stroke(OP.orangeLeaf);
-          c.globalAlpha = .5; c.beginPath(); c.arc(56, 94, 2, 0, 7); c.fill(); c.globalAlpha = 1;
+    orange: buildSculpt([
+      { z: F + 24, d: 12, draw: (c, front) => {
+        c.beginPath(); c.arc(60, 98, 12, 0, 7);
+        c.fillStyle = front ? rad3d(c, 60, 98, 12, [[0, "#ffad57"], [.55, "#f48020"], [1, "#b84d08"]]) : "#b84d08";
+        c.fill();
+        if (front) {
+          ink(c, 1.6); c.stroke();
+          c.fillStyle = "#74b342"; c.fill(OP.orangeLeaf); ink(c, 1.1); c.stroke(OP.orangeLeaf);
+          c.fillStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.arc(56, 94, 2.1, 0, 7); c.fill();
         }
       } },
-      pawPart(46, 99, F + 22), pawPart(74, 99, F + 22)
+      pawPart(46, 99, F + 26), pawPart(74, 99, F + 26)
     ]),
-    lantern: buildOutfit([
-      { d: 4, z: F + 12, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 88); c.lineTo(110, 50); c.stroke(); } },
-      { d: 34, tp: 0, ox: 110, z: F + 12, draw: (c, end) => {
-        if (end) { c.strokeStyle = "#a3a3a3"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(110, 50); c.lineTo(110, 56); c.stroke(); }
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.ellipse(110, 66, 9, 10, 0, 0, 7); c.fill();
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.2; c.stroke();
-          c.strokeStyle = "#f48020"; c.stroke(OP.lanternRibs);
-          c.lineWidth = 1.5; c.lineCap = "round"; c.beginPath(); c.moveTo(110, 76); c.lineTo(110, 84); c.stroke();
+    lantern: buildSculpt([
+      { z: F + 14, d: 4, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 88); c.lineTo(110, 50); c.stroke(); } },
+      { z: F + 16, d: 10, draw: (c, front) => {
+        if (front) { c.strokeStyle = "#a3a3a3"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(110, 50); c.lineTo(110, 56); c.stroke(); }
+        c.beginPath(); c.ellipse(110, 66, 9, 10, 0, 0, 7);
+        c.fillStyle = front ? rad3d(c, 110, 66, 10, [[0, "#ff7847"], [.55, "#e5383b"], [1, "#9e1919"]]) : "#941818";
+        c.fill();
+        if (front) {
+          ink(c, 1.3); c.stroke();
+          c.strokeStyle = "#ffd166"; c.lineWidth = 1.1; c.stroke(OP.lanternRibs);
+          c.lineWidth = 1.6; c.beginPath(); c.moveTo(110, 76); c.lineTo(110, 84); c.stroke();
         }
       } },
-      pawPart(98, 90, F + 12)
+      pawPart(98, 90, F + 18)
     ]),
-    ketupat: buildOutfit([
-      { d: 3, z: F + 16, draw: c => { c.strokeStyle = "#fff"; c.lineWidth = 2; c.lineCap = "round"; c.stroke(OP.ketupatTie); } },
-      { d: 16, tp: .4, z: F + 16, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.ketupat);
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.ketupat);
-          c.strokeStyle = "#f48020"; c.lineWidth = 1.2; c.stroke(OP.ketupatWeave);
+    ketupat: buildSculpt([
+      { z: F + 18, d: 4, draw: c => { c.strokeStyle = "#74b342"; c.lineWidth = 2; c.lineCap = "round"; c.stroke(OP.ketupatTie); } },
+      { z: F + 20, d: 10, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 46, 84, 74, 112, [[0, "#ffffff"], [.6, "#f0ede7"], [1, "#d5d0c7"]]) : "#ccc7bf";
+        c.fill(OP.ketupat);
+        if (front) {
+          c.strokeStyle = "#74b342"; c.lineWidth = 1.3; c.stroke(OP.ketupatWeave);
+          ink(c, 1.6); c.stroke(OP.ketupat);
         }
       } },
-      pawPart(45, 100, F + 16), pawPart(75, 100, F + 16)
+      pawPart(45, 100, F + 22), pawPart(75, 100, F + 22)
     ]),
-    lotus: buildOutfit([
-      { d: 14, tp: .2, z: F + 26, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.lotusCenter);
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.stroke(OP.lotusCenter); c.fillStyle = "#f48020"; c.fill(OP.lotusTip); }
+    lotus: buildSculpt([
+      { z: F + 26, d: 8, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 54, 82, 66, 106, [[0, "#ffe4ef"], [.55, "#f7b2cd"], [1, "#d97ca3"]]) : "#c97496";
+        c.fill(OP.lotusCenter);
+        if (front) { ink(c, 1.5); c.stroke(OP.lotusCenter); c.fillStyle = "#f48020"; c.fill(OP.lotusTip); }
       } },
-      { d: 30, tp: 0, z: F + 22, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.lotusSides);
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.lotusSides);
-          c.strokeStyle = "#f48020"; c.lineCap = "round"; c.stroke(OP.lotusVeins);
-        }
+      { z: F + 24, d: 10, draw: (c, front) => {
+        c.fillStyle = front ? lin3d(c, 43, 88, 77, 106, [[0, "#fff0f6"], [.6, "#f7c6d9"], [1, "#db8dad"]]) : "#c97496";
+        c.fill(OP.lotusSides);
+        if (front) { ink(c, 1.5); c.stroke(OP.lotusSides); c.strokeStyle = "#f48020"; c.stroke(OP.lotusVeins); }
       } },
-      { d: 24, tp: 0, z: F + 20, draw: c => { c.strokeStyle = "#f48020"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.lotusBase); } },
-      pawPart(45, 104, F + 20), pawPart(75, 104, F + 20)
+      { z: F + 22, d: 8, draw: c => { c.strokeStyle = "#f48020"; c.lineWidth = 3; c.lineCap = "round"; c.stroke(OP.lotusBase); } },
+      pawPart(45, 104, F + 27), pawPart(75, 104, F + 27)
     ]),
-    flag: buildOutfit([
-      { d: 4, z: F + 12, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 90); c.lineTo(104, 40); c.stroke(); } },
-      { d: 2, ox: 118, z: F + 12, draw: (c, end) => {
+    flag: buildSculpt([
+      { z: F + 14, d: 4, draw: c => { c.strokeStyle = "#a3a3a3"; c.lineWidth = 2; c.lineCap = "round"; c.beginPath(); c.moveTo(98, 90); c.lineTo(104, 40); c.stroke(); } },
+      { z: F + 16, d: 4, draw: (c, front) => {
         c.save(); c.translate(104, 40);
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fillRect(0, 0, 30, 18);
-        if (end) {
+        c.fillStyle = front ? "#fff" : "#dcdcdc"; c.fillRect(0, 0, 30, 18);
+        if (front) {
           c.fillStyle = "#cc0001";
           for (let y = 0; y < 17; y += 2.6) c.fillRect(0, y, 30, 1.3);
           c.fillStyle = "#010066"; c.fillRect(0, 0, 14, 10);
           c.fillStyle = "#ffcc00"; c.fill(OP.flagCres); c.beginPath(); c.arc(9.6, 5, 1.3, 0, 7); c.fill();
-          c.strokeStyle = "#141414"; c.lineWidth = 1; c.strokeRect(0, 0, 30, 18);
+          ink(c, 1.1); c.strokeRect(0, 0, 30, 18);
         }
         c.restore();
       } },
-      pawPart(98, 92, F + 12)
+      pawPart(98, 92, F + 18)
     ]),
-    diya: buildOutfit([
-      { d: 6, tp: 0, z: F + 22, draw: (c, end) => {
+    diya: buildSculpt([
+      { z: F + 24, d: 6, draw: (c, front) => {
         c.save(); c.translate(0, 10);
-        c.fillStyle = end ? "#f48020" : "#cf6612"; c.fill(OP.diyaFlame);
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(OP.diyaFlame); c.fillStyle = "#fff"; c.fill(OP.diyaCore); }
+        c.fillStyle = front ? rad3d(c, 60, 86, 8, [[0, "#ffe066"], [.55, "#f48020"], [1, "#c45d0b"]]) : "#b8550a";
+        c.fill(OP.diyaFlame);
+        if (front) { ink(c, 1); c.stroke(OP.diyaFlame); c.fillStyle = "#fff"; c.fill(OP.diyaCore); }
         c.restore();
       } },
-      { d: 16, tp: 0, ox: 62, z: F + 22, draw: (c, end) => {
+      { z: F + 24, d: 10, draw: (c, front) => {
         c.save(); c.translate(0, 10);
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.fill(OP.diyaDish);
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.lineJoin = "round"; c.stroke(OP.diyaDish);
+        c.fillStyle = front ? lin3d(c, 42, 92, 88, 108, [[0, "#ffffff"], [.6, "#f0ede7"], [1, "#d5d0c7"]]) : "#ccc7bf";
+        c.fill(OP.diyaDish);
+        if (front) {
+          ink(c, 1.6); c.stroke(OP.diyaDish);
           c.strokeStyle = "#f48020"; c.lineWidth = 1.5; c.stroke(OP.diyaTrim);
         }
         c.restore();
       } },
-      pawPart(43, 111, F + 20), pawPart(77, 113, F + 20)
+      pawPart(43, 111, F + 26), pawPart(77, 113, F + 26)
     ]),
-    cake: buildOutfit([
-      { d: 8, tp: 0, z: F + 24, draw: (c, end) => {
-        c.fillStyle = end ? "#f48020" : "#cf6612"; c.fill(OP.cakeFlame);
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(OP.cakeFlame); }
+    cake: buildSculpt([
+      { z: F + 24, d: 6, draw: (c, front) => {
+        c.fillStyle = front ? rad3d(c, 60, 74, 5, [[0, "#ffe066"], [.6, "#f48020"], [1, "#c45d0b"]]) : "#b8550a";
+        c.fill(OP.cakeFlame);
+        if (front) { ink(c, 1); c.stroke(OP.cakeFlame); }
       } },
-      { d: 8, tp: 0, z: F + 24, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(58, 79, 4, 13, 1); c.fill();
-        if (end) { c.strokeStyle = "#141414"; c.lineWidth = 1; c.stroke(); }
+      { z: F + 24, d: 6, draw: (c, front) => {
+        c.beginPath(); c.roundRect(58, 79, 4, 13, 1);
+        c.fillStyle = front ? "#fff" : "#dcdcdc"; c.fill();
+        if (front) { ink(c, 1); c.stroke(); }
       } },
-      { d: 56, tp: 0, z: F + 24, draw: (c, end) => {
-        c.fillStyle = end ? "#fff" : "#dcdcdc"; c.beginPath(); c.roundRect(42, 94, 36, 16, 3); c.fill();
-        if (end) {
-          c.strokeStyle = "#141414"; c.lineWidth = 1.8; c.stroke();
-          c.fillStyle = "#f48020"; c.fill(OP.cakeIcing);
-          c.lineWidth = 1.5; c.lineJoin = "round"; c.stroke(OP.cakeIcing);
+      { z: F + 24, d: 12, draw: (c, front) => {
+        c.beginPath(); c.roundRect(42, 94, 36, 16, 3);
+        c.fillStyle = front ? lin3d(c, 42, 94, 78, 110, [[0, "#ffffff"], [.6, "#f0ede7"], [1, "#d5d0c7"]]) : "#ccc7bf";
+        c.fill();
+        if (front) {
+          ink(c, 1.6); c.stroke();
+          c.fillStyle = lin3d(c, 42, 92, 78, 103, [[0, "#ffa552"], [.55, "#f48020"], [1, "#c45d0b"]]);
+          c.fill(OP.cakeIcing); ink(c, 1.4); c.stroke(OP.cakeIcing);
         }
       } },
-      pawPart(41, 103, F + 22), pawPart(79, 103, F + 22)
+      pawPart(41, 103, F + 26), pawPart(79, 103, F + 26)
     ])
   };
   const supports = (hat, hold) => (!hat || Object.prototype.hasOwnProperty.call(HAT_P, hat)) && (!hold || Object.prototype.hasOwnProperty.call(HOLD_P, hold));

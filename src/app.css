@@ -1142,10 +1142,8 @@ body.on-team .avatar { background: var(--accent); color: var(--accent-ink); box-
   --grain-o: .028; --vignette: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(60, 40, 20, .05)) }
 :root[data-theme="dark"] { --bg: #0d0d0d; --surface: #161616; --surface-2: #1e1e1d; --line: #343432; --muted: #a0a09b; --panel: #121212;
   --grain-o: .045; --vignette: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(0, 0, 0, .3)) }
-body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--grain-o);
-  background-image: var(--vignette), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 100% 100%, 160px 160px }
-:root[data-theme="dark"] body::after { opacity: 1; background-image: var(--vignette), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 1; background-image: var(--vignette) }
+:root[data-theme="dark"] body::after { opacity: 1; background-image: var(--vignette) }
 
 /* 4) focus that settles in: no hard ring, the field sinks a little and the shadow deepens */
 input, select, textarea { transition: border-color .35s ease, box-shadow .45s cubic-bezier(.2, .8, .2, 1), background-color .35s ease }
@@ -1320,7 +1318,7 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
   --raised: #171716; --rim: rgba(255, 255, 255, .055); --edge: rgba(255, 255, 255, .16);
   --sheen: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, 0) 38%);
   --vignette: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, .55)) }
-:root[data-theme="dark"] body::after { background-image: var(--vignette), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .016 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") }
+:root[data-theme="dark"] body::after { background-image: var(--vignette) }
 /* 0.9.25: too many wrong PINs, the pad rests for a moment */
 #pad.wait { opacity: .35; pointer-events: none; transition: opacity .3s }
 /* fingerprint / Face ID on the PIN screen */
