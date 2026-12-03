@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.53";
+const APP_VER = "0.9.54";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -3439,45 +3439,117 @@ function scenes(on, replay) {
 }
 function celeOptimize(stage) {
   if (!stage) return;
+  const zOf = s => { const m = (s.style.transform || "").match(/translateZ\(([-0-9.]+)px\)/); return m ? parseFloat(m[1]) : 0; };
+  const outerZOf = el => {
+    const tr = el.style.transform || "";
+    const m3 = tr.match(/translate3d\([^,]+,[^,]+,\s*([-0-9.]+)px\)/);
+    if (m3) return parseFloat(m3[1]);
+    return zOf(el);
+  };
   const kOf = s => { const m = (s.style.transform || "").match(/scale[XY]\(([0-9.]+)\)/); return m ? parseFloat(m[1]) : 1; };
   const isRim = sib => {
     if (!sib) return false;
     const ch = [...sib.children].filter(c => c.classList.contains("slice"));
     return ch.length >= 8 && ch.every(c => (c.style.transform || "").includes("rotateY(90deg)"));
   };
-  stage.querySelectorAll("div").forEach(el => {
-    const slices = [...el.children].filter(ch => ch.classList.contains("slice"));
-    if (slices.length < 4) return;
-    const t0 = slices[0].style.transform || "";
-    const inBody = el.parentElement && el.parentElement.classList.contains("cm-body");
-    const plainSlab = slices.every(s => { const tr = s.style.transform || ""; return tr.includes("translateZ(") && !/rotateY\(|scale[XY]\(/.test(tr); });
-    if (inBody && plainSlab && (isRim(el.nextElementSibling) || isRim(el.previousElementSibling))) {
-      slices.slice(1, -1).forEach(s => s.remove());
-      return;
-    }
-    if (inBody && t0.includes("rotateX(90deg)")) return;
-    const zSlices = slices.filter(s => { const tr = s.style.transform || ""; return tr.includes("translateZ(") && !tr.includes("rotateY("); });
-    if (zSlices.length >= 6) {
-      zSlices.forEach(s => { if (s.style.filter) s.style.filter = ""; });
-      const last = zSlices.length - 1, mid = Math.round(last / 2);
-      const tapered = kOf(zSlices[0]) < .9 || kOf(zSlices[last]) < .9;
-      if (!tapered) {
-        if (zSlices.length > 7) {
-          const keep = new Set([0, mid, last]);
-          for (let k = 1; k < 6; k++) keep.add(Math.round(k * last / 6));
-          zSlices.forEach((s, i) => { if (!keep.has(i)) s.remove(); });
-        }
-      } else {
-        const keep = new Set([0, mid, last]);
-        let prevK = kOf(zSlices[mid]);
-        for (let i = mid + 1; i < last; i++) { const k = kOf(zSlices[i]); if (Math.abs(prevK - k) >= .14) { keep.add(i); prevK = k; } }
-        if (inBody) {
-          prevK = kOf(zSlices[mid]);
-          for (let i = mid - 1; i > 0; i--) { const k = kOf(zSlices[i]); if (Math.abs(prevK - k) >= .28) { keep.add(i); prevK = k; } }
-        }
-        zSlices.forEach((s, i) => { if (!keep.has(i)) s.remove(); });
+  const rebuildStack = (container, zSlices, zs, useFrontIndex) => {
+    const frontSlice = zSlices[useFrontIndex];
+    const frontSvg = frontSlice.querySelector("svg");
+    const litEl = zSlices[zSlices.length - 1].querySelector(".m25lit");
+    const sideSlice = zSlices.length > 2 ? zSlices[1] : zSlices[0];
+    const sideSvg = sideSlice.querySelector("svg") || frontSvg;
+    const { left = "0", top = "0", width = "", height = "", transformOrigin = "" } = zSlices[0].style;
+    zSlices.forEach(s => s.remove());
+    zs.forEach((z, idx) => {
+      const s = document.createElement("div");
+      s.className = "slice";
+      s.style.cssText = `left:${left};top:${top};width:${width};height:${height};${transformOrigin ? `transform-origin:${transformOrigin};` : ""}transform:translateZ(${z.toFixed(1)}px)`;
+      if (idx === zs.length - 1) {
+        if (frontSvg) s.appendChild(frontSvg.cloneNode(true));
+        if (litEl) s.appendChild(litEl.cloneNode(true));
+      } else if (sideSvg) {
+        s.appendChild(sideSvg.cloneNode(true));
       }
+      container.appendChild(s);
+    });
+  };
+  // Pass 1: Optimize every 小M (.cm-body) — eliminate stripy feet, tapered hat/hold blades, and forehead/coplanar clipping
+  stage.querySelectorAll(".cm-body").forEach(body => {
+    let hatIdx = 0, lastHatFrontZ = 50, holdIdx = 0;
+    [...body.children].forEach(el => {
+      const slices = [...el.children].filter(ch => ch.classList.contains("slice"));
+      const plainSlab = slices.length >= 4 && slices.every(s => { const tr = s.style.transform || ""; return tr.includes("translateZ(") && !/rotateY\(|scale[XY]\(/.test(tr); });
+      if (plainSlab && (isRim(el.nextElementSibling) || isRim(el.previousElementSibling))) {
+        slices.slice(1, -1).forEach(s => s.remove());
+        return;
+      }
+      if (slices.length >= 4 && (slices[0].style.transform || "").includes("rotateX(90deg)")) {
+        slices.forEach(s => s.remove());
+        const footBg = "radial-gradient(120% 110% at 32% 24%, #ffb266, #f48020 48%, #a64d08 100%)";
+        const footShadow = "inset 0 -3px 4px rgba(0,0,0,.35)";
+        [-9, 0, 9].forEach(z => {
+          const s = document.createElement("div");
+          s.className = "slice";
+          s.style.cssText = `left:-20px;top:-11px;width:40px;height:22px;border-radius:50%;transform:translateZ(${z}px);background:${z === 0 ? "#cf6612" : footBg}${z === 0 ? "" : `;box-shadow:${footShadow}`}`;
+          el.appendChild(s);
+        });
+        return;
+      }
+      if (/^translateZ\(/.test(el.style.transform || "")) {
+        const host = el.firstElementChild && !el.firstElementChild.classList.contains("slice") ? el.firstElementChild : el;
+        [...host.children].forEach(c => { if (c.classList.contains("slice") && (c.style.transform || "").includes("rotateY(")) c.remove(); });
+        const zSlices = [...host.children].filter(c => c.classList.contains("slice"));
+        if (!zSlices.length || zSlices[0].style.width !== "260px") return;
+        const oz = zOf(el);
+        if (zSlices.length === 1) {
+          if (oz > 0 && oz < 45) el.style.transform = `translateZ(${Math.max(52, lastHatFrontZ + 2).toFixed(1)}px)`;
+        } else {
+          const mid = Math.round((zSlices.length - 1) / 2);
+          rebuildStack(host, zSlices, [-4, 0, 4], mid);
+          if (oz === 0) {
+            const nz = 46 + hatIdx * 1.5;
+            hatIdx++;
+            lastHatFrontZ = nz + 4;
+            el.style.transform = `translateZ(${nz.toFixed(1)}px)`;
+          } else if (oz >= 50) {
+            const nz = Math.max(oz, 64) + holdIdx * 0.6;
+            holdIdx++;
+            el.style.transform = `translateZ(${nz.toFixed(1)}px)`;
+          }
+        }
+      }
+    });
+  });
+  // Pass 2: Optimize every scene prop() outside .cm-body — eliminate tapered center blades and Z-intersections
+  stage.querySelectorAll("div").forEach(el => {
+    if (el.closest(".cm-body")) return;
+    const zSlices = [...el.children].filter(ch => ch.classList.contains("slice") && (ch.style.transform || "").includes("translateZ(") && !(ch.style.transform || "").includes("rotateY("));
+    if (zSlices.length < 3) return;
+    zSlices.forEach(s => { if (s.style.filter) s.style.filter = ""; });
+    const last = zSlices.length - 1, mid = Math.round(last / 2);
+    const zMin = zOf(zSlices[0]), zMax = zOf(zSlices[last]), depth = zMax - zMin;
+    const tapered = kOf(zSlices[0]) < .9 || kOf(zSlices[last]) < .9;
+    const outer = el.parentElement, oz = outer ? outerZOf(outer) : 0;
+    let zFront, step, useIdx;
+    if (!tapered && oz + zMax >= 70) {
+      zFront = zMax; step = 5; useIdx = last;
+    } else if (tapered && oz === 30 && depth >= 120 && stage.querySelector(".k11")) {
+      zFront = 48; step = 5; useIdx = mid;
+    } else if (tapered && (el.closest(".s-row") || el.closest(".h-boat"))) {
+      zFront = 68 - oz; step = 4; useIdx = mid;
+    } else if (tapered && oz >= 140 && depth >= 120 && stage.querySelector(".s-peek")) {
+      zFront = 10; step = 5; useIdx = mid;
+      if (outer) outer.style.transform = outer.style.transform.replace(/translate3d\(([^,]+),\s*([-0-9.]+)px/, (_, x, y) => `translate3d(${x},${(parseFloat(y) + 16).toFixed(1)}px`);
+    } else if (tapered) {
+      zFront = oz > 0 ? Math.min(8, depth / 2) : 0;
+      step = Math.min(4, Math.max(1.5, depth / 6));
+      useIdx = mid;
+    } else {
+      zFront = zMax;
+      step = depth > 20 ? 6 : Math.max(1, depth / 2);
+      useIdx = last;
     }
+    rebuildStack(el, zSlices, [zFront - step * 2, zFront - step, zFront], useIdx);
   });
 }
 function celeResumeBg() {

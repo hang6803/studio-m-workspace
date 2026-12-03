@@ -1406,6 +1406,7 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
 @keyframes celeWave { to { transform: translateX(-104px) } }
 .cele .cele-stage .h-sea { animation: celeSea 3s linear infinite; will-change: transform }
 .cele .cele-stage .s-water { animation: celeWave 1.2s linear infinite; will-change: transform }
+.cele .cele-stage .gban { width: max-content }
 /* the greeting reads on any scene, white fog included: a soft shade rises behind it from the bottom of the screen */
 .cele-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; z-index: 2; pointer-events: none;
   background: linear-gradient(transparent, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .78)) }
