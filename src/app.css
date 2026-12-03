@@ -1402,7 +1402,7 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
 .cele-stage .m25-ov .u-flash, .cele-stage .m25-ov .u-dark, .cele-stage .m25-ov .u-warm, .cele-stage .m25-ov .m-flash { inset: -160px -260px }
 .cele .cele-stage :is(.m-cloud, .m-burst, .s-steam, .u-puff) {
   filter: none;
-  background: radial-gradient(circle, rgba(255, 255, 255, .94) 0, rgba(255, 255, 255, .64) 44%, rgba(255, 255, 255, 0) 74%);
+  background: radial-gradient(ellipse closest-side, rgba(255, 255, 255, .94) 0, rgba(255, 255, 255, .58) 52%, rgba(255, 255, 255, 0) 100%);
 }
 @keyframes celeSea { to { transform: translateX(-120px) } }
 @keyframes celeWave { to { transform: translateX(-104px) } }

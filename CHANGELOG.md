@@ -1,5 +1,6 @@
 # Changelog
 
+- 0.9.52 — Feather wide celebration clouds and puffs with an elliptical radial gradient so their top and bottom edges stay completely soft.
 - 0.9.51 — Slim down full-screen festival and birthday celebration scenes so they run smoothly on Mac and phones: remove occluded interior 3D slab slices inside 小M, cap extruded prop and outfit depth stacks while dropping per-slice CSS brightness filters, replace moving Gaussian blur clouds and steam with soft radial gradients, and pause hidden background canvases while a celebration is on screen.
 - 0.9.50 — Draw all festival outfits on 小M's single canvas instead of falling back to ~300 CSS-3D layers, keep falling snow and festival particles in the upper half of the screen feathering out softly by mid-screen at 30 fps (pausing when the window is away), move the desktop ambient light layer behind the page, and remove per-frame moving blur from dialogs, page transitions and list entrances so desktop interactions stay at 60 fps.
 - 0.9.49 — Remove duplicate link icon in expanded single-day job details, align the detail Edit button to the right edge, and format all date inputs as DD/MM/YYYY with typing support and the system calendar picker.
