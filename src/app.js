@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.55";
+const APP_VER = "0.9.56";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -92,16 +92,35 @@ const ipReady = DEMO ? Promise.resolve() : Promise.race([
 M.api = async function (fn, args = []) {
   if (DEMO) return demo(fn, args);
   if (!myIp) await ipReady;
-  const res = await net(CFG.apiUrl, {
-    method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },   // text/plain: no CORS preflight
-    body: JSON.stringify({ token: session && session.token, fn, args, ip: myIp, dev: DEV })
-  });
-  const out = await res.json();
-  if (out.error) {
-    if (/^SESSION/.test(out.error)) lock("Signed out. Enter your PIN again.");
-    throw new Error(out.error);
+  const ms = fn === "ask" ? 60000 : 30000;
+  const ac = typeof AbortController === "function" ? new AbortController() : null;
+  let timer = 0;
+  try {
+    const req = net(CFG.apiUrl, {
+      method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },   // text/plain: no CORS preflight
+      body: JSON.stringify({ token: session && session.token, fn, args, ip: myIp, dev: DEV }),
+      ...(ac ? { signal: ac.signal } : {})
+    });
+    const res = await Promise.race([
+      req,
+      new Promise((_, rej) => {
+        timer = setTimeout(() => {
+          if (ac) try { ac.abort(); } catch (e) {}
+          rej(new Error("Request timed out. Check your connection and try again."));
+        }, ms);
+      })
+    ]);
+    const txt = await res.text();
+    let out;
+    try { out = JSON.parse(txt); } catch (e) { throw new Error("Server returned an unexpected response. Try again."); }
+    if (out.error) {
+      if (/^SESSION/.test(out.error)) lock("Signed out. Enter your PIN again.");
+      throw new Error(out.error);
+    }
+    return out.result;
+  } finally {
+    clearTimeout(timer);
   }
-  return out.result;
 };
 
 // Demo data (no server): PINs Hang (boss) 111111, Mun (admin) 222222, Michael 3333 (an old 4-digit one), 小M 999999; studio PIN 0000
@@ -1079,10 +1098,12 @@ function drawJob() {
   const sameDrive = (data.rows || []).filter(x => x.id !== r.id && (!tw || x.id !== tw.id) && drivesOf(x).some(d => drives.includes(d))).sort(byDate).slice(0, 16);
   const sameEd = r.editor ? (data.rows || []).filter(x => x.id !== r.id && (!tw || x.id !== tw.id) && x.editor === r.editor && String(x.year) === String(r.year)).sort(byDate).slice(0, 8) : [];
   const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>` : esc(u);
+  const w = whenOf(r);
+  const daysHtml = w.parts.length > 1 ? `<ol class="dx-days">${w.parts.map((p, k) => `<li><span class="dt-n">${ROMAN(k + 1)}.</span><span>${esc(fmtPart(p)) || "–"}</span></li>`).join("")}</ol>` : "";
   v.innerHTML = `<div class="page-head"><span class="page-ico"><span class="hub ${un ? "red" : "green"} big"></span></span><div><h1>${esc(r.name)}</h1>
       <p class="muted">${esc(sectionOf(r))}, ${esc(r.year)}. <span class="${un ? "red" : "green"}">${un ? "Not backed up" : "Backed up"}</span></p></div></div>
     <dl class="facts">
-      ${fact("Date", esc(fmtShort(r.date)))}
+      ${daysHtml ? fact("Days", daysHtml) : fact("Date", esc(fmtShort(r.date)))}
       ${fact("Drive", drives.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${esc(dName(d))}</a>`).join(", ") || "—")}
       ${fact("Editor", r.editor ? `<a href="#/editor/${encodeURIComponent(r.editor)}">${esc(r.editor)}</a>` : "—")}
       ${fact("Backed up", selfUnbacked(r) ? "Not yet" : esc([r.backedUp && r.backedUp !== true ? r.backedUp : "", r.backupDate ? fmtShort(r.backupDate) : ""].filter(Boolean).join(", ") || "Yes"))}
@@ -1315,8 +1336,16 @@ function enhanceDates(root) {
     });
   });
 }
+const numVal = v => { if (v == null || v === "") return null; const n = Number(v); return isFinite(n) ? n : null; };
+function partsOf(r) {
+  let p = r && r.parts;
+  if (typeof p === "string" && p.trim().startsWith("[")) { try { p = JSON.parse(p); } catch (e) { p = null; } }
+  return Array.isArray(p) ? p.filter(x => x && typeof x === "object") : null;
+}
+const fmtPart = p => [p && p.label ? String(p.label).trim() : "", p && p.date ? fmtDates([p.date]) : ""].filter(Boolean).join(" - ");
 function splitJob(r) {
-  if (Array.isArray(r.parts)) return { title: r.name, parts: r.parts.filter(p => p && typeof p === "object") };
+  const ps = partsOf(r);
+  if (ps && ps.length) return { title: r.name, parts: ps };
   const segs = String(r.name || "").split(" / ");
   if (segs.length < 2) return { title: r.name, parts: [] };
   let items = segs.slice(1).map(x => x.replace(/^\s*\d+\.\s*/, "").trim()).filter(Boolean);
@@ -1345,9 +1374,9 @@ function jobsOf(list) {
 // the Sheet's order, as Backup sorts it: numbered rows by section and position, the rest by date, then when they were added
 const sortKey = r => r.date || (r.year ? r.year + "-00" : "");
 function byExcelNo(a, b) {
-  const ax = a.no != null, bx = b.no != null;
+  const an = numVal(a.no), bn = numVal(b.no), ax = an != null, bx = bn != null;
   if (ax !== bx) return ax ? -1 : 1;
-  if (ax) return (a.sec || 0) - (b.sec || 0) || (a.ord ?? a.no) - (b.ord ?? b.no);
+  if (ax) return (numVal(a.sec) || 0) - (numVal(b.sec) || 0) || (numVal(a.ord) ?? an) - (numVal(b.ord) ?? bn);
   return String(sortKey(a)).localeCompare(String(sortKey(b))) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
 }
 let sortedFor = null, sortedRows = [];
@@ -1373,7 +1402,7 @@ function catsIn(list) {
   return Object.keys(pos).sort((a, b) => pos[a] - pos[b]);
 }
 const bkTerms = () => $("bkQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-const bkMatch = (r, ts) => ts.every(t => [r.date, r.year, r.name, splitJob(r).parts.map(p => p.date + " " + [p.date ? isoToDmy(p.date) : "", p.label].filter(Boolean).join(" · ")).join(" "), r.drive, r.backupDate, r.editor, r.notes, sectionOf(r)].join(" ").toLowerCase().includes(t));
+const bkMatch = (r, ts) => ts.every(t => [r.date, r.year, r.name, splitJob(r).parts.map(p => [p.date, p.date ? isoToDmy(p.date) : "", fmtPart(p), p.label].filter(Boolean).join(" ")).join(" "), r.drive, r.backupDate, r.editor, r.notes, sectionOf(r)].join(" ").toLowerCase().includes(t));
 function hl(text, ts) {
   let h = esc(text); if (!ts.length) return h;
   const re = new RegExp("(" + ts.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
@@ -1392,7 +1421,7 @@ function jobCard(j, i, o) {
     const drv = o.hide === "drive" ? "" : (drives.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${hl(dName(d), ts)}</a>`).join("") || '<span class="muted small">No drive</span>');
     return `<div class="bk-row${j.un ? " un" : ""}${open ? " open" : ""}${o.hide === "drive" ? " no-drv" : ""}" data-job="${esc(r.id)}" tabindex="0" aria-expanded="${open}" style="--i:${Math.min(i, 14)}">
       <span class="bk-no">${no ? String(no).padStart(2, "0") : ""}</span>
-      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small>${meta}</small>` : ""}${w.list ? `<ol class="bk-parts">${w.parts.map((p, k) => `<li><span>${ROMAN(k + 1)}.</span>${hl([p.date ? fmtDates([p.date]) : "", p.label].filter(Boolean).join(" · "), ts)}</li>`).join("")}</ol>` : ""}</span>
+      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small>${meta}</small>` : ""}${w.list ? `<ol class="bk-parts">${w.parts.map((p, k) => `<li><span>${ROMAN(k + 1)}.</span>${hl(fmtPart(p) || "–", ts)}</li>`).join("")}</ol>` : ""}</span>
       <span class="bk-when">${hl(w.when, ts)}</span>
       <span class="bk-media">${st("video")}${st("photo")}</span>
       <span class="bk-drv"><span class="bk-links">${links}</span><span class="bk-act">${act}</span>${o.hide === "drive" ? "" : `<span class="bk-d">${drv}</span>`}</span>
@@ -1412,7 +1441,7 @@ const LINK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 
 function jobLinks(j) {
   const r = j.main, w = whenOf(r), t = splitJob(r).title, many = w.parts.length > 1;
   const us = j.rows.flatMap(x => String(x.link || "").split(/\s*\n\s*/)).map(u => normLink(u) || "").filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
-  return us.map((u, k) => ({ u, tag: many && k < w.parts.length ? ROMAN(k + 1) + "." : us.length > 1 ? String(k + 1) : "", name: many && w.parts[k] ? [w.parts[k].date ? fmtDates([w.parts[k].date]) : "", w.parts[k].label].filter(Boolean).join(" · ") : t }));
+  return us.map((u, k) => ({ u, tag: many && k < w.parts.length ? ROMAN(k + 1) + "." : us.length > 1 ? String(k + 1) : "", name: many && w.parts[k] ? fmtPart(w.parts[k]) : t }));
 }
 const linkA = (l, cls) => `<a class="${cls}" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.name)}: ${esc(l.u)}">${LINK_SVG}${l.tag ? `<span>${esc(l.tag)}</span>` : ""}</a>`;
 // a job opened in place, as the Apps Script Backup does it: one quiet line under the name (where, who, what's backed up,
@@ -1434,7 +1463,7 @@ function bkDetail(id) {
     ...notes.map(n => `<span class="dx-note">${esc(n)}</span>`),
     last ? `<span class="dx-by"><b>${esc(last.by || "Someone")}</b> ${esc((ACT[last.action] || last.action || "").toLowerCase())} <time title="${esc(String(last.at).slice(0, 16).replace("T", " "))}">${esc(relAt(last.at))}</time></span>`
       : made ? `<span class="dx-by">Added ${esc(relAt(made))}</span>` : "");
-  const days = many ? `<ol class="dx-days">${w.parts.map((p, k) => `<li><span class="dt-n">${ROMAN(k + 1)}.</span><span>${esc([p.date ? fmtDates([p.date]) : "", p.label].filter(Boolean).join("  ")) || "–"}</span>${links[k] ? linkA(links[k], "dt-link") : ""}</li>`).join("")}</ol>` : "";
+  const days = many ? `<ol class="dx-days">${w.parts.map((p, k) => `<li><span class="dt-n">${ROMAN(k + 1)}.</span><span>${esc(fmtPart(p)) || "–"}</span>${links[k] ? linkA(links[k], "dt-link") : ""}</li>`).join("")}</ol>` : "";
   const rest = many ? links.slice(w.parts.length) : [];
   return `<div class="dx"><p class="dx-line">${line}<button type="button" class="dx-edit" data-job-edit="${esc(r.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 8.5l3 3"/></svg>Edit</button></p>${days}${rest.length ? `<div class="dx-acts">${rest.map(l => linkA(l, "dt-link")).join("")}</div>` : ""}</div>`;
 }
@@ -1648,16 +1677,44 @@ function jfSetParts(ps) {
   $("jfParts").innerHTML = ps.map((p, i) => `<div class="jf-part">${many ? `<span class="jf-pn">${ROMAN(i + 1)}.</span>` : ""}<input type="date" value="${esc(p.date || "")}" aria-label="Day ${i + 1}"><input class="jf-pl" value="${esc(p.label || "")}" placeholder="Note, e.g. venue" aria-label="Day ${i + 1} note">${many ? `<button type="button" class="ibtn sm jf-rm" data-i="${i}" aria-label="Remove day ${i + 1}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ""}</div>`).join("");
   enhanceDates($("jfParts"));
 }
+const PHOTO_SFX = " \u00b7 Photo";
+const newJobId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const ordOfRow = r => { const o = numVal(r && r.ord); return o != null ? o : (numVal(r && r.no) ?? 0); };
+function placeInSection(sec, yr, want, excludeId) {
+  const peers = bkRows().filter(x => x.id !== excludeId && String(x.year) === String(yr) && sectionOf(x) === sec);
+  const k = want > 0 ? Math.min(want, peers.length + 1) : peers.length + 1;
+  const prev = peers[k - 2], next = peers[k - 1];
+  const pSec = prev ? (numVal(prev.sec) || 0) : null, nSec = next ? (numVal(next.sec) || 0) : null;
+  let secNum = null, ord = 1;
+  if (prev && next && pSec < nSec) { secNum = numVal(next.sec); ord = ordOfRow(next) - 1; }
+  else if (prev && next) { const a = ordOfRow(prev), b = ordOfRow(next); secNum = numVal(next.sec) ?? numVal(prev.sec); ord = a < b ? (a + b) / 2 : b - 0.001; }
+  else if (next) { secNum = numVal(next.sec); ord = ordOfRow(next) - 1; }
+  else if (prev) { secNum = numVal(prev.sec); ord = ordOfRow(prev) + 1; }
+  if (secNum == null) secNum = numVal((peers.find(x => numVal(x.sec) != null) || {}).sec);
+  return { no: k, ord, ...(secNum != null ? { sec: secNum } : {}) };
+}
+function upsertLocalRow(row) {
+  data.rows = data.rows || [];
+  const i = data.rows.findIndex(x => x.id === row.id);
+  if (i < 0) data.rows.push(row); else data.rows[i] = row;
+  sortedFor = null;
+}
+function removeLocalRow(id) {
+  data.rows = (data.rows || []).filter(x => x.id !== id);
+  sortedFor = null;
+}
 function jfCats() {
-  const st = classicState(), cur = $("jfCat").value || (jf.r ? baseOf(sectionOf(jf.r)) : baseOf(bk.cat || "Event"));
-  const l = st.ready && st.cats && st.cats.length ? st.cats.slice() : [...new Set([...SECTIONS, ...(data.rows || []).map(sectionOf)].map(baseOf))];
+  const cfg = (data.settings && data.settings["settings/categories"]) || {};
+  const added = Array.isArray(cfg.added) ? cfg.added : [], hid = Array.isArray(cfg.hidden) ? cfg.hidden : [];
+  const cur = $("jfCat").value || (jf.r ? baseOf(sectionOf(jf.r)) : baseOf(bk.cat || "Event"));
+  const l = [...new Set([...SECTIONS, ...(data.rows || []).map(sectionOf), ...added].map(baseOf))].filter(c => !hid.includes(c));
   if (!l.includes(cur)) l.push(cur);
   $("jfCat").innerHTML = l.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("");
 }
 function jfDrives() {
-  const y = jfYear(), w = classicWin(); let used = null;
-  try { if (w && w.mDrives && classicState().ready) used = w.mDrives(y, jf.r ? jf.r.id : ""); } catch (e) {}
-  if (!used) used = [...new Set((data.rows || []).filter(x => String(x.year) === y && (!jf.r || x.id !== jf.r.id)).flatMap(drivesOf).map(d => d.toUpperCase()).filter(d => d !== "未知"))];
+  const y = jfYear();
+  const hid = (data.settings && data.settings["settings/drives"] && data.settings["settings/drives"].hidden && data.settings["settings/drives"].hidden[y]) || [];
+  const used = [...new Set((data.rows || []).filter(x => String(x.year) === y && (!jf.r || x.id !== jf.r.id)).flatMap(drivesOf).map(d => d.toUpperCase()).filter(d => d !== "未知" && !hid.includes(d)))];
   const list = [...new Set([...used, ...jf.extra, ...jf.drives])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   $("jfDrives").innerHTML = list.length ? list.map(d => `<button type="button" class="${jf.drives.has(d) ? "on" : ""}" data-d="${esc(d)}" aria-pressed="${jf.drives.has(d)}">${esc(d)}</button>`).join("") : `<span class="muted small">No drives used in ${esc(y)} yet. Add one below.</span>`;
 }
@@ -1684,29 +1741,20 @@ function jfNotes() {
 }
 function jfConn() {
   if (!jf) return;
-  const st = classicState();
-  if (st.ready && jf.r && !jf.sig) {   // the job as Backup has it now (ours can be up to a minute old)
-    const live = classicJob(jf.r.id);
-    if (!live) { $("jfMsg").textContent = "This job isn't in Backup any more. It may have been deleted."; jf.gone = true; }
-    else if (!jf.touched) jfFill(live.r, live.tw, live.no, null, live.sig);
-    else if (live.sig === sigOf(jf.r, jf.tw)) jf.sig = live.sig;
-    else { $("jfMsg").textContent = "Someone changed this job since you opened it. Close the form and open it again."; jf.gone = true; }
-  }
-  $("jfConn").hidden = st.ready; $("jfSave").disabled = $("jfDel").disabled = !st.ready || jf.busy || !!jf.gone;
-  if (st.ready && !st.canWrite) { $("jfMsg").textContent = "Backup is view only right now."; $("jfSave").disabled = $("jfDel").disabled = true; }
-  if (st.ready && !jf.catsOk) { jf.catsOk = true; jfCats(); jfDrives(); }
-  if (!st.ready && !$("jobScrim").hidden) jf.t = setTimeout(jfConn, 300);
+  const off = !!(session && session.offline);
+  $("jfConn").hidden = true;
+  $("jfSave").disabled = $("jfDel").disabled = off || jf.busy || !!jf.gone;
+  if (off && !$("jfMsg").textContent) $("jfMsg").textContent = "You're offline. Reconnect to save changes.";
+  if (!jf.catsOk) { jf.catsOk = true; jfCats(); jfDrives(); }
 }
 const sigOf = (r, tw) => r ? [r.id, r.updatedAt || "", sectionOf(r), tw ? tw.id : "", tw ? tw.updatedAt || "" : ""].join("|") : "";
-function classicJob(id) { const w = classicWin(); try { return w && w.mJob ? w.mJob(id) : null; } catch (e) { return null; } }
 // r: the job's row to edit (null for a new job); pre: { name, dates, type } for a new one
 function openJob(r, pre) {
   if (!session) return;
   if (r && !(data.rows || []).some(x => x.id === r.id)) return toast("This job isn't in Backup any more");
   if (jf) clearTimeout(jf.t);
-  const live = r && classicState().ready ? classicJob(r.id) : null;
-  if (live) jfFill(live.r, live.tw, live.no, null, live.sig);
-  else jfFill(r, r ? twinOf(r) : null, r ? numbers().get(r.id) || "" : "", pre, "");
+  const tw = r ? twinOf(r) : null;
+  jfFill(r, tw, r ? numbers().get(r.id) || "" : "", pre, r ? sigOf(r, tw) : "");
   sheetShow($("jobScrim")); fx("open");
   jfConn(); jfNoHint();
   if (!r) wizOn($("jobForm"), { titles: ["What's the job?", "Which days?", "Video or photo?", "Which No.?"],
@@ -1762,41 +1810,136 @@ function jfCheck(p) {
   return null;
 }
 function jfNeed(id) { const el = $(id); wizShow($("jobForm"), el); el.classList.remove("need"); void el.offsetWidth; el.classList.add("need"); (el.querySelector("input,button") || el).focus({ preventScroll: true }); el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" }); }
+async function saveJobDirect(p) {
+  const me = (session && session.name) || "";
+  if (!me) return { ok: false, msg: "Session ended. Sign in again." };
+  const now = new Date().toISOString(), stamp = ymd(new Date());
+  const date = (p.parts.find(x => x.date) || {}).date || "";
+  const parts = p.parts.length > 1 || p.parts.some(x => x.label) ? p.parts : [];
+  const drive = (p.drives || []).map(s => String(s).trim().toUpperCase()).filter(Boolean).join(", ");
+  const link = p.link ? p.link.split("\n").map(normLink).filter(Boolean).join("\n") : "";
+  const unhideDrives = async yr => {
+    const hd = (data.settings && data.settings["settings/drives"] && data.settings["settings/drives"].hidden) || {};
+    const cur = hd[yr] || [];
+    const back = (p.newDrives || []).filter(d => (p.drives || []).includes(d) && cur.includes(d));
+    if (!back.length) return;
+    const next = { ...hd, [yr]: cur.filter(d => !back.includes(d)) };
+    if (data.settings) data.settings["settings/drives"] = { hidden: next };
+    M.api("setSetting", ["", "settings/drives", { hidden: next }]).catch(() => {});
+  };
+  if (!p.id) {
+    const yr = date ? date.slice(0, 4) : String(bk.year || new Date().getFullYear());
+    const nm = normName(p.name);
+    const same = nm && (data.rows || []).find(x => String(x.year) === yr && baseOf(sectionOf(x)) === p.cat && normName(x.name) === nm);
+    if (same && !p.force) return { ok: false, dup: true, msg: `${yr} ${p.cat} already has a job called "${splitJob(same).title}".` };
+    const secs = p.type === "video" ? [p.cat] : p.type === "photo" ? [p.cat + PHOTO_SFX] : [p.cat, p.cat + PHOTO_SFX];
+    for (const sec of secs) {
+      const place = placeInSection(sec, yr, p.no, "");
+      const row = { id: newJobId(), name: p.name, date, parts, year: yr, section: sec, drive, editor: p.editor, notes: p.notes, link, ...place,
+        history: [{ by: me, at: now, action: "新增" }], createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
+      await M.api("saveJob", ["", row]);
+      upsertLocalRow(row);
+    }
+    await unhideDrives(yr);
+    return { ok: true, added: true, year: yr };
+  }
+  const orig = (data.rows || []).find(x => x.id === p.id);
+  if (!orig) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
+  if (!DEMO) {
+    const fresh = await M.api("getJob", [p.id]);
+    if (!fresh) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
+    if (fresh.updatedAt && orig.updatedAt && String(fresh.updatedAt) !== String(orig.updatedAt)) return { ok: false, stale: true, msg: "Someone changed this job since you opened it. Close the form and open it again." };
+  }
+  const yr = date ? date.slice(0, 4) : String(orig.year || bk.year || new Date().getFullYear());
+  const twinBefore = twinOf(orig);
+  let ownIsP = isPhotoSec(sectionOf(orig));
+  const wantP = p.type !== "video", wantV = p.type !== "photo";
+  let ownWanted = ownIsP ? wantP : wantV, otherWanted = ownIsP ? wantV : wantP, dropOwn = false, switched = false;
+  if (!ownWanted) { if (twinBefore) dropOwn = true; else { ownIsP = !ownIsP; ownWanted = true; otherWanted = false; switched = true; } }
+  const ownSec = ownIsP ? p.cat + PHOTO_SFX : p.cat;
+  const otherSec = ownIsP ? p.cat : p.cat + PHOTO_SFX;
+  const tickOwn = !dropOwn && !!(p.tick && p.tick[ownIsP ? "photo" : "video"]);
+  const tickOther = (otherWanted || dropOwn) && !!(p.tick && p.tick[ownIsP ? "video" : "photo"]);
+  if (!dropOwn) {
+    const row = { ...orig, name: p.name, date, parts, year: yr, section: ownSec, drive, editor: p.editor, notes: p.notes, link, updatedBy: me, updatedAt: now };
+    if (switched && !tickOwn) { row.backupDate = ""; row.backedUp = false; }
+    if (tickOwn) { row.backupDate = stamp; row.backedUp = true; if (!row.editor) row.editor = me; }
+    const moved = orig.no == null || orig.no === "" || sectionOf(orig) !== ownSec || String(orig.year) !== yr;
+    const curNo = numbers().get(orig.id);
+    const wantsSpot = p.no != null && p.no > 0 && (moved || p.no !== curNo);
+    if (moved || wantsSpot) Object.assign(row, placeInSection(ownSec, yr, wantsSpot ? p.no : 0, orig.id));
+    row.history = [...histOf(orig), { by: me, at: now, action: tickOwn ? "更新备份" : "修改" }].slice(-30);
+    await M.api("saveJob", ["", row]);
+    upsertLocalRow(row);
+  } else {
+    await M.api("deleteJob", ["", orig.id]);
+    removeLocalRow(orig.id);
+  }
+  if (twinBefore && !otherWanted && !dropOwn) {
+    await M.api("deleteJob", ["", twinBefore.id]);
+    removeLocalRow(twinBefore.id);
+  } else if (otherWanted || dropOwn) {
+    const tw = twinBefore;
+    if (tw) {
+      const twRow = { ...tw, name: p.name, date, parts, year: yr, section: otherSec, updatedBy: me, updatedAt: now };
+      if (dropOwn) Object.assign(twRow, { drive, editor: p.editor, notes: p.notes, link });
+      if (tickOther) Object.assign(twRow, { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true });
+      if (sectionOf(tw) !== otherSec || String(tw.year) !== yr) Object.assign(twRow, placeInSection(otherSec, yr, 0, tw.id));
+      twRow.history = [...histOf(tw), { by: me, at: now, action: tickOther ? "更新备份" : "修改" }].slice(-30);
+      await M.api("saveJob", ["", twRow]);
+      upsertLocalRow(twRow);
+    } else {
+      const place = placeInSection(otherSec, yr, 0, "");
+      const twRow = { id: newJobId(), name: p.name, date, parts, year: yr, section: otherSec,
+        ...(dropOwn ? { drive, editor: p.editor, notes: p.notes, link } : {}),
+        ...(tickOther ? { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true } : {}),
+        ...place, history: [{ by: me, at: now, action: "新增" }, ...(tickOther ? [{ by: me, at: now, action: "更新备份" }] : [])],
+        createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
+      await M.api("saveJob", ["", twRow]);
+      upsertLocalRow(twRow);
+    }
+  }
+  await unhideDrives(yr);
+  return { ok: true, added: false, year: yr };
+}
 async function jfSave(force) {
   if (!jf || jf.busy) return;
   const p = jfPayload(), bad = jfCheck(p);
   if (bad) { $("jfMsg").textContent = bad[0]; jfNeed(bad[1]); return; }
-  const w = classicWin(), st = classicState();
-  if (!st.ready || !w || !w.mSubmit) { $("jfMsg").textContent = "Backup is still loading. Try again in a moment."; jfConn(); return; }
-  if (jf.r && !jf.sig) { jfConn(); if (!jf || !jf.sig) return; p.sig = jf.sig; }
+  if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to save changes."; return; }
   p.force = !!force;
   jf.busy = true; $("jfMsg").textContent = ""; $("jfSave").classList.add("busy"); $("jfSave").disabled = true; $("jfDel").disabled = true;
-  let res; try { res = await w.mSubmit(p); } catch (e) { res = { ok: false, msg: "Backup didn't save: " + e.message }; }
+  let res; try { res = await saveJobDirect(p); } catch (e) { res = { ok: false, msg: "Backup didn't save: " + e.message }; }
   if (!jf) return;
   jf.busy = false; $("jfSave").classList.remove("busy"); $("jfSave").disabled = false; $("jfDel").disabled = false;
   if (!res.ok) {
     if (res.stale) { jf.gone = true; $("jfSave").disabled = $("jfDel").disabled = true; }
-    if (res.dup) { $("jfMsg").innerHTML = `${esc(res.msg.replace(/ Change the name, or press Save again.*$/, ""))} <button type="button" class="btn ghost sm" id="jfDup">Add it anyway</button>`; }
+    if (res.dup) { $("jfMsg").innerHTML = `${esc(res.msg)} <button type="button" class="btn ghost sm" id="jfDup">Add it anyway</button>`; }
     else $("jfMsg").textContent = res.msg || "Backup didn't save.";
     return;
   }
   const r = jf.r, marked = p.tick.video || p.tick.photo, name = p.name;
   closeJob(); buzz();
-  toast(res.queued ? "Saved on this device. It syncs when the connection is back." : marked ? `Marked backed up: ${name}` : r ? `Saved: ${name}` : `Added to ${res.year || jfYear()}: ${name}`);
+  toast(marked ? `Marked backed up: ${name}` : r ? `Saved: ${name}` : `Added to ${res.year || jfYear()}: ${name}`);
   halo();
-  if (!r && res.year) { bk.year = String(res.year); bk.cat = p.type === "photo" ? p.cat + " · Photo" : p.cat; }
+  if (!r && res.year) { bk.year = String(res.year); bk.cat = p.type === "photo" ? p.cat + PHOTO_SFX : p.cat; }
   await refresh();
 }
 async function jfDelete() {
-  if (!jf || jf.busy) return;
-  const w = classicWin(); if (!classicState().ready || !w || !w.mDelete) { $("jfMsg").textContent = "Backup is still loading. Try again in a moment."; return; }
+  if (!jf || jf.busy || !jf.r) return;
+  if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to delete."; return; }
   jf.busy = true; $("jfCfmYes").classList.add("busy"); $("jfCfmYes").disabled = true;
-  let res; try { res = await w.mDelete(jf.r.id, jf.sig || ""); } catch (e) { res = { ok: false, msg: e.message }; }
+  const list = [jf.r, jf.tw].filter(Boolean);
+  let res;
+  try {
+    for (const x of list) { await M.api("deleteJob", ["", x.id]); removeLocalRow(x.id); }
+    res = { ok: true };
+  } catch (e) { res = { ok: false, msg: e.message }; }
   if (!jf) return;
   jf.busy = false; $("jfCfmYes").classList.remove("busy"); $("jfCfmYes").disabled = false;
-  if (!res.ok) { $("jfMsg").textContent = res.msg || "Backup didn't delete it."; $("jfCfm").hidden = true; $("jfActs").hidden = false; if (res.stale) { jf.gone = true; $("jfSave").disabled = $("jfDel").disabled = true; } return; }
+  if (!res.ok) { $("jfMsg").textContent = res.msg || "Backup didn't delete it."; $("jfCfm").hidden = true; $("jfActs").hidden = false; return; }
   const name = splitJob(jf.r).title, wasJob = route.name === "job";
-  closeJob(); buzz(); toast(res.queued ? "Deleted on this device. It syncs when the connection is back." : `Deleted: ${name}`);
+  closeJob(); buzz(); toast(`Deleted: ${name}`);
   if (wasJob) location.hash = "#/backup";
   await refresh();
 }
