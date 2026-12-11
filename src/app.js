@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.56";
+const APP_VER = "0.9.57";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -1414,14 +1414,15 @@ function jobCard(j, i, o) {
   const r = j.main, w = whenOf(r), t = splitJob(r).title, no = num.get(r.id);
     const st = k => j[k] ? `<span class="mt ${selfUnbacked(j[k]) ? "no" : "ok"}" title="${k === "video" ? "Video" : "Photo"}: ${!j[k].backupDate && !j[k].backedUp ? "not backed up" : "backed up" + (j[k].backupDate ? " " + esc(fmtDates([j[k].backupDate])) : "")}">${k === "video" ? "Video" : "Photo"}</span>` : "";
     const drives = [...new Set(j.rows.flatMap(drivesOf))];
-    const meta = [w.when && `<span class="bk-when-m">${hl(w.when, ts)}</span>`, w.place && hl(w.place, ts), o.hide !== "editor" && r.editor && `<a href="#/editor/${encodeURIComponent(r.editor)}">${hl(r.editor, ts)}</a>`, r.notes && `<span class="bk-notes">${hl(r.notes, ts)}</span>`].filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
+    const deskMeta = [w.place && hl(w.place, ts), r.notes && `<span class="bk-notes">${hl(r.notes, ts)}</span>`].filter(Boolean);
+    const meta = [w.when && `<span class="bk-when-m">${hl(w.when, ts)}</span>`, ...deskMeta].filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
     const open = bkOpen.has(r.id);
     const links = jobLinks(j).map(l => linkA(l, "bk-link")).join("");
     const act = j.un ? `<button type="button" class="btn sm bk-fix" data-job-edit="${esc(r.id)}">Back up</button>` : "";
     const drv = o.hide === "drive" ? "" : (drives.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${hl(dName(d), ts)}</a>`).join("") || '<span class="muted small">No drive</span>');
     return `<div class="bk-row${j.un ? " un" : ""}${open ? " open" : ""}${o.hide === "drive" ? " no-drv" : ""}" data-job="${esc(r.id)}" tabindex="0" aria-expanded="${open}" style="--i:${Math.min(i, 14)}">
       <span class="bk-no">${no ? String(no).padStart(2, "0") : ""}</span>
-      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small>${meta}</small>` : ""}${w.list ? `<ol class="bk-parts">${w.parts.map((p, k) => `<li><span>${ROMAN(k + 1)}.</span>${hl(fmtPart(p) || "–", ts)}</li>`).join("")}</ol>` : ""}</span>
+      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small${deskMeta.length ? "" : ' class="m-only"'}>${meta}</small>` : ""}${w.list ? `<ol class="bk-parts">${w.parts.map((p, k) => `<li><span>${ROMAN(k + 1)}.</span>${hl(fmtPart(p) || "–", ts)}</li>`).join("")}</ol>` : ""}</span>
       <span class="bk-when">${hl(w.when, ts)}</span>
       <span class="bk-media">${st("video")}${st("photo")}</span>
       <span class="bk-drv"><span class="bk-links">${links}</span><span class="bk-act">${act}</span>${o.hide === "drive" ? "" : `<span class="bk-d">${drv}</span>`}</span>
@@ -1457,9 +1458,11 @@ function bkDetail(id) {
   const j = jobsOf([r, twinOf(r)].filter(Boolean))[0], w = whenOf(r), links = jobLinks({ ...j, main: r }), many = w.parts.length > 1;
   const half = (k, x) => !x ? "" : selfUnbacked(x) ? `<span class="dx-no">${k} not backed up</span>` : `<span class="dx-ok">${k} backed up${x.backupDate ? " " + esc(fmtDates([x.backupDate])) : ""}</span>`;
   const notes = [...new Set(j.rows.map(x => x.notes).filter(Boolean))];
+  const ed = r.editor || (j.rows.find(x => x.editor) || {}).editor || "";
   const last = j.rows.flatMap(histOf).filter(h => h && typeof h === "object" && h.at).sort((a, b) => String(a.at).localeCompare(String(b.at))).at(-1);
   const made = j.rows.map(x => x.createdAt).filter(Boolean).sort()[0];
   const line = metaRow(half("Video", j.video), half("Photo", j.photo),
+    ed && route.name !== "editor" ? `<span class="dx-ed">Editor <a href="#/editor/${encodeURIComponent(ed)}">${esc(ed)}</a></span>` : "",
     ...notes.map(n => `<span class="dx-note">${esc(n)}</span>`),
     last ? `<span class="dx-by"><b>${esc(last.by || "Someone")}</b> ${esc((ACT[last.action] || last.action || "").toLowerCase())} <time title="${esc(String(last.at).slice(0, 16).replace("T", " "))}">${esc(relAt(last.at))}</time></span>`
       : made ? `<span class="dx-by">Added ${esc(relAt(made))}</span>` : "");
