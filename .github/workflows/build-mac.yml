@@ -7,13 +7,21 @@ name: Build Mac app
 # Updates that aren't signed with it are refused by the app.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Build host (both produce the universal Mac app)"
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15-intel
   push:
     tags: ["v*"]
 permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
