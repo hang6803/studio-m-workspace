@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.57";
+const APP_VER = "0.9.58";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -1355,7 +1355,7 @@ function splitJob(r) {
 function whenOf(r) {
   const parts = splitJob(r).parts, isos = parts.map(p => p.date).filter(Boolean);
   const labels = [...new Set(parts.map(p => p.label).filter(Boolean))];
-  return { when: isos.length ? fmtDates(isos) : (r.date ? fmtDates([r.date]) || String(r.date) : ""), parts, list: parts.length > 1 && labels.length > 1, place: parts.length > 1 && labels.length > 1 ? "" : labels[0] || "" };
+  return { when: isos.length ? fmtDates(isos) : (r.date ? fmtDates([r.date]) || String(r.date) : ""), parts, place: parts.length > 1 && labels.length > 1 ? "" : labels[0] || "" };
 }
 // one entry per job: its Video row and its Photo row
 // (only a Video row and a Photo row with the same name pair up; names with no a–z / 0–9, and a second row of the same
@@ -1417,12 +1417,12 @@ function jobCard(j, i, o) {
     const deskMeta = [w.place && hl(w.place, ts), r.notes && `<span class="bk-notes">${hl(r.notes, ts)}</span>`].filter(Boolean);
     const meta = [w.when && `<span class="bk-when-m">${hl(w.when, ts)}</span>`, ...deskMeta].filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
     const open = bkOpen.has(r.id);
-    const links = jobLinks(j).map(l => linkA(l, "bk-link")).join("");
+    const links = w.parts.length > 1 ? "" : jobLinks(j).map(l => linkA(l, "bk-link")).join("");
     const act = j.un ? `<button type="button" class="btn sm bk-fix" data-job-edit="${esc(r.id)}">Back up</button>` : "";
     const drv = o.hide === "drive" ? "" : (drives.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${hl(dName(d), ts)}</a>`).join("") || '<span class="muted small">No drive</span>');
     return `<div class="bk-row${j.un ? " un" : ""}${open ? " open" : ""}${o.hide === "drive" ? " no-drv" : ""}" data-job="${esc(r.id)}" tabindex="0" aria-expanded="${open}" style="--i:${Math.min(i, 14)}">
       <span class="bk-no">${no ? String(no).padStart(2, "0") : ""}</span>
-      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small${deskMeta.length ? "" : ' class="m-only"'}>${meta}</small>` : ""}${w.list ? `<ol class="bk-parts">${w.parts.map((p, k) => `<li><span>${ROMAN(k + 1)}.</span>${hl(fmtPart(p) || "–", ts)}</li>`).join("")}</ol>` : ""}</span>
+      <span class="bk-main"><b>${hl(t, ts)}</b>${meta ? `<small${deskMeta.length ? "" : ' class="m-only"'}>${meta}</small>` : ""}</span>
       <span class="bk-when">${hl(w.when, ts)}</span>
       <span class="bk-media">${st("video")}${st("photo")}</span>
       <span class="bk-drv"><span class="bk-links">${links}</span><span class="bk-act">${act}</span>${o.hide === "drive" ? "" : `<span class="bk-d">${drv}</span>`}</span>
@@ -1442,7 +1442,7 @@ const LINK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 
 function jobLinks(j) {
   const r = j.main, w = whenOf(r), t = splitJob(r).title, many = w.parts.length > 1;
   const us = j.rows.flatMap(x => String(x.link || "").split(/\s*\n\s*/)).map(u => normLink(u) || "").filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
-  return us.map((u, k) => ({ u, tag: many && k < w.parts.length ? ROMAN(k + 1) + "." : us.length > 1 ? String(k + 1) : "", name: many && w.parts[k] ? fmtPart(w.parts[k]) : t }));
+  return us.map((u, k) => ({ u, tag: us.length > 1 && (!many || k >= w.parts.length) ? String(k + 1) : "", name: many && w.parts[k] ? fmtPart(w.parts[k]) : t }));
 }
 const linkA = (l, cls) => `<a class="${cls}" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.name)}: ${esc(l.u)}">${LINK_SVG}${l.tag ? `<span>${esc(l.tag)}</span>` : ""}</a>`;
 // a job opened in place, as the Apps Script Backup does it: one quiet line under the name (where, who, what's backed up,
@@ -3061,7 +3061,7 @@ function fitPerch(b, inside, station) {
       const prev = host.previousElementSibling, hr = host.getBoundingClientRect(), page = host.closest(".view");
       const things = [];
       if (prev && !prev.classList.contains("bk-th")) {
-        [...prev.querySelectorAll("b, .mr, .mt, .bk-drv > *, .bk-more, .bk-when, .bk-no, .bk-parts li, span, a, button")]
+        [...prev.querySelectorAll("b, .mr, .mt, .bk-drv > *, .bk-more, .bk-when, .bk-no, span, a, button")]
           .filter(x => (x.offsetParent && !x.children.length) || x.matches("button, a, .mt"))
           .map(x => x.getBoundingClientRect()).filter(q => q.width && q.bottom > hr.top - b.offsetHeight)
           .forEach(q => things.push(q));

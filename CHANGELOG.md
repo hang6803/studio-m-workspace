@@ -1,5 +1,7 @@
 # Changelog
 
+- 0.9.58 — Show numbered day, venue and link details only when a multi-day Backup row is expanded. Keep the date summary clear of the media badges. Improve narrow calendar, job, drive, team and chat layouts.
+
 - 0.9.57 — Move the Editor name out of collapsed Backup list rows into the expanded details line so job rows stay clean while keeping the Editor link one click away.
 
 - 0.9.56 — Save, insert at any No., edit, and delete Backup jobs directly via the Workspace API with a request timeout instead of routing through the hidden Classic Backup iframe (fixing the indefinite spinner hang when inserting a job number), parse JSON-serialized multi-day parts returned by Google Sheets, and format expanded Backup list days cleanly as i. (venue) - date.

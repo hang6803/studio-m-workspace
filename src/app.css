@@ -322,6 +322,7 @@ body.m-open .find { border-color: var(--accent) }
 .mp-av { width: 40px; height: 40px; flex: none; display: block }
 .mp-title { font-size: 17px }
 .model-chip { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 8px; border-radius: 4px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.mp-head .model-chip { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; text-align: left }
 .model-chip:hover { background: var(--surface); color: var(--fg) }
 .mp-head .ibtn { width: 36px; height: 36px; font-size: 15px } .mp-head .ibtn svg { width: 18px; height: 18px }
 .mp-hist { position: absolute; left: 0; right: 0; top: 61px; bottom: 0; z-index: 3; background: var(--bg); padding: 8px; overflow: auto; animation: rise .25s var(--ease) both }
@@ -477,7 +478,8 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px }
 .tm { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 14px; animation: rise .45s var(--ease) both; animation-delay: calc(var(--i) * 60ms) }
 .tm.me { border-color: var(--accent) }
-.tm-h { display: flex; align-items: center; gap: 14px } .tm-h > div { display: flex; flex-direction: column; gap: 2px; min-width: 0 } .tm-h b { font-size: 19px } .tm-name { display: flex; align-items: center }
+.tm-h { display: flex; align-items: center; gap: 14px } .tm-h > div { display: flex; flex-direction: column; gap: 2px; min-width: 0 } .tm-h b { font-size: 19px } .tm-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere }
+.tm-name .role { margin-left: 0 }
 .tm-av { width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 20px; background: var(--fg); color: var(--bg) }
 .tm.me .tm-av { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 4px var(--accent-soft), 0 0 22px var(--accent-soft) }
 .tag { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text) }
@@ -621,9 +623,7 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .bk-main { display: flex; flex-direction: column; gap: 2px; min-width: 0 } .bk-main b { font-size: 15px; overflow-wrap: anywhere }
 .bk-main small { font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
 .bk-notes { color: var(--muted) }
-.bk-parts { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted) } .bk-parts span { display: inline-block; min-width: 26px; color: var(--accent-text) }
-.bk-row.open .bk-parts { display: none }
-.bk-when { font-size: 13px; white-space: nowrap; color: var(--fg) }
+.bk-when { font-size: 13px; min-width: 0; overflow-wrap: anywhere; color: var(--fg) }
 .bk-media { display: flex; gap: 4px; justify-content: flex-end }
 .mt { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; border: 1px solid; white-space: nowrap }
 .mt.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent) } .mt.no { color: #141414; background: var(--danger); border-color: var(--danger) }
@@ -815,7 +815,8 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .drive-card.has-un { border-left: 3px solid var(--danger) }
 .dc-main { display: flex; flex-direction: column; gap: 3px; min-width: 0 }
 .dc-main b { font-size: 17px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.dc-main small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.dc-main small { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere }
+.dc-main .mr + .mr { margin-left: 0 }
 .dc-bar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: color-mix(in srgb, var(--danger) 55%, transparent); overflow: hidden }
 .drive-card:not(.has-un) .dc-bar { background: var(--surface-2) }
 .dc-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 70%, transparent), var(--ok)); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 60%, transparent);
@@ -1084,7 +1085,10 @@ html { touch-action: pan-x pan-y }
 .dx-ok { color: var(--ok) } .dx-no { color: var(--danger); font-weight: 700 }
 .dx-by b { color: var(--fg); font-weight: 600 } .dx-by time { color: var(--muted) }
 .dx-days { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px }
-.dx-days li { display: flex; align-items: center; gap: 8px }
+.dx-days li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere }
+.dx-days .dt-n { flex: none; align-self: baseline }
+.dx-days .dt-link { margin-left: auto }
+.dx-acts { flex-wrap: wrap }
 .dx-acts { display: flex; align-items: center; gap: 6px } .dx-acts .spacer { flex: 1 }
 .dx-acts .btn { min-height: 0; padding: 4px 12px !important; font-size: 12px }
 .bk-row.open { background: color-mix(in srgb, var(--fg) 3%, transparent) }
@@ -1108,6 +1112,7 @@ html { touch-action: pan-x pan-y }
 .avatar:hover { transform: scale(1.06) }
 body.on-team .avatar { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 4px var(--accent-soft) }
 .side-me { gap: 6px } .side-me .ibtn { width: 34px; height: 34px } .side-me .ibtn svg { width: 17px; height: 17px } .side-me .side-name { min-width: 3ch }
+.side-me:has(#demoBadge:not([hidden])) { gap: 4px; padding-inline: 0 }
 
 /* ==== 0.8.14 Team: each card holds its own settings, folded away until Edit ==== */
 .team-grid { align-items: start }
@@ -1429,8 +1434,8 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av), html.away :is(.m25, .mbtn, .lock-m,
 html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::after { animation: none !important }
 
 /* ---- 0.9.48: align buttons and table columns ---- */
-.bk-row, .bk-th { grid-template-columns: 34px minmax(0, 1fr) 78px 112px 226px 28px; column-gap: 12px }
-.bk-row.no-drv { grid-template-columns: 34px minmax(0, 1fr) 78px 112px 132px 28px }
+.bk-row, .bk-th { grid-template-columns: 34px minmax(0, 1fr) 116px 112px 226px 28px; column-gap: 12px }
+.bk-row.no-drv { grid-template-columns: 34px minmax(0, 1fr) 116px 112px 132px 28px }
 .bk-media { display: flex; align-items: center; justify-content: flex-start; gap: 6px }
 .bk-media .mt { min-width: 50px; text-align: center }
 .bk-drv { display: grid; grid-template-columns: 44px 78px 88px; align-items: center; column-gap: 8px; justify-content: end }
@@ -1539,3 +1544,40 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 .dmy-nat { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; margin: 0; cursor: pointer; background: transparent }
 .dmy-nat::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer }
 @media (max-width: 599px) { .jf-part .dmy-wrap { grid-row: 1 } }
+
+/* Keep the month and job titles readable when the desktop sidebar takes up space. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .cal-wrap { grid-template-columns: minmax(0, 1fr) }
+  .cal .c { min-height: 62px }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .bk-th { display: none }
+  .bk-row, .bk-row.no-drv {
+    grid-template-columns: 30px minmax(0, 1fr) 112px auto 28px;
+    grid-template-areas: "no main media drv more" ". det det det det";
+    gap: 0 10px;
+  }
+  .bk-no { grid-area: no }
+  .bk-main { grid-area: main }
+  .bk-when { display: none }
+  .bk-main small.m-only { display: block }
+  .bk-main .mr:has(> .bk-when-m) { display: inline-block; margin-right: 10px }
+  .bk-media { grid-area: media }
+  .bk-drv, .bk-row.no-drv .bk-drv { grid-area: drv; display: flex; flex-wrap: wrap; max-width: 190px; gap: 6px }
+  .bk-drv > :empty { display: none }
+  .bk-more { grid-area: more }
+  .bk-row > .bk-det[class] { grid-area: det }
+  .bk-row.open > .bk-det { margin-top: 8px }
+}
+@media (max-width: 389px) {
+  .month-nav { gap: 5px }
+  .month-nav h1 { font-size: 16px }
+  .month-nav .btn.sm, .month-nav .btn:not(.sm) { padding-inline: 8px }
+}
+@media (max-width: 359px) {
+  .bk-q input::placeholder { font-size: 13px }
+  .month-nav { flex-wrap: wrap }
+  .month-nav h1 { min-width: 110px }
+  .month-nav #newShoot { flex: 1 0 100% }
+  .bk-drv { flex-wrap: wrap; max-width: 115px }
+}
