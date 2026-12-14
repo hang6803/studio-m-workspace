@@ -1048,6 +1048,7 @@ html { touch-action: pan-x pan-y }
 .bk-th span:first-child { text-align: right } .bk-th span:nth-child(5) { text-align: right }
 .bk-row.un .bk-main > b { color: var(--fg) }
 .mr:has(> .bk-when-m) { display: none } .mr:has(> .bk-when-m) + .mr { margin-left: 0 }
+.bk-main small.m-only { display: none }
 .bk-when { color: var(--muted); font-variant-numeric: tabular-nums }
 .bk-media { justify-content: flex-start }
 .mt.ok { color: var(--ok); background: none; border-color: color-mix(in srgb, var(--ok) 40%, transparent) }
@@ -1066,6 +1067,7 @@ html { touch-action: pan-x pan-y }
   .bk-th { display: none }
   .bk-row { grid-template-columns: 24px minmax(0, 1fr) auto 24px; grid-template-areas: "no main main more" "no media drv drv"; row-gap: 8px; column-gap: 10px; padding: 12px 10px 12px 8px }
   .bk-when { display: none } .mr:has(> .bk-when-m) { display: inline-block } .mr:has(> .bk-when-m) + .mr { margin-left: 14px } .bk-when-m { color: var(--fg) }
+  .bk-main small.m-only { display: block }
   .bk-media { grid-area: media; align-self: center } .bk-drv { grid-area: drv; justify-content: flex-end }
   .bk-cats button { padding: 10px 10px 11px }
 }
