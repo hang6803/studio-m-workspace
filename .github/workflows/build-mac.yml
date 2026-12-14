@@ -1,10 +1,5 @@
-name: Build Mac app
-# Builds the Mac app (universal: Apple silicon + Intel) and publishes it as the GitHub Release "v<version>" with the .dmg,
-# the update bundle and latest.json. The installed app reads latest.json to update itself (Settings → Updates).
-# Run it from the Actions tab (Run workflow), or push a v* tag. Bump the version first: a release for a version that
-# already exists is updated in place.
-# Needs the secret TAURI_SIGNING_PRIVATE_KEY: the private half of the updater key (its public half is in tauri.conf.json).
-# Updates that aren't signed with it are refused by the app.
+name: Release Mac and PWA
+# Build both clients from one commit. Only deploy Pages after the Mac updater is available.
 on:
   workflow_dispatch:
     inputs:
@@ -16,11 +11,39 @@ on:
           - macos-latest
           - macos-15-intel
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: [package.json]
+concurrency:
+  group: workspace-release
+  cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(node tools/check-release.mjs)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" = "$tag" ]; then
+            echo "$tag already published. For Pages failures re-run failed jobs."
+            exit 0
+          fi
+          test "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" = "$tag"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$(git rev-parse HEAD)"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
   mac:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    permissions:
+      contents: write
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
@@ -61,3 +84,13 @@ jobs:
           releaseBody: "What's new: see CHANGELOG.md. Install: open the .dmg and drag M Workspace into Applications. Already installed: the app updates itself."
           releaseDraft: false
           prerelease: false
+
+  pages:
+    needs: mac
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    secrets:
+      M_API_URL: ${{ secrets.M_API_URL }}
