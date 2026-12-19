@@ -76,12 +76,50 @@ const APP_VER = "1.0.0";
 
   // ---- page moves: deeper pages come in from the right, going back comes in from the left, side moves just settle
   const DEPTH = { home: 0, calendar: 0, backup: 0, unbacked: 0, drives: 0, team: 0, settings: 0, classic: 1, drive: 1, editor: 1, job: 2 };
+  // camera moves: a deeper page is a push in, going back is a pull out, a page beside it is a whip pan
+  const ORDER = ["home", "calendar", "backup", "unbacked", "drives", "team", "settings"];
   function enter(el, from, to) {
     if (!el || still()) return;
-    const a = DEPTH[from] == null ? 0 : DEPTH[from], b = DEPTH[to] == null ? 0 : DEPTH[to];
-    const x = b > a ? 28 : b < a ? -28 : 0, blur = fine.matches ? "blur(6px)" : "blur(0)";
-    el.animate([{ opacity: 0, transform: `translate3d(${x}px, ${x ? 0 : 10}px, 0) scale(${x ? 1 : .992})`, filter: blur }, { opacity: 1, transform: "none", filter: "blur(0)" }],
-      { duration: 460, easing: "cubic-bezier(.16, 1, .3, 1)" });
+    const a = DEPTH[from] == null ? 0 : DEPTH[from], b = DEPTH[to] == null ? 0 : DEPTH[to], soft = fine.matches;
+    let k;
+    if (b > a) k = [{ opacity: 0, transform: "scale(.9)", filter: soft ? "blur(10px)" : "none" }, { opacity: 1, offset: .5 }, { opacity: 1, transform: "none", filter: "blur(0)" }];
+    else if (b < a) k = [{ opacity: 0, transform: "scale(1.08)", filter: soft ? "blur(10px)" : "none" }, { opacity: 1, offset: .5 }, { opacity: 1, transform: "none", filter: "blur(0)" }];
+    else { const d = ORDER.indexOf(to) >= ORDER.indexOf(from) ? 1 : -1;
+      k = [{ opacity: 0, transform: `translate3d(${90 * d}px, 0, 0) skewX(${-7 * d}deg)`, filter: soft ? "blur(4px)" : "none" }, { opacity: 1, transform: `translate3d(${-6 * d}px, 0, 0) skewX(${1 * d}deg)`, filter: "blur(0)", offset: .55 }, { opacity: 1, transform: "none", filter: "blur(0)" }]; }
+    el.animate(k, { duration: b === a ? 420 : 620, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
+
+  // tap: an autofocus frame closes in on what you pressed and locks on it (instead of a ripple)
+  let af = null;
+  const AF = ".btn, .ibtn, .seg button, .chips button, .chip, .nav-i, .tabs a, .row, .bk-row, .v1-tile, .cal .c, .shoot, .avatar, .link, .sugg button, .find, .menu button, .pc-open";
+  document.addEventListener("pointerdown", e => {
+    const t = e.target instanceof Element && e.target.closest(AF); if (!t || t.disabled || still()) return;
+    if (!af) { af = document.createElement("div"); af.className = "v1-af"; af.setAttribute("aria-hidden", "true"); af.innerHTML = "<i></i><i></i><i></i><i></i>"; document.body.append(af); }
+    const r = t.getBoundingClientRect(), g = Math.min(14, 6 + r.height / 6);
+    af.getAnimations().forEach(x => x.cancel());
+    af.animate([
+      { left: r.left - g + "px", top: r.top - g + "px", width: r.width + 2 * g + "px", height: r.height + 2 * g + "px", opacity: 0 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 1, offset: .45 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 1, offset: .75 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 0 }],
+      { duration: 520, easing: "cubic-bezier(.2, .9, .2, 1)", fill: "both" });
+  }, { passive: true });
+
+  // a message: letterbox bars slide in for a beat, the text comes in as a subtitle
+  let lb = null;
+  function letterbox(kind) {
+    if (still()) return;
+    if (!lb) { lb = document.createElement("div"); lb.className = "v1-lb"; lb.setAttribute("aria-hidden", "true"); lb.innerHTML = "<i></i><i></i>"; document.body.append(lb); }
+    lb.className = "v1-lb " + kind; void lb.offsetWidth; lb.classList.add("go");
+  }
+
+  // signed in: the aperture opens on the workspace
+  function iris(el) {
+    if (!el || still()) return;
+    const w = innerWidth, h = innerHeight, cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .62;
+    const hex = (r, rot) => "polygon(" + [0, 1, 2, 3, 4, 5].map(i => { const a = rot + i * Math.PI / 3; return `${(cx + r * Math.cos(a)).toFixed(1)}px ${(cy + r * Math.sin(a)).toFixed(1)}px`; }).join(", ") + ")";
+    el.animate([{ clipPath: hex(0, 0), filter: "brightness(1.6)" }, { clipPath: hex(R * .35, .7), filter: "brightness(1.2)", offset: .4 }, { clipPath: hex(R * 1.2, 1.4), filter: "brightness(1)" }],
+      { duration: 1000, easing: "cubic-bezier(.65, 0, .25, 1)" });
   }
 
   // ---- keyboard: ⌘1–4 pages, / search, ? this list
@@ -107,7 +145,7 @@ const APP_VER = "1.0.0";
     if (e.key === "/") { const q = document.getElementById("bkQ"); if (q && q.offsetParent) { e.preventDefault(); q.focus(); q.select(); } }
   }, true);
 
-  window.V1 = { count, enter, keys };
+  window.V1 = { count, enter, keys, letterbox, iris };
 })();
 
 const MBTN = document.getElementById("mBtn");   
@@ -368,12 +406,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
 const crewOf = s => String(s.crew || "").split(",").map(x => x.trim()).filter(Boolean);
-const TOAST_ICO = { ok: '<path d="M5 12.5l4.2 4.2L19 7"/>', err: '<path d="M12 7v6M12 17h.01"/>', info: '<path d="M12 11v6M12 7h.01"/>' };
 function toast(text, label, fn) {
   const t = $("toast"), kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|offline/i.test(text) ? "err" : /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text) ? "ok" : "info";
   t.textContent = ""; t.className = "toast " + kind;
-  const i = document.createElement("span"); i.className = "v1-ti " + kind; i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TOAST_ICO[kind]}</svg>`;
-  const s = document.createElement("span"); s.textContent = text; t.append(i, s);
+  const i = document.createElement("span"); i.className = "v1-ti " + kind; i.setAttribute("aria-hidden", "true"); i.textContent = { ok: "TAKE ✓", err: "NO SIGNAL", info: "CUE" }[kind];
+  const s = document.createElement("span"); s.className = "v1-sub"; s.textContent = text; s.style.setProperty("--n", Math.min(60, text.length)); t.append(i, s);
+  if (window.V1) V1.letterbox(kind);
   const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", (label ? 10 : 2.4) + "s"); t.append(ln);
   if (kind === "ok") fx("ok");
   if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
@@ -870,7 +908,7 @@ const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) stor
 addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
-  if (!STILL) { const sh = $("shell"); sh.classList.remove("v1-in"); void sh.offsetWidth; sh.classList.add("v1-in"); setTimeout(() => sh.classList.remove("v1-in"), 950); }
+  if (!STILL && window.V1) V1.iris($("shell"));
   try { localStorage.setItem("me", session.name); } catch (e) {}   // the Classic Backup page reads its user from here
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
   $("menuName").textContent = $("sideName").textContent = session.name;

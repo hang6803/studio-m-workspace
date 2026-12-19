@@ -1794,3 +1794,58 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 @media (prefers-reduced-motion: reduce) {
   :root.ui1 :is(.v1-stage i, .v1-tile, .v1-clock, .shell.v1-in) { animation-duration: .01ms; animation-iteration-count: 1 }
 }
+
+
+/* ==== 1.0 creative feedback: the camera's own language instead of ripples and toasts ==== */
+/* no ripples: a tap is an autofocus frame that locks on (see V1 in app.js) */
+:root.ui1 :is(.rip, .fx-ripple) { visibility: hidden }
+.v1-af { position: fixed; z-index: 60; pointer-events: none; opacity: 0; left: 0; top: 0; width: 0; height: 0 }
+.v1-af i { position: absolute; width: 10px; height: 10px; border: 0 solid var(--fg); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--fg) 45%, transparent)) }
+.v1-af i:nth-child(1) { left: 0; top: 0; border-width: 1.5px 0 0 1.5px } .v1-af i:nth-child(2) { right: 0; top: 0; border-width: 1.5px 1.5px 0 0 }
+.v1-af i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px } .v1-af i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0 }
+
+/* messages are subtitles: no box, a cue label, the line types itself out */
+:root.ui1 .toast { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible;
+  flex-direction: column; gap: 4px; padding: 0; color: #fff; text-align: center; bottom: calc(46px + env(safe-area-inset-bottom, 0px)) }
+:root.ui1 .toast.in { animation: v1SubIn .35s ease-out both }
+@keyframes v1SubIn { from { opacity: 0; transform: translate(-50%, 6px) } to { opacity: 1; transform: translate(-50%, 0) } }
+:root.ui1 .toast .v1-ti { width: auto; height: auto; border-radius: 3px; background: none; display: block; padding: 0; font-size: 11px; letter-spacing: .24em; font-weight: 700; color: rgba(255, 255, 255, .7) }
+:root.ui1 .toast.ok .v1-ti { color: var(--ok); background: none } :root.ui1 .toast.err .v1-ti { color: var(--danger); background: none; animation: v1Glitch .5s steps(2) 2 }
+:root.ui1 .toast .v1-sub { font-size: 18px; font-weight: 700; line-height: 1.35; letter-spacing: .01em;
+  text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 2px 14px rgba(0, 0, 0, .9); clip-path: inset(-20% 100% -20% 0); animation: v1Type calc(var(--n, 20) * 22ms + 120ms) steps(var(--n, 20)) .08s forwards }
+@keyframes v1Type { to { clip-path: inset(-20% 0 -20% 0) } }
+:root.ui1 .toast.err .v1-sub { animation: v1Type calc(var(--n, 20) * 22ms + 120ms) steps(var(--n, 20)) .08s forwards, v1Glitch .45s steps(3) .1s 2 }
+:root.ui1 .toast .v1-tl { position: static; width: 120px; height: 2px; margin: 4px auto 0; background: rgba(255, 255, 255, .55); opacity: 1 }
+:root.ui1 .toast.ok .v1-tl, :root.ui1 .toast.err .v1-tl { opacity: .8 }
+:root.ui1 .toast-act { margin: 6px auto 0; background: rgba(0, 0, 0, .55); color: #fff; border: 1px solid rgba(255, 255, 255, .35); text-shadow: none }
+/* a dark band under the subtitle so it reads on any page, in either theme */
+:root.ui1 .toast::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(100% + 160px); height: calc(100% + 60px); transform: translate(-50%, -50%); z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .62), rgba(0, 0, 0, .3) 60%, transparent) }
+@keyframes v1Glitch { 0% { transform: translate(0); text-shadow: 2px 0 rgba(255, 40, 80, .9), -2px 0 rgba(40, 220, 255, .9) } 33% { transform: translate(-2px, 1px); text-shadow: -3px 0 rgba(255, 40, 80, .9), 3px 0 rgba(40, 220, 255, .9) }
+  66% { transform: translate(2px, -1px); text-shadow: 1px 0 rgba(255, 40, 80, .9), -1px 0 rgba(40, 220, 255, .9) } 100% { transform: translate(0) } }
+
+/* the letterbox: two bars close in to 2.39:1 for a beat, then open again */
+.v1-lb { position: fixed; inset: 0; z-index: 39; pointer-events: none }
+.v1-lb i { position: absolute; left: 0; right: 0; height: 7vh; background: #000; transform: scaleY(0) }
+.v1-lb i:first-child { top: 0; transform-origin: 50% 0 } .v1-lb i:last-child { bottom: 0; transform-origin: 50% 100% }
+.v1-lb.go i { animation: v1Bars 1.1s cubic-bezier(.7, 0, .2, 1) both }
+.v1-lb.err.go i:last-child { background: linear-gradient(90deg, #c0c0c0 0 14.28%, #c0c000 0 28.56%, #00c0c0 0 42.84%, #00c000 0 57.12%, #c000c0 0 71.4%, #c00000 0 85.68%, #0000c0 0) }
+@keyframes v1Bars { 0% { transform: scaleY(0) } 30%, 62% { transform: scaleY(1) } 100% { transform: scaleY(0) } }
+
+/* a wrong PIN loses the signal for a moment */
+:root.ui1 #lock:has(.dots.shake) :is(.lock-title, .lock-m) { animation: v1Glitch .4s steps(3) 1 }
+:root.ui1 .dots.shake i { animation: v1Glitch .4s steps(3) 1 }
+
+/* rack focus: on a computer, the row you point at is sharp and the rest fall back */
+@media (hover: hover) and (pointer: fine) {
+  :root.ui1 :is(#v-list, #v-backup, #v-job):has(:is(.row, .bk-row):hover) :is(.row, .bk-row):not(:hover) { opacity: .5; filter: blur(.6px) }
+  :root.ui1 :is(#listRows, .rows, .bk-rows) > :is(.row, .bk-row) { transition: opacity .35s, filter .35s, background .25s, transform .45s var(--out) }
+}
+@media (prefers-reduced-motion: reduce) { .v1-lb, .v1-af { display: none } }
+:root.ui1 .toast .v1-tl { transform-origin: 50% 50% }
+/* light theme: the subtitle is dark ink on a soft white band */
+:root.ui1:not([data-theme="dark"]) .toast { color: var(--fg) }
+:root.ui1:not([data-theme="dark"]) .toast .v1-sub { text-shadow: 0 0 2px #fff, 0 1px 3px #fff, 0 2px 14px rgba(255, 255, 255, .95) }
+:root.ui1:not([data-theme="dark"]) .toast::before { background: radial-gradient(closest-side, rgba(255, 255, 255, .85), rgba(255, 255, 255, .45) 60%, transparent) }
+:root.ui1:not([data-theme="dark"]) .toast .v1-ti { color: var(--muted) }
+:root.ui1:not([data-theme="dark"]) .toast .v1-tl { background: var(--fg); opacity: .35 }
