@@ -155,6 +155,53 @@
 .m25s .s-snow{border-radius:50%;background:#fff;opacity:0;animation:x5sSnow var(--d) linear var(--dl) infinite}
 @keyframes x5sSnow{10%{opacity:.9}100%{transform:translate(21px,546px);opacity:.4}}
 .m25s .s-chim{animation:x5sChim 4s cubic-bezier(.3,1.2,.5,1) both}
+/* ---------- 1.0 festival mini-theatres (8s, in the 1.0 motion language: out = .16,1,.3,1 · snap = .34,1.56,.64,1) ---------- */
+/* 冬至「烫！」: a fogged window wiped open -> he blows on one -> eats it -> too hot, his breath fogs the lens -> hands the pink one to you */
+.m25-ov>div.dz-fog{inset:auto;left:50%;top:55%;width:0;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 34px 2000px rgba(214,224,242,.92);z-index:3;animation:x5dzFog 8s cubic-bezier(.2,.9,.2,1) both}
+@keyframes x5dzFog{0%,11%{width:0;opacity:1}17%{width:24%;opacity:1}19%{width:22%}27%{width:72%;opacity:1}34%,100%{width:120%;opacity:0}}
+.m25-ov>div.dz-breath{z-index:4;opacity:0;background:radial-gradient(closest-side at 50% 50%,rgba(255,255,255,.97),rgba(240,240,248,.86) 45%,rgba(232,234,246,0) 100%);animation:x5dzBreath 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5dzBreath{0%,47%{opacity:0}51%{opacity:.92}58%{opacity:.6}66%,100%{opacity:0}}
+.m25s .dz-me{animation:x5dzMe 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5dzMe{0%,28%{transform:none}33%,37%{transform:rotateX(7deg) translateY(4px)}40%{transform:none}
+  45%{transform:translateY(-52px) scale(.95,1.06)}48%{transform:translateY(4px) scale(1.07,.93)}51%{transform:translateY(-34px) rotateZ(-5deg)}54%{transform:translateY(2px) rotateZ(4deg)}57%{transform:translateY(-14px)}60%{transform:none}
+  68%,100%{transform:rotateX(-10deg)}}
+.m25s .dz-blow{border-radius:50%;background:#fff;filter:blur(2px);opacity:0;animation:x5dzBlow 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5dzBlow{0%,29%{opacity:0;transform:none}31%{opacity:.85;transform:none}38%,100%{opacity:0;transform:translate(-10px,46px) scale(2.2,1.4)}}
+.m25s .dz-ty{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#ffb3c4 40%,#f08ca6);border:2px solid #141414;opacity:0;animation:x5dzTy 8s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes x5dzTy{0%,38%{opacity:0;transform:none}39%{opacity:1;transform:none}43%{opacity:1;transform:translateY(-84px) scale(.7)}44%,100%{opacity:0;transform:translateY(-84px) scale(.2)}}
+.m25s .dz-fx{opacity:0;animation:x5dzFx 8s linear both,x5hShiver .2s linear 3.6s 7}
+@keyframes x5dzFx{0%,44%{opacity:0}45%,62%{opacity:1}66%,100%{opacity:0}}
+.m25s .dz-hot{font-weight:900;font-size:40px;color:#ff8aa6;text-shadow:0 3px 0 #141414;white-space:nowrap;opacity:0;animation:x5dzHot 8s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes x5dzHot{0%,44%{opacity:0;transform:scale(.3)}48%{opacity:1;transform:scale(1.12)}51%,60%{opacity:1;transform:none}64%,100%{opacity:0;transform:translateY(-20px)}}
+.m25s .dz-gift{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 16%,#ffc2cf 38%,#f08ca6);border:2px solid #141414;box-shadow:0 0 30px 10px rgba(255,179,196,.55);opacity:0;animation:x5dzGift 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5dzGift{0%,64%{opacity:0;transform:scale(.4)}67%{opacity:1;transform:scale(1)}84%,100%{opacity:1;transform:translate(0,-150px) scale(3.6)}}
+/* 圣诞「卡住了」: a hat peeks out of the chimney -> he jumps out, glances left and right -> dives in head first, stuck -> soot blows him out (snap + shake) -> gifts in slow motion, one with your name -> he lands in the snow */
+.m25s .xm-shake{animation:x5xmShake 8s linear both}
+@keyframes x5xmShake{0%,57%{transform:none}58%{transform:translate(16px,-12px)}59%{transform:translate(-16px,10px)}60%{transform:translate(10px,8px)}61%{transform:translate(-6px,-4px)}62%,100%{transform:none}}
+.m25s .xm-me{animation:x5xmMe 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5xmMe{0%,4%{transform:translate(-361px,150px)}9%{transform:translate(-361px,-46px)}11%{transform:translate(-361px,-46px) rotateZ(-9deg)}13%{transform:translate(-361px,-46px) rotateZ(9deg)}15%{transform:translate(-361px,-46px)}
+  20%{transform:translate(-200px,-190px) rotateZ(10deg);animation-timing-function:cubic-bezier(.5,0,.9,.4)}25%{transform:translate(0,6px) scale(1.08,.92)}27%{transform:none}
+  30%{transform:rotateY(34deg)}33%{transform:rotateY(-34deg)}36%{transform:none}
+  41%{transform:translate(-200px,-360px) rotateZ(110deg);animation-timing-function:cubic-bezier(.5,0,.9,.4)}45%{transform:translate(-361px,-292px) rotateZ(180deg)}
+  47%{transform:translate(-361px,-286px) rotateZ(170deg)}49%{transform:translate(-361px,-286px) rotateZ(190deg)}51%{transform:translate(-361px,-286px) rotateZ(170deg)}53%{transform:translate(-361px,-286px) rotateZ(190deg)}55%,57%{transform:translate(-361px,-292px) rotateZ(180deg)}
+  58%{transform:translate(-361px,-300px) rotateZ(180deg) scale(1.1,.9)}64%,79%{transform:translate(-300px,-1300px) rotateZ(560deg)}
+  80%{transform:translate(0,-1300px) rotateZ(720deg);animation-timing-function:cubic-bezier(.5,0,.9,.4)}88%{transform:translate(0,46px) rotateZ(720deg) scale(1.12,.88)}92%,100%{transform:translate(0,30px) rotateZ(720deg)}}
+.m25s .xm-sack{opacity:0;animation:x5xmSack 8s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes x5xmSack{0%,26%{opacity:0;transform:translateY(-400px)}31%{opacity:1;transform:none}38%{opacity:1;transform:none}44%,100%{opacity:0;transform:translate(-300px,-60px) scale(.3) rotateZ(-90deg)}}
+.m25s .xm-lump{border-radius:50% 50% 40% 40%;background:#fff;border:2px solid #141414;opacity:0;animation:x5xmLump 8s cubic-bezier(.5,0,.9,.4) both}
+@keyframes x5xmLump{0%,48%{opacity:0;transform:translateY(-300px)}49%{opacity:1;transform:translateY(-300px)}53%{opacity:1;transform:none}55%{opacity:1;transform:scale(1.3,.6)}57%,100%{opacity:0;transform:scale(1.3,.6)}}
+.m25s .xm-puff{border-radius:50%;background:radial-gradient(circle,#6a6a72 0 30%,#3a3a42 55%,transparent 70%);opacity:0;animation:x5xmPuff 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5xmPuff{0%,57%{opacity:0;transform:scale(.2)}59%{opacity:1;transform:scale(1.3)}70%,100%{opacity:0;transform:translateY(-120px) scale(2.6)}}
+.m25s .xm-word{font-weight:900;font-size:46px;color:#fff;text-shadow:0 4px 0 #141414;white-space:nowrap;opacity:0;animation:x5xmWord 8s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes x5xmWord{0%,57%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.15)}63%,70%{opacity:1;transform:none}74%,100%{opacity:0}}
+.m25s .xm-gift{opacity:0;animation:x5xmGift 8s linear both}
+@keyframes x5xmGift{0%,61%{opacity:0;transform:translateY(-620px) rotate(0)}63%{opacity:1}86%{opacity:1;transform:translate3d(var(--dx),300px,var(--dz)) rotate(var(--r))}90%,100%{opacity:0;transform:translate3d(var(--dx),360px,var(--dz)) rotate(var(--r))}}
+.m25s .xm-mine{opacity:0;animation:x5xmMine 8s cubic-bezier(.16,1,.3,1) both}
+@keyframes x5xmMine{0%,63%{opacity:0;transform:translateY(-620px) rotate(-30deg)}66%{opacity:1}84%,100%{opacity:1;transform:translate3d(0,-10px,560px) rotate(-6deg)}}
+.m25s .xm-mine .xm-tag{position:absolute;left:50%;top:-46%;transform:translateX(-50%) rotate(-8deg);padding:4px 12px;background:#fff;border:3px solid #141414;border-radius:6px;color:#141414;font-weight:900;font-size:24px;line-height:1.2;white-space:nowrap}
+.m25s .xm-drift{opacity:0;animation:x5xmDrift 8s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes x5xmDrift{0%,82%{opacity:0;transform:translateY(60px)}86%,100%{opacity:1;transform:none}}
+/* end 1.0 mini-theatres */
 .m25s .s-count{font-weight:800;font-size:110px;color:#fff;text-align:center;opacity:0;animation:x5sCount 1s ease-out both}
 @keyframes x5sCount{0%{opacity:0;transform:scale(1.8)}20%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.7)}}
 .m25s .s-pop{font-weight:800;font-size:40px;color:var(--orange);text-align:center;white-space:nowrap;opacity:0;animation:x5sPop 4.4s ease-out both}
@@ -571,6 +618,7 @@
   };
   // ---------- festival scenes ----------
   const hang=(prp,cls)=>[[28,'',0],[176,' b',.15]].forEach(([l,b])=>prop(scene,{...prp,at:[l,-4,26],d:prp===P.LANT?40:14,tp:prp===P.LANT?0:.4,z:-60,cls:'s-hang'+b,o:[.5,0]}));
+  const GIFT=(c,b)=>'<svg viewBox="0 0 30 30" width="100%" height="100%"><rect x="2" y="9" width="26" height="19" rx="2" fill="'+c+'" stroke="#141414" stroke-width="2"/><rect x="1" y="5" width="28" height="7" rx="2" fill="'+c+'" stroke="#141414" stroke-width="2"/><path d="M15 5 V28" stroke="'+b+'" stroke-width="4"/><path d="M15 5 C9 -2 4 3 15 5 C26 3 21 -2 15 5 Z" fill="'+b+'" stroke="#141414" stroke-width="1.4"/></svg>';
   const FEST={
     cny(){hang(P.LANT);M(scene,{hat:'cny',hold:'orange',cls:'s-bow'});BITS(scene,'bpL burst',112,70);},
     raya(){hang(P.KETU);M(scene,{hat:'songkok',hold:'ketupat',cls:'s-salam'});},
@@ -585,12 +633,49 @@
       [[30,40],[190,120],[60,20],[120,30]].forEach(([x,y],i)=>flat(scene,{at:[x,y,4],z:-200,cls:'s-tw',css:'animation-delay:'+i*.5+'s'}));
       M(scene,{hold:'lantern',cls:'s-swayM'});
     },
-    dongzhi(){M(scene,{hold:'bowl',cls:'s-bounce'});[0,1,2].forEach(i=>flat(scene,{at:[100+i*12,110,10,16],z:F+60,cls:'s-steam',css:'animation-delay:'+(1+i*.5)+'s'}));},
-    christmas(){
-      for(let i=0;i<14;i++)flat(scene,{at:[(i*23+7)%240-6,-8,3+i%3],z:-120+(i%5)*60,cls:'s-snow',css:'--d:'+(2.4+(i%4)*.5)+'s;--dl:'+((i*.31)%1.6)+'s'});
-      M(scene,{hat:'santa',cls:'s-chim'});
-      prop(scene,{...P.CHIM,at:[64,128,100],d:156,z:0});
+    // 1.0 mini-theatres start
+    // 冬至「烫！」(8s)：雾窗擦开 → 吹一吹 → 一口吞 → 烫，呼气糊满镜头 → 把粉色那颗递给屏幕前的你
+    dongzhi(){
+      light='l-sunset';
+      flat(scene,{at:[-160,-110,550,330],z:-320,css:'background:radial-gradient(ellipse 60% 55% at 50% 40%,#c8784a 0%,#7a4030 45%,#3b2230 80%,#24161c 100%)'});
+      flat(scene,{at:[150,10,60],z:-300,css:'border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.75),transparent 70%)'});
+      flat(scene,{at:[-160,176,550,70],z:-40,css:'background:linear-gradient(#a8693f,#6a3e26 40%,#3e2417);border-top:3px solid #c88a5c'});
+      flat(scene,{at:[4,132,54,44],z:-30,html:'<svg viewBox="0 0 54 44" width="100%" height="100%"><path d="M4 12 H50 L46 40 Q45 43 41 43 H13 Q9 43 8 40 Z" fill="#3a3a42" stroke="#141414" stroke-width="2"/><rect x="2" y="8" width="50" height="6" rx="3" fill="#55555e" stroke="#141414" stroke-width="2"/><path d="M0 16 H4 M50 16 H54" stroke="#141414" stroke-width="3" stroke-linecap="round"/></svg>'});
+      [0,1,2].forEach(i=>flat(scene,{at:[14+i*12,112,12,18],z:-20,cls:'s-steam',css:'animation-delay:'+(i*.6)+'s'}));
+      M(scene,{hold:'bowl',cls:'dz-me'});
+      flat(scene,{at:[120,126,12,8],z:F+70,cls:'dz-blow'});
+      flat(scene,{at:[106,150,13,13],z:F+64,cls:'dz-ty'});
+      flat(scene,{at:[90,117,16,16],z:F+46,cls:'dz-fx',html:'<svg viewBox="0 0 16 16" width="100%" height="100%"><path d="M3 1 V13 M8 1 V15 M13 1 V12" stroke="#3d5afe" stroke-width="2.2" stroke-linecap="round"/></svg>'});
+      flat(scene,{at:[134,122,7,10],z:F+46,cls:'dz-fx',html:'<svg viewBox="0 0 8 12" width="100%" height="100%"><path d="M4 0 Q8 6 4 11 Q0 6 4 0 Z" fill="#cfe8ff" stroke="#141414" stroke-width=".8"/></svg>'});
+      flat(scene,{at:[136,70,84,26],z:F+90,cls:'dz-hot',html:'嘶哈！'});
+      flat(scene,{at:[106,148,16,16],z:F+70,cls:'dz-gift'});
+      ov.push('<div class="dz-breath"></div>','<div class="u-warm"></div>','<div class="dz-fog"></div>');
     },
+    // 圣诞「卡住了」(8s)：帽子从烟囱探头 → 跳出来左右张望 → 扛袋子头朝下钻进去，卡住 → 噗！被烟灰喷上天 → 礼物慢动作落向镜头，其中一个写着你的名字 → 栽进雪堆
+    christmas(){
+      light='l-night';
+      const w=el('abs xm-shake','transform-origin:0 0 0',scene);
+      flat(w,{at:[-160,-110,550,330],z:-320,css:'background:linear-gradient(#070b18 0%,#111a33 55%,#1c2a48 100%)'});
+      flat(w,{at:[178,14,28],z:-300,css:'border-radius:50%;background:#fff6e0;box-shadow:0 0 30px 10px rgba(255,246,224,.3)'});
+      [[20,20],[60,8],[96,30],[140,12],[30,60],[120,50]].forEach(([x,y],i)=>flat(w,{at:[x,y,3],z:-300,cls:'s-tw',css:'animation-delay:'+i*.37+'s'}));
+      for(let i=0;i<14;i++)flat(w,{at:[(i*23+7)%240-6,-8,3+i%3],z:-120+(i%5)*60,cls:'s-snow',css:'--d:'+(2.4+(i%4)*.5)+'s;--dl:'+((i*.31)%1.6)+'s'});
+      flat(w,{at:[-160,176,550,70],z:-40,css:'background:linear-gradient(#f3f3f5 0 12px,#d9dbe4 12px 16px,#5a2e24 16px,#3a1d17)'});
+      M(w,{hat:'santa',left:130,top:100,size:80,cls:'xm-me'});
+      prop(w,{...P.CHIM,at:[16,110,86],d:130,z:0});
+      // the roof's front edge, in front of 小M: he is hidden below the roof line while he's inside the chimney
+      flat(w,{at:[-160,180,550,70],z:62,css:'background:linear-gradient(#4a2620,#2e1712)'});
+      flat(w,{at:[176,138,46,44],z:20,cls:'xm-sack',html:'<svg viewBox="0 0 46 44" width="100%" height="100%"><path d="M23 6 C8 6 2 22 4 34 Q6 43 23 43 Q40 43 42 34 C44 22 38 6 23 6 Z" fill="#8a5a2e" stroke="#141414" stroke-width="2"/><path d="M15 6 Q23 12 31 6" fill="none" stroke="#d2232a" stroke-width="3"/><path d="M14 24 Q23 30 32 24" fill="none" stroke="#141414" stroke-width="1.2" opacity=".5"/></svg>'});
+      flat(w,{at:[52,82,18,12],z:90,cls:'xm-lump'});
+      flat(w,{at:[14,48,90],z:110,cls:'xm-puff'});
+      flat(w,{at:[78,36,90,34],z:140,cls:'xm-word',html:'噗！'});
+      [['#d2232a','#ffd9a0',-180,180,'200deg',20],['#2f7d4f','#fff',160,260,'-160deg',70],['#ffd9a0','#d2232a',-60,320,'120deg',120],['#3d5afe','#fff',220,120,'-220deg',40],['#d2232a','#fff',40,220,'260deg',150]].forEach(([c,b,dx,dz,r,x],i)=>
+        flat(w,{at:[x,0,22],z:80,cls:'xm-gift',css:'--dx:'+dx+'px;--dz:'+dz+'px;--r:'+r+';animation-delay:'+(i*.12)+'s',html:GIFT(c,b)}));
+      // the one box that is yours: the app writes the signed-in name into .xm-name
+      flat(w,{at:[96,70,40],z:100,cls:'xm-mine',html:GIFT('#d2232a','#ffd9a0')+'<div class="xm-tag"><b class="xm-name">YOU</b></div>'});
+      flat(w,{at:[110,160,120,40],z:70,cls:'xm-drift',css:'border-radius:50% 50% 0 0/70% 70% 0 0;background:radial-gradient(ellipse at 50% 20%,#fff,#e4e6ee);border-top:2px solid #c8cad6'});
+      ov.push('<div class="u-warm"></div>');
+    },
+    // 1.0 mini-theatres end
     deepavali(){
       [0,1,2,3,4].forEach(i=>prop(scene,{...P.DIYA,at:[18+i*44,174,24],d:12,tp:0,z:90,cls:'s-diya',delay:.5+i*.35}));   // 12 deep, not 40: 7 slices a lamp instead of 21, the same look at this size
       flat(scene,{at:[74,30,80],z:-110,cls:'s-ring'});
