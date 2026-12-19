@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>M Workspace</title>
-<meta name="theme-color" content="#111113">
-<style>html { background: #111113 } html[data-theme="light"] { background: #f6f6f4 }</style>
+<meta name="theme-color" content="#08080a">
+<style>html { background: #08080a } html[data-theme="light"] { background: #f1f1ef }</style>
 <script>
 // Animations "On" in Settings (the default): the app animates even when the phone asks for less motion (battery saver,
 // "remove animations"), so 小M and the birthday / festival scenes still play. "Follow phone" turns this off.
@@ -25,7 +25,7 @@
   document.addEventListener("load", function (e) { if (e.target && e.target.tagName === "LINK") strip(); }, true);
 })();
 </script>
-<script>(function () { var t = "dark"; try { t = localStorage.getItem("theme") === "light" ? "light" : "dark"; } catch (e) {} document.documentElement.setAttribute("data-theme", t); if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("pwa"); if (t === "light") document.querySelector('meta[name="theme-color"]').content = "#f6f6f4"; })();</script>
+<script>(function () { var t = "dark"; try { t = localStorage.getItem("theme") === "light" ? "light" : "dark"; } catch (e) {} document.documentElement.setAttribute("data-theme", t); document.documentElement.classList.add("ui1"); if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("pwa"); if (t === "light") document.querySelector('meta[name="theme-color"]').content = "#f1f1ef"; })();</script>
 <link rel="stylesheet" href="app.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -171,6 +171,7 @@
           <h1 class="hello" id="hello"></h1>
           <p class="sum" id="sum"></p>
         </div>
+        <div class="v1-stats" id="v1Stats" aria-label="This year at a glance"></div>
         <div class="monitor" id="monitor">
           <canvas id="graph" aria-label="Graph of drives, editors and jobs. Use the sidebar or search for the same links."></canvas>
           <i class="third v1" aria-hidden="true"></i><i class="third v2" aria-hidden="true"></i><i class="third h1" aria-hidden="true"></i><i class="third h2" aria-hidden="true"></i>
@@ -290,6 +291,7 @@
   </nav>
 </div>
 
+<div class="v1-stage" aria-hidden="true"><i class="g"></i><i class="a"></i><i class="b"></i></div>
 <div class="light" aria-hidden="true"><div class="key"></div><div class="lamp"></div></div>
 <!-- 小M: always in the corner. Tap it and it becomes the chat. -->
 <button type="button" class="mbtn" id="mBtn" aria-label="Talk to M (⌘K)" aria-expanded="false" aria-controls="mPanel" hidden>

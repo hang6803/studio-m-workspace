@@ -1578,3 +1578,219 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
   .month-nav #newShoot { flex: 1 0 100% }
   .bk-drv { flex-wrap: wrap; max-width: 115px }
 }
+
+
+/* ============================================================================================================
+   M Workspace 1.0 — "Glass Monitor"
+   One new layer over app.css (which keeps the history of 0.x). Everything in this section is scoped to :root.ui1, so taking
+   the class off <html> gives back 0.9.x exactly.
+   Brand rules kept: Century Gothic, white + orange #F48020, orange only for the main button, what is selected,
+   today, the year's last two digits and "not backed up" stays red.
+   New: an ambient stage behind everything, frosted-glass panels, a floating sidebar, a dashboard strip on Home,
+   cards that follow the pointer with light, directional page moves, new toasts and a new lock screen.
+   ============================================================================================================ */
+
+/* ---- tokens ---- */
+:root.ui1 {
+  --side: 252px;
+  --r-card: 20px; --r-ctl: 12px; --r-sheet: 26px;
+  --bg: #f1f1ef; --panel: rgba(255, 255, 255, .55); --surface: rgba(255, 255, 255, .78); --raised: #ffffff; --surface-2: rgba(20, 20, 24, .045);
+  --line: rgba(20, 20, 24, .09); --line-soft: rgba(20, 20, 24, .06); --fg: #16161a; --muted: #5b5b64;
+  --glass: rgba(255, 255, 255, .62); --glass-2: rgba(255, 255, 255, .8); --glass-b: rgba(20, 20, 24, .08);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .9); --blur: blur(22px) saturate(1.5);
+  --e1: 0 1px 1px rgba(20, 18, 14, .04), 0 6px 18px -10px rgba(20, 18, 14, .16);
+  --e2: 0 1px 2px rgba(20, 18, 14, .05), 0 22px 50px -24px rgba(20, 18, 14, .3);
+  --spot: rgba(244, 128, 32, .07); --spot-w: rgba(255, 255, 255, .9);
+  --stage-a: rgba(244, 128, 32, .10); --stage-b: rgba(120, 140, 200, .10); --stage-grid: rgba(20, 20, 24, .05);
+  --out: cubic-bezier(.16, 1, .3, 1); --snap: cubic-bezier(.34, 1.56, .64, 1);
+}
+:root.ui1[data-theme="dark"] {
+  --bg: #08080a; --panel: rgba(255, 255, 255, .022); --surface: rgba(255, 255, 255, .035); --raised: #141418; --surface-2: rgba(255, 255, 255, .055);
+  --line: rgba(255, 255, 255, .08); --line-soft: rgba(255, 255, 255, .06); --fg: #f3f3f5; --muted: #9a9aa4;
+  --glass: rgba(20, 20, 24, .58); --glass-2: rgba(28, 28, 33, .78); --glass-b: rgba(255, 255, 255, .075);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .06); --blur: blur(24px) saturate(1.6);
+  --e1: 0 1px 1px rgba(0, 0, 0, .35), 0 10px 28px -14px rgba(0, 0, 0, .7);
+  --e2: 0 1px 2px rgba(0, 0, 0, .4), 0 30px 70px -28px rgba(0, 0, 0, .85);
+  --spot: rgba(255, 190, 130, .075); --spot-w: rgba(255, 255, 255, .06);
+  --stage-a: rgba(244, 128, 32, .13); --stage-b: rgba(90, 110, 190, .12); --stage-grid: rgba(255, 255, 255, .035);
+  --vignette: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(0, 0, 0, .5));
+}
+
+/* ---- the stage: two slow lights and a faint grid behind every page (and the lock screen) ---- */
+.v1-stage { display: none }
+:root.ui1 .v1-stage { display: block; position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; contain: strict }
+:root.ui1 .v1-stage i { position: absolute; border-radius: 50%; filter: blur(80px); will-change: transform }
+:root.ui1 .v1-stage .a { width: 62vmax; height: 62vmax; right: -18vmax; top: -26vmax; background: radial-gradient(closest-side, var(--stage-a), transparent); animation: stageA 26s ease-in-out infinite alternate }
+:root.ui1 .v1-stage .b { width: 56vmax; height: 56vmax; left: -20vmax; bottom: -28vmax; background: radial-gradient(closest-side, var(--stage-b), transparent); animation: stageB 32s ease-in-out infinite alternate }
+:root.ui1 .v1-stage .g { inset: 0; border-radius: 0; filter: none;
+  background-image: linear-gradient(var(--stage-grid) 1px, transparent 1px), linear-gradient(90deg, var(--stage-grid) 1px, transparent 1px);
+  background-size: 48px 48px; -webkit-mask-image: radial-gradient(80% 70% at 60% 30%, #000, transparent 75%); mask-image: radial-gradient(80% 70% at 60% 30%, #000, transparent 75%) }
+@keyframes stageA { to { transform: translate3d(-8vmax, 6vmax, 0) scale(1.12) } }
+@keyframes stageB { to { transform: translate3d(10vmax, -5vmax, 0) scale(1.08) } }
+:root.ui1 body { background: var(--bg) }
+
+/* ---- glass material ---- */
+:root.ui1 :is(.card, .bk-hero, .cal-box, .day, .monitor, .pin-card, .menu, .tm, .v1-tile) {
+  background: var(--glass); border: 1px solid var(--glass-b); border-radius: var(--r-card);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--e1) }
+:root.ui1 .day { border-top: 1px solid var(--glass-b) }
+:root.ui1 .day::before { content: ""; position: absolute; left: 22px; right: 22px; top: -1px; height: 2px; border-radius: 2px; background: var(--accent) }
+
+/* ---- type: a display size for greetings and big numbers, small caps-style labels ---- */
+:root.ui1 .hello { font-size: 44px; line-height: 1.08; letter-spacing: -.028em; font-weight: 700;
+  background: linear-gradient(180deg, var(--fg) 30%, color-mix(in srgb, var(--fg) 62%, var(--muted))); -webkit-background-clip: text; background-clip: text; color: transparent }
+:root.ui1 .sum { font-size: 16px; line-height: 1.6 }
+:root.ui1 .page-head h1, :root.ui1 #calTitle { letter-spacing: -.02em }
+:root.ui1 :is(.side-h, .grp) { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; color: var(--muted); opacity: .85 }
+
+/* ---- floating sidebar ---- */
+@media (min-width: 900px) {
+  :root.ui1 .side { margin: 12px 0 12px 12px; border: 1px solid var(--glass-b); border-radius: 24px; background: var(--glass);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--e2); padding-top: calc(22px + env(safe-area-inset-top, 0px)) }
+  :root.ui1 .side-logo { padding-left: 12px }
+}
+:root.ui1 .nav-i { border-radius: var(--r-ctl); min-height: 38px; transition: color .2s, background .25s, transform .35s var(--out) }
+@media (hover: hover) { :root.ui1 .nav-i:not(.on):hover { background: var(--surface-2); transform: translateX(2px) } }
+:root.ui1 .nav-ind { border-radius: var(--r-ctl); background: color-mix(in srgb, var(--fg) 9%, transparent); border: 1px solid var(--glass-b);
+  box-shadow: var(--glass-hi), 0 6px 16px -10px rgba(0, 0, 0, .6); transition: transform .55s var(--snap), height .35s var(--out), opacity .2s }
+:root.ui1 .nav-ind::before { top: 10px; bottom: 10px; left: -1px; width: 3px; box-shadow: 0 0 10px 1px color-mix(in srgb, var(--accent) 60%, transparent) }
+:root.ui1 .side-me { border-top-color: var(--line-soft) }
+:root.ui1 .avatar { border-width: 1.5px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent) }
+
+/* ---- the top bar: clear at the top, frosted once the page scrolls under it ---- */
+:root.ui1 .top { z-index: 5; transition: background .3s, box-shadow .3s, border-color .3s; border-bottom: 1px solid transparent }
+:root.ui1 body.v1-scrolled .top { background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-bottom-color: var(--line-soft) }
+:root.ui1 .find { border-radius: 999px; background: var(--glass); border-color: var(--glass-b); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi) }
+:root.ui1 .find kbd { border-radius: 6px; background: var(--surface-2); border-color: transparent }
+
+/* ---- Home: greeting, the dashboard strip, then the monitor ---- */
+:root.ui1 .home { gap: 20px }
+.v1-stats { display: none }
+:root.ui1 .v1-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; flex: none }
+:root.ui1 .v1-tile { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 13px; color: var(--fg); overflow: hidden; text-decoration: none !important;
+  transition: transform .5s var(--out), box-shadow .35s, border-color .3s; animation: v1Rise .7s var(--out) both }
+:root.ui1 .v1-tile:nth-child(2) { animation-delay: .05s } :root.ui1 .v1-tile:nth-child(3) { animation-delay: .1s } :root.ui1 .v1-tile:nth-child(4) { animation-delay: .15s }
+:root.ui1 .v1-tile small { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700 }
+:root.ui1 .v1-tile b { font-size: 32px; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+:root.ui1 .v1-tile b.word { font-size: 22px; line-height: 1.6 }
+:root.ui1 .v1-tile span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+:root.ui1 .v1-tile.no b { color: var(--danger) }
+:root.ui1 .v1-tile.ok b { color: var(--ok) }
+:root.ui1 .v1-tile .v1-meter { position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; border-radius: 2px; background: var(--line); overflow: hidden }
+:root.ui1 .v1-tile .v1-meter i { display: block; height: 100%; background: var(--ok); transform-origin: 0 50%; animation: v1Grow 1.1s var(--out) .25s both }
+@keyframes v1Grow { from { transform: scaleX(0) } }
+@media (hover: hover) { :root.ui1 .v1-tile:hover { transform: translateY(-3px); box-shadow: var(--glass-hi), var(--e2); border-color: color-mix(in srgb, var(--fg) 16%, transparent) } }
+:root.ui1 .monitor { border-radius: 24px; min-height: 380px; background: color-mix(in srgb, var(--glass) 70%, transparent) }
+:root.ui1 .monitor .third { opacity: .35 }
+:root.ui1 .chip { border-radius: 999px; background: var(--glass-2); border-color: var(--glass-b); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur) }
+:root.ui1 .pin-card { border-radius: 18px; border-color: var(--glass-b); background: var(--glass-2); box-shadow: var(--glass-hi), var(--e2) }
+
+/* ---- every card and row catches a light that follows the pointer (v1.js sets --px / --py) ---- */
+:root.ui1 :is(.v1-tile, .row, .bk-row, .card, .tm, .cal .c, .shoot)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(320px circle at var(--px, 50%) var(--py, 50%), var(--spot), transparent 60%); transition: opacity .35s }
+:root.ui1 :is(.card, .tm) { position: relative }
+@media (hover: hover) { :root.ui1 :is(.v1-tile, .row, .bk-row, .card, .tm, .cal .c, .shoot):hover::after { opacity: 1 } }
+
+/* ---- lists: soft rows that lift on hover ---- */
+:root.ui1 .rows { border-top: 0; gap: 4px }
+:root.ui1 .row { border-bottom: 0; border-radius: 14px; background: var(--panel); border: 1px solid transparent; transition: background .25s, border-color .25s, transform .45s var(--out) }
+@media (hover: hover) { :root.ui1 .row:hover { background: var(--surface); border-color: var(--glass-b); transform: translateX(3px) } }
+:root.ui1 .bk-row { transition: background .25s, transform .45s var(--out) }
+@media (hover: hover) { :root.ui1 .bk-row:hover { transform: translateX(3px) } }
+:root.ui1 .bar { height: 4px; border-radius: 4px }
+:root.ui1 .r-links a { border-radius: 999px }
+
+/* ---- controls ---- */
+:root.ui1 .btn { border-radius: 999px; letter-spacing: .01em; transition: transform .5s var(--snap), box-shadow .3s, background .2s, filter .2s }
+:root.ui1 .btn:not(.ghost):not(.danger-solid) { background: linear-gradient(180deg, #ff9a45, var(--accent) 60%, #ea7410); color: #141414;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(120, 50, 0, .25), 0 6px 18px -8px rgba(244, 128, 32, .55) }
+@media (hover: hover) { :root.ui1 .btn:not(.ghost):not(.danger-solid):hover { filter: brightness(1.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 26px -8px rgba(244, 128, 32, .65) } }
+:root.ui1 .btn.ghost { background: var(--glass-2); border: 1px solid var(--glass-b); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur) }
+:root.ui1 .ibtn { background: var(--glass-2); border-color: var(--glass-b); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur) }
+:root.ui1 .ibtn.plain { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+@media (hover: hover) { :root.ui1 .ibtn:not(:disabled):hover { border-color: color-mix(in srgb, var(--fg) 20%, transparent) } }
+:root.ui1 :is(input, select, textarea) { border-radius: var(--r-ctl) }
+:root.ui1 .seg { border-radius: 999px }
+:root.ui1 .seg button { border-radius: 999px }
+
+/* ---- calendar ---- */
+:root.ui1 .cal .c { border-radius: 14px; position: relative; overflow: hidden }
+@media (hover: hover) { :root.ui1 .cal .c:hover { transform: translateY(-2px) } }
+:root.ui1 .shoot { border-radius: 8px; position: relative; overflow: hidden }
+
+/* ---- pop-ups: deep glass over a blurred page ---- */
+:root.ui1 .scrim { -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2) }
+:root.ui1 .sheet { background: var(--glass-2); border: 1px solid var(--glass-b); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--glass-hi), var(--e2) }
+:root.ui1 .menu { border-radius: 16px; background: var(--glass-2); box-shadow: var(--glass-hi), var(--e2) }
+:root.ui1 .menu button { border-radius: 10px }
+
+/* ---- toasts: a glass capsule with an icon, and a line that runs out with the time left ---- */
+:root.ui1 .toast { display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 10px; border-radius: 999px; font-size: 14px; overflow: hidden;
+  background: var(--glass-2); color: var(--fg); border: 1px solid var(--glass-b); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: var(--glass-hi), var(--e2); max-width: min(560px, calc(100vw - 32px)) }
+:root.ui1 .toast.in { animation: v1Toast .6s var(--snap) both }
+:root.ui1 .toast .v1-ti { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg) }
+:root.ui1 .toast .v1-ti svg { width: 14px; height: 14px; stroke-width: 2.4 }
+:root.ui1 .toast.ok .v1-ti { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok) }
+:root.ui1 .toast.err .v1-ti { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger) }
+:root.ui1 .toast.err { border-color: color-mix(in srgb, var(--danger) 35%, transparent) }
+:root.ui1 .toast .v1-tl { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: currentColor; opacity: .18; transform-origin: 0 50%; animation: v1Run var(--t, 2.4s) linear both }
+:root.ui1 .toast.ok .v1-tl { background: var(--ok); opacity: .6 } :root.ui1 .toast.err .v1-tl { background: var(--danger); opacity: .6 }
+:root.ui1 .toast-act { margin-left: 6px; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft) }
+@keyframes v1Run { to { transform: scaleX(0) } }
+@keyframes v1Toast { 0% { opacity: 0; transform: translate(-50%, 24px) scale(.86) } 60% { opacity: 1 } 100% { transform: translate(-50%, 0) } }
+:root.ui1 .toast .v1-ti.ok svg path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: v1Draw .5s var(--out) .15s forwards }
+@keyframes v1Draw { to { stroke-dashoffset: 0 } }
+
+/* ---- lock screen: the stage shows through, a clock on top, glass keys ---- */
+:root.ui1 .lock { background: transparent }
+:root.ui1 #lock .lock-in { gap: 16px }
+.v1-clock { display: none }
+:root.ui1 .v1-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 6px; animation: v1Rise .9s var(--out) both }
+:root.ui1 .v1-clock b { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -.04em;
+  background: linear-gradient(180deg, var(--fg), color-mix(in srgb, var(--fg) 45%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent }
+:root.ui1 .v1-clock span { font-size: 14px; color: var(--muted); letter-spacing: .02em }
+:root.ui1 .pad { gap: 16px }
+:root.ui1 .pad button:not(.pad-ok) { background: var(--glass); border-color: var(--glass-b); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--e1); font-size: 26px; font-weight: 400 }
+@media (hover: hover) { :root.ui1 .pad button:not(.pad-ok):hover { background: var(--glass-2); border-color: color-mix(in srgb, var(--fg) 18%, transparent) } }
+:root.ui1 .pad button.v1-hit { animation: v1Key .45s var(--out) }
+@keyframes v1Key { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent), var(--e1) } 100% { box-shadow: 0 0 0 14px transparent, var(--e1) } }
+:root.ui1 .dots i { width: 12px; height: 12px; border-width: 1.5px }
+:root.ui1 .dots i.on { box-shadow: 0 0 12px 1px color-mix(in srgb, var(--accent) 55%, transparent) }
+:root.ui1 .setup-card { border-radius: var(--r-sheet) }
+
+/* ---- the shell arrives after the PIN: out of a soft focus, slightly larger ---- */
+:root.ui1 .shell.v1-in { animation: v1Arrive .9s var(--out) both }
+@keyframes v1Arrive { from { opacity: 0; transform: scale(1.03); filter: blur(10px) } }
+
+/* ---- entrances: rows and cards rise in with a little focus pull (no moving blur on touch screens) ---- */
+@keyframes v1Rise { from { opacity: 0; transform: translateY(14px) scale(.985) } }
+@media (hover: hover) and (pointer: fine) {
+  @keyframes v1Rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(6px) } }
+}
+:root.ui1 :is(#listRows, .rows, .bk-rows) > :nth-child(-n+24) { animation-name: v1Rise; animation-duration: .6s; animation-timing-function: var(--out) }
+
+/* ---- the shortcuts sheet (press ?) ---- */
+.v1-keys { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: var(--scrim); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .2s ease both }
+.v1-keys[hidden] { display: none }
+.v1-keys > div { width: min(420px, calc(100vw - 32px)); padding: 22px 24px; border-radius: var(--r-sheet, 24px); background: var(--glass-2, var(--bg)); border: 1px solid var(--glass-b, var(--line));
+  box-shadow: var(--glass-hi, none), var(--e2, none); animation: v1Rise .5s var(--out, ease) both }
+.v1-keys h2 { font-size: 18px; margin: 0 0 14px }
+.v1-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0; align-items: center }
+.v1-keys dt { display: flex; gap: 4px } .v1-keys dd { margin: 0; color: var(--muted); font-size: 14px }
+.v1-keys kbd { min-width: 26px; text-align: center; padding: 3px 7px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line) }
+
+/* ---- phone ---- */
+@media (max-width: 899px) {
+  :root.ui1 .hello { font-size: 32px }
+  :root.ui1 .v1-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  :root.ui1 .v1-tile b { font-size: 26px } :root.ui1 .v1-tile b.word { font-size: 18px; line-height: 1.75 }
+  :root.ui1 .tabs { margin: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 6px; border-radius: 24px; border: 1px solid var(--glass-b); background: var(--glass-2);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--e2) !important }
+  :root.ui1 .tabs a, :root.ui1 .tabs button { border-radius: 18px }
+  :root.ui1 .tabs a.on { background: var(--surface-2) }
+  :root.ui1 .v1-clock b { font-size: 56px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.ui1 :is(.v1-stage i, .v1-tile, .v1-clock, .shell.v1-in) { animation-duration: .01ms; animation-iteration-count: 1 }
+}

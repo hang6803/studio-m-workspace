@@ -4,7 +4,112 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.60";
+const APP_VER = "1.0.0";
+
+// M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
+// lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
+// keyboard shortcuts (press ? to see them). Nothing here reads or writes data; app.js calls V1.count / V1.enter.
+(function () {
+  "use strict";
+  const root = document.documentElement;
+  root.classList.add("ui1");
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("still");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+
+  // ---- light under the pointer (cards, rows, tiles) and buttons that lean toward it
+  const LIT = ".v1-tile, .row, .bk-row, .card, .tm, .cal .c, .shoot";
+  let raf = 0, ev = null, mag = null;
+  document.addEventListener("pointermove", e => {
+    if (!fine.matches) return;
+    ev = e; if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const t = ev.target; if (!(t instanceof Element)) return;
+      const c = t.closest(LIT);
+      if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--px", (ev.clientX - r.left) + "px"); c.style.setProperty("--py", (ev.clientY - r.top) + "px"); }
+      const b = still() ? null : t.closest(".btn:not(.ghost):not(:disabled), .v1-tile");
+      if (mag && mag !== b) { mag.style.translate = ""; mag = null; }
+      if (b) {
+        const r = b.getBoundingClientRect(), k = b.classList.contains("v1-tile") ? .02 : .12;
+        const dx = Math.max(-4, Math.min(4, (ev.clientX - r.left - r.width / 2) * k)), dy = Math.max(-3, Math.min(3, (ev.clientY - r.top - r.height / 2) * k * 1.4));
+        b.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; mag = b;
+      }
+    });
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => { if (mag) { mag.style.translate = ""; mag = null; } });
+
+  // ---- the PIN keys flash a ring where they're pressed
+  document.addEventListener("pointerdown", e => {
+    const k = e.target instanceof Element && e.target.closest(".pad button");
+    if (k) { k.classList.remove("v1-hit"); void k.offsetWidth; k.classList.add("v1-hit"); }
+  }, { passive: true });
+
+  // ---- frosted top bar once the page scrolls under it
+  document.addEventListener("scroll", e => {
+    const v = e.target; if (!(v instanceof Element) || !v.matches("#views, #main")) return;
+    document.body.classList.toggle("v1-scrolled", v.scrollTop > 8);
+  }, { capture: true, passive: true });
+  addEventListener("hashchange", () => document.body.classList.remove("v1-scrolled"));
+
+  // ---- lock-screen clock
+  function clock() {
+    const lock = document.getElementById("lock"); if (!lock) return;
+    let c = document.getElementById("v1Clock");
+    if (!c) { c = document.createElement("div"); c.className = "v1-clock"; c.id = "v1Clock"; c.setAttribute("aria-hidden", "true"); c.innerHTML = "<b></b><span></span>";
+      const inner = lock.querySelector(".lock-in"); if (!inner) return; inner.prepend(c); }
+    const d = new Date();
+    c.firstChild.textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    c.lastChild.textContent = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  }
+  clock(); setInterval(() => { const l = document.getElementById("lock"); if (l && !l.hidden) clock(); }, 10000);
+
+  // ---- numbers that count up to their value (a word stays a word)
+  function count(el, to, ms) {
+    if (!el) return;
+    const n = Number(to);
+    if (!isFinite(n) || still()) { el.textContent = String(to); return; }
+    const from = Number(el.dataset.v || 0); el.dataset.v = String(n);
+    if (from === n) { el.textContent = String(n); return; }
+    const t0 = performance.now(), d = ms || 900;
+    const step = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 4); el.textContent = String(Math.round(from + (n - from) * e)); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  // ---- page moves: deeper pages come in from the right, going back comes in from the left, side moves just settle
+  const DEPTH = { home: 0, calendar: 0, backup: 0, unbacked: 0, drives: 0, team: 0, settings: 0, classic: 1, drive: 1, editor: 1, job: 2 };
+  function enter(el, from, to) {
+    if (!el || still()) return;
+    const a = DEPTH[from] == null ? 0 : DEPTH[from], b = DEPTH[to] == null ? 0 : DEPTH[to];
+    const x = b > a ? 28 : b < a ? -28 : 0, blur = fine.matches ? "blur(6px)" : "blur(0)";
+    el.animate([{ opacity: 0, transform: `translate3d(${x}px, ${x ? 0 : 10}px, 0) scale(${x ? 1 : .992})`, filter: blur }, { opacity: 1, transform: "none", filter: "blur(0)" }],
+      { duration: 460, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
+
+  // ---- keyboard: ⌘1–4 pages, / search, ? this list
+  const GO = { "1": "#/home", "2": "#/calendar", "3": "#/backup", "4": "#/unbacked" };
+  const typing = t => t instanceof Element && (t.closest("input, textarea, select, [contenteditable]"));
+  function keys(show) {
+    let k = document.getElementById("v1Keys");
+    if (!k) {
+      k = document.createElement("div"); k.className = "v1-keys"; k.id = "v1Keys"; k.hidden = true; k.setAttribute("role", "dialog"); k.setAttribute("aria-label", "Keyboard shortcuts");
+      const row = (ks, d) => `<dt>${ks.map(x => `<kbd>${x}</kbd>`).join("")}</dt><dd>${d}</dd>`;
+      k.innerHTML = `<div><h2>Keyboard shortcuts</h2><dl>${row(["⌘", "K"], "Ask M")}${row(["⌘", "1"], "Home")}${row(["⌘", "2"], "Calendar")}${row(["⌘", "3"], "Backup")}${row(["⌘", "4"], "Not backed up")}${row(["/"], "Search on the Backup page")}${row(["?"], "Show this list")}${row(["Esc"], "Close")}</dl></div>`;
+      k.addEventListener("click", e => { if (e.target === k) keys(false); });
+      document.body.append(k);
+    }
+    k.hidden = !show;
+  }
+  document.addEventListener("keydown", e => {
+    const shell = document.getElementById("shell"); if (!shell || shell.hidden) return;
+    if ((e.metaKey || e.ctrlKey) && GO[e.key]) { e.preventDefault(); location.hash = GO[e.key]; return; }
+    if (e.key === "Escape") { const k = document.getElementById("v1Keys"); if (k && !k.hidden) { keys(false); e.stopPropagation(); } return; }
+    if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "?") { e.preventDefault(); keys(true); return; }
+    if (e.key === "/") { const q = document.getElementById("bkQ"); if (q && q.offsetParent) { e.preventDefault(); q.focus(); q.select(); } }
+  }, true);
+
+  window.V1 = { count, enter, keys };
+})();
+
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -263,8 +368,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
 const crewOf = s => String(s.crew || "").split(",").map(x => x.trim()).filter(Boolean);
+const TOAST_ICO = { ok: '<path d="M5 12.5l4.2 4.2L19 7"/>', err: '<path d="M12 7v6M12 17h.01"/>', info: '<path d="M12 11v6M12 7h.01"/>' };
 function toast(text, label, fn) {
-  const t = $("toast"); t.textContent = text;
+  const t = $("toast"), kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|offline/i.test(text) ? "err" : /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text) ? "ok" : "info";
+  t.textContent = ""; t.className = "toast " + kind;
+  const i = document.createElement("span"); i.className = "v1-ti " + kind; i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TOAST_ICO[kind]}</svg>`;
+  const s = document.createElement("span"); s.textContent = text; t.append(i, s);
+  const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", (label ? 10 : 2.4) + "s"); t.append(ln);
+  if (kind === "ok") fx("ok");
   if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
   if (/^(Couldn't|Can't|Failed|Error|No connection)|failed|not saved/i.test(text)) fx("err");
   t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, label ? 10000 : 2400); }
@@ -759,6 +870,7 @@ const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) stor
 addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
+  if (!STILL) { const sh = $("shell"); sh.classList.remove("v1-in"); void sh.offsetWidth; sh.classList.add("v1-in"); setTimeout(() => sh.classList.remove("v1-in"), 950); }
   try { localStorage.setItem("me", session.name); } catch (e) {}   // the Classic Backup page reads its user from here
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
   $("menuName").textContent = $("sideName").textContent = session.name;
@@ -789,11 +901,11 @@ const TITLES = { home: "Ask M", calendar: "Calendar", team: "Team", unbacked: "N
 addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); } });
 // Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
-  const next = parse(location.hash), prev = shownView;
+  const next = parse(location.hash), prev = shownView, prevRoute = route;
   route = next; perch.navAt = performance.now(); paint(); perch();
   if (!first && !STILL && prev && prev !== shownView) {
     const el = $("v-" + shownView);
-    if (el) el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    if (el) { if (window.V1) V1.enter(el, prevRoute.name, route.name); else el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" }); }
   }
   if (PHONE.matches && !$("mPanel").hidden && !docked()) closeM(true);
 }
@@ -978,8 +1090,29 @@ function drawHome() {
   const a = mine ? `<a href="#/editor/${encodeURIComponent(me)}">${mine === 1 ? "1 of your jobs" : mine + " of your jobs"}</a> ${mine === 1 ? "is" : "are"} not backed up yet.` : "All your jobs are backed up.";
   const b = next ? ` Your next shoot is <a href="#/calendar/${esc(encodeURIComponent(next.d))}">${esc(fmtDay(next.d))}</a>, ${esc(next.s.name)}.` : " No shoots on your calendar yet.";
   $("sum").innerHTML = a + b;
+  drawStats(year, today, next);
   drawYear(false);
   if (graph) { const gd = graphData(gYear), k = gYear + JSON.stringify(gd); if (k !== gKey) { gKey = k; graph.setData(gd, booting); drawPin(graph.pinned); } }
+}
+// 1.0 dashboard strip: four tiles under the greeting, each one a link; numbers count up when they change
+function drawStats(year, today, next) {
+  const box = $("v1Stats"); if (!box) return;
+  const rows = rowsOf(year), un = rows.filter(unbacked).length, drives = drivesIn(year).length, ok = rows.length - un;
+  const soon = next || shoots.map(s => ({ s, d: datesOf(s).find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  if (!box.firstChild) box.innerHTML = `<a class="v1-tile" href="#/backup"><small>Jobs</small><b data-k="n">0</b><span data-k="ns"></span><i class="v1-meter"><i data-k="m"></i></i></a>
+    <a class="v1-tile" href="#/unbacked"><small>Not backed up</small><b data-k="u">0</b><span data-k="us"></span></a>
+    <a class="v1-tile" href="#/drives"><small>Drives</small><b data-k="d">0</b><span data-k="ds"></span></a>
+    <a class="v1-tile" data-k="sh" href="#/calendar"><small>Next shoot</small><b class="word" data-k="s"></b><span data-k="ss"></span></a>`;
+  const q = k => box.querySelector(`[data-k="${k}"]`);
+  if (window.V1) { V1.count(q("n"), rows.length); V1.count(q("u"), un); V1.count(q("d"), drives); } else { q("n").textContent = rows.length; q("u").textContent = un; q("d").textContent = drives; }
+  q("ns").textContent = `in ${year}, ${ok} backed up`;
+  q("m").style.width = rows.length ? Math.round(100 * ok / rows.length) + "%" : "0";
+  q("u").parentNode.classList.toggle("no", !!un); q("u").parentNode.classList.toggle("ok", !un);
+  q("us").textContent = un ? (un === 1 ? "1 row needs a copy" : un + " rows need a copy") : "Everything is safe";
+  q("ds").textContent = drives === 1 ? "1 drive used this year" : drives + " drives used this year";
+  q("s").textContent = soon ? fmtDay(soon.d) : "None yet";
+  q("ss").textContent = soon ? soon.s.name : "Add one on the Calendar";
+  q("sh").href = soon ? "#/calendar/" + encodeURIComponent(soon.d) : "#/calendar";
 }
 // nodes: drives and editors of the year, every job row of the year, and upcoming shoots not made into a job yet
 function graphData(y) {
@@ -4065,7 +4198,7 @@ document.addEventListener("pointerdown", e => {
 });
 addEventListener("resize", () => { if (session) markNav(); });
 
-function themeBar() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.getAttribute("data-theme") === "light" ? "#ffffff" : "#070707"; }
+function themeBar() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.getAttribute("data-theme") === "light" ? "#f1f1ef" : "#08080a"; }
 // the phone app's offline shell (not inside the Mac app, which has its files already)
 if ("serviceWorker" in navigator && !window.__TAURI__ && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(reg => {
