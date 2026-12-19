@@ -3732,7 +3732,7 @@ function loadBackup() {
 // The 14 days before a festival: its particles drift for 8 s each time the app opens and 小M wears its outfit; on the day the
 // particles stay all day and 小M plays the festival's scene once. Birthdays: your own scene (Hang, Michael and Mun each have
 // their own); someone else's birthday plays that person's scene too, with 小M's wishes from everyone. Settings → Festivals & birthdays can pretend today is another day.
-const FX = { stop: () => {}, t: 0 };
+const FX = { stop: () => {}, celeStop: () => {}, t: 0 };
 // Simulate date is the developer's preview tool (Hang builds the app): only Hang sees it in Settings, and for anyone else a
 // date left on the device is ignored. Matched by name (Hang or JHang, any case), not by role: the boss is Michael.
 const isDev = () => !!session && /^j?hang$/i.test(String(session.name || "").trim());
@@ -3742,15 +3742,19 @@ function festStatus() {
   const people = Object.entries(birthdays || {}).map(([name, birthday]) => ({ name, birthday }));
   return F.status(simDate() || new Date(), { people, me: session.name });
 }
-function startFestParticles(s, z) {
+function startFestParticles(s, z, opt) {
+  opt = opt || {};
   const T = window.XiaoMFestTheme, t = s && s.theme, kind = t && T && T.KIND && T.KIND[t.id];
   if (!kind) return () => {};
+  // 1.0: Christmas snow and Dongzhi's tangyuan steam are shot through a lens: near flakes are big soft bokeh discs, far ones
+  // small and sharp, and the steam rises in slow soft wisps. Every other festival keeps its 0.9 particles.
+  const v1 = document.documentElement.classList.contains("ui1") && (kind === "snow" || kind === "bubble");
   const lv = T.level(t), down = kind === "snow" || kind === "petal" || kind === "leaf" || kind === "spark" || kind === "dust";
   const cv = document.createElement("canvas");
   cv.className = "fest-particles";
   cv.setAttribute("aria-hidden", "true");
-  cv.style.cssText = `position:fixed;left:0;top:0;width:100%;height:${down ? "52vh" : "100%"};pointer-events:none;opacity:.88;z-index:${z != null ? z : 15}`;
-  document.body.appendChild(cv);
+  cv.style.cssText = `position:${opt.host ? "absolute" : "fixed"};left:0;top:0;width:100%;height:${down && !opt.full ? "52vh" : "100%"};pointer-events:none;opacity:.88;z-index:${z != null ? z : 15}`;
+  if (opt.host) opt.host.insertBefore(cv, opt.host.firstChild); else document.body.appendChild(cv);
   const g = cv.getContext("2d"), pal = (T.COLOR && {
     newyear: ["#f48020", "#ffd166", "#ffffff"], merdeka: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"], malaysiaday: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"],
     cny: ["#e5383b", "#d62828"], chapgohmei: ["#e5383b", "#f48020"], aidilfitri: ["#f2d16b", "#ffffff", "#5fd39a"], haji: ["#f2d16b", "#ffffff", "#5fd3c0"],
@@ -3761,8 +3765,42 @@ function startFestParticles(s, z) {
   const BASE = { spark: 12, lantern: 7, star: 16, petal: 12, leaf: 9, glow: 14, ember: 16, bubble: 8, snow: 26, dust: 8 };
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
   let W = 0, H = 0, list = [], raf = 0, alive = true, last = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || (!opt.host && document.documentElement.classList.contains("cele-open"));
+  const SPR = new Map();
+  function spr(c, ring) {   // one soft disc per colour, drawn once: a lens's out-of-focus highlight (a brighter rim) or plain steam
+    const k = c + (ring ? "r" : ""); let o = SPR.get(k); if (o) return o;
+    o = document.createElement("canvas"); o.width = o.height = 64;
+    const x = o.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (ring) { gr.addColorStop(0, c + "55"); gr.addColorStop(.7, c + "88"); gr.addColorStop(.86, c + "ee"); gr.addColorStop(1, c + "00"); }
+    else { gr.addColorStop(0, c + "ff"); gr.addColorStop(.45, c + "99"); gr.addColorStop(1, c + "00"); }
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64); SPR.set(k, o); return o;
+  }
+  const lens = !!opt.host;
+  function spawnV1(fresh) {
+    const p = { t: rnd(0, 1000), ph: rnd(0, 6.3) };
+    if (kind === "snow") {
+      const zz = Math.random(); p.near = lens && zz > .8;   // big out-of-focus discs only in the scene, never over the work
+      p.c = p.near && t.id === "christmas" && Math.random() < .4 ? pick(["#ffd9a0", "#ffc27a"]) : pick(pal);   // warm fairy lights out of focus
+      if (p.near) { p.r = rnd(12, 26); p.vy = rnd(1.1, 1.9); p.o = rnd(.22, .4); p.sa = .6; }
+      else { p.r = .8 + zz * 2.6; p.vy = .3 + zz * 1.1; p.o = .3 + zz * .55; p.sa = .25 + zz * .4; }
+      p.vx = rnd(-.25, .25); p.x = rnd(0, W); p.y = fresh ? rnd(0, H) : -p.r * 2;
+    } else {   // Dongzhi: warm bokeh drifting up, and steam rising from below as over a bowl of tangyuan
+      p.steam = Math.random() < .3; p.c = p.steam ? "#ffffff" : pick(["#ffb3c4", "#ffd9a8", "#fff1e0"]);
+      if (p.steam) { p.r = rnd(28, 52); p.vy = -rnd(.35, .7); p.o = rnd(.07, .13); p.sa = .9; p.x = rnd(W * .15, W * .85); }
+      else { p.r = lens ? rnd(5, 16) : rnd(1.5, 4); p.vy = -rnd(.2, .55); p.o = rnd(.32, .58); p.sa = .3; p.x = rnd(0, W); }
+      p.vx = rnd(-.12, .12); p.y = fresh ? rnd(0, H) : H + p.r * 2;
+    }
+    return p;
+  }
+  function drawV1(p, a) {
+    g.globalAlpha = a;
+    if (kind === "snow" && !p.near) { g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); return; }
+    const o = spr(p.c, !p.steam);
+    if (p.steam) { const w = p.r * 1.3, h = p.r * 2.6; g.drawImage(o, p.x - w / 2, p.y - h / 2, w, h); }
+    else g.drawImage(o, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+  }
   function spawn(fresh) {
+    if (v1) return spawnV1(fresh);
     const p = { c: pick(pal), x: rnd(0, W), y: 0, t: rnd(0, 1000) };
     const up = !down && kind !== "star";
     p.y = fresh ? rnd(0, H) : (up ? H + 20 : -16);
@@ -3782,6 +3820,7 @@ function startFestParticles(s, z) {
     const area = (W * H) / (1280 * (down ? 416 : 800));
     let want = Math.round((BASE[kind] || 12) * [0, .45, .7, 1][lv] * Math.min(1.3, Math.max(.45, area)));
     if (t.kind === "quiet") want = Math.round((BASE[kind] || 8) * .5);
+    if (v1) want = Math.round(want * 1.4);
     list = list.slice(0, want);
     while (list.length < want) list.push(spawn(true));
     if (STILL) paint();
@@ -3794,6 +3833,7 @@ function startFestParticles(s, z) {
       let alpha = p.o;
       if (down && p.y > fStart) alpha *= Math.max(0, 1 - Math.pow((p.y - fStart) / fSpan, 1.5));
       if (alpha < .01) continue;
+      if (v1) { drawV1(p, alpha); continue; }
       g.globalAlpha = alpha; g.fillStyle = p.c;
       if (kind === "petal") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.283); g.fill(); g.restore(); }
       else if (kind === "leaf") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.moveTo(-p.r, 0); g.quadraticCurveTo(0, -p.r * .38, p.r, 0); g.quadraticCurveTo(0, p.r * .38, -p.r, 0); g.fill(); g.restore(); }
@@ -3817,10 +3857,11 @@ function startFestParticles(s, z) {
       for (let i = 0; i < list.length; i++) {
         const p = list[i]; p.t++;
         if (kind === "star") { if (++p.age > p.life) list[i] = spawn(false); continue; }
-        p.x += p.vx + (kind === "snow" || kind === "petal" || kind === "leaf" ? Math.sin(p.t * .03) * .45 : 0);
+        p.x += p.vx + (v1 ? Math.sin(p.t * .02 + p.ph) * p.sa : kind === "snow" || kind === "petal" || kind === "leaf" ? Math.sin(p.t * .03) * .45 : 0);
         p.y += p.vy;
         if (p.rot != null) p.rot += p.vr;
-        if (p.y > H + 20 || p.y < -24 || p.x < -24 || p.x > W + 24) list[i] = spawn(false);
+        const m = v1 ? p.r * 3 : 0;
+        if (p.y > H + 20 + m || p.y < -24 - m || p.x < -24 - m || p.x > W + 24 + m) list[i] = spawn(false);
       }
       paint();
     }
@@ -3981,8 +4022,15 @@ function celebrate(c) {
   $("celeStage").innerHTML = c.html || "";
   celeOptimize($("celeStage"));
   $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  // 1.0: the scene opens like a film: letterbox bars, a cue label over the greeting, and for Christmas and Dongzhi the lens's
+  // snow or steam drifting in front of 小M
+  const fs = festStatus(), th = fs && fs.theme;
+  $("celeCue").textContent = /birthday/.test(c.type || "") ? "CUE · HAPPY BIRTHDAY" : th && th.en ? "CUE · " + String(th.en).toUpperCase() : "CUE";
   document.documentElement.classList.add("cele-open"); space.away(true); if (graph) graph.stop();
   const el = $("cele"); el.classList.remove("out"); el.hidden = false;
+  FX.celeStop(); FX.celeStop = () => {};
+  if (!STILL && th && (th.id === "christmas" || th.id === "dongzhi") && document.documentElement.classList.contains("ui1"))
+    FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
   if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   if (!c.html) mood("happy");
   FX.t = setTimeout(() => celeClose(), c.duration || (c.html ? 6500 : 4000));
@@ -4030,8 +4078,8 @@ function celeClose(now) {
   if (now) clearTimeout(FX.out);
   if (el.hidden) return;
   if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop();
-  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; celeResumeBg(); return; }
-  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; celeResumeBg(); }, 350);
+  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
+  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); }, 350);
 }
 $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });
