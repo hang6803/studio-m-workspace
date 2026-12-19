@@ -767,7 +767,7 @@ function unlock() {
   if (!PHONE.matches) makeGraph();
   if (!location.hash || location.hash === "#/") history.replaceState(null, "", "#/home");
   const loaded = graph ? holdBoot() : () => {};
-  showM(); drawAll(); render(true);
+  route = parse(location.hash); drawAll(); render(true);
   if (session.fast) { loaded(); takeShare(); festAfterData(); }
   else refresh().then(() => { loaded(); takeShare(); });   // festivals / birthdays start once the first refresh brings the birthdays (festAfterData)
   if (updFound) setTimeout(() => { if (updFound && !$("shell").hidden) toast(`M Workspace ${updFound.version} is ready`, "Update", updInstall); }, 1200);
@@ -787,33 +787,15 @@ const hrefOf = n => n.kind === "drive" ? "#/drive/" + encodeURIComponent(n.key) 
   : n.kind === "shoot" ? "#/calendar/" + encodeURIComponent(n.date || "") : "#/job/" + encodeURIComponent(n.key);
 const TITLES = { home: "Ask M", calendar: "Calendar", team: "Team", unbacked: "Not backed up", drives: "Drives", settings: "Settings", backup: "Backup", classic: "Classic Backup" };
 addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); } });
-// Page changes cross-fade and slide (View Transitions where the system has them); the sidebar marker glides to the new place
+// Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
-  const next = parse(location.hash);
-  const b = MBTN, from = b.hidden ? null : b.getBoundingClientRect();
-  // with a page transition, 小M is his own layer in it: he isn't cross-faded with the page (that was the flash), he hops to his new spot
-  // phones skip View Transitions: Android squashed the whole screen into its snapshot for a moment (tab bar halfway up,
-  // page black). There the new page simply rises in from a soft blur, drawn live, with the bars never leaving their place.
-  const phone = PHONE.matches, vt = !first && !STILL && !phone && document.startViewTransition;
-  // phone: he doesn't travel between pages (switching tabs all the time made him leap around). He waits out of sight until
-  // the new page has risen into place, then pops up on its spot once, where he stays
-  const quiet = phone && !first && !STILL;
-  const r0 = quiet && !b.hidden && b.style.opacity !== "0" && !docked() ? b.getBoundingClientRect() : null;
-  // into Ask M: a black hole opens where he stands and swallows him; he comes out as the chat's avatar, top left
-  const toAsk = quiet && next.name === "home" && route.name !== "home";
-  const apply = () => { route = next; perch.navAt = performance.now(); paint(); perch.st = 0; perch.dock = false;
-    if (!quiet) { perch(from); return; }
-    // 闪现: he flashes out where he was, and flashes back in on the new page's spot once it is in place
-    if (r0 && r0.width && !b.classList.contains("space")) { if (toAsk) blackHole(r0); else mFlash(r0, false); }
-    if (toAsk) avatarIn(r0 && r0.width ? 820 : 300);
-    clearTimeout(render.popT); b.style.opacity = "0"; perch();
-    render.popT = setTimeout(() => { b.style.opacity = ""; if (!session || b.hidden || docked()) return;
-      b.getAnimations().forEach(a => { if (!a.effect || a.effect.getComputedTiming().iterations !== Infinity) a.cancel(); }); unliftM(true); perch();
-      if (!b.classList.contains("space")) { mFlash(b.getBoundingClientRect(), true);
-        b._an([{ transform: "translateY(0) scale(1.2, .55)", opacity: 0 }, { transform: "translateY(0) scale(1.25, .7)", opacity: 1, offset: .08, easing: "cubic-bezier(.15,.8,.35,1)" }, { transform: "translateY(-46px) scale(.9, 1.14)", offset: .42, easing: "cubic-bezier(.55,0,.85,.4)" }, { transform: "translateY(0) scale(1.2, .8)", offset: .7, easing: "cubic-bezier(.2,.7,.35,1)" }, { transform: "translateY(-8px) scale(.96, 1.04)", offset: .84, easing: "cubic-bezier(.55,0,.85,.4)" }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 640, easing: "linear" }); } }, 360); };
-  if (vt) document.startViewTransition(apply); else apply();
-  if (phone && !first && !STILL) $("views").animate(noBlur([{ opacity: 0, transform: "translateY(14px)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }]), { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
-  if (phone && !$("mPanel").hidden) closeM();
+  const next = parse(location.hash), prev = shownView;
+  route = next; perch.navAt = performance.now(); paint(); perch();
+  if (!first && !STILL && prev && prev !== shownView) {
+    const el = $("v-" + shownView);
+    if (el) el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  if (PHONE.matches && !$("mPanel").hidden && !docked()) closeM(true);
 }
 let shownView = "";
 function paint() {
@@ -1592,24 +1574,21 @@ const metaRow = (...xs) => xs.filter(Boolean).map(x => `<span class="mr">${x}</s
 // pop-ups are drawers: they push up from the bottom edge and slide back down; drag the top of one down to put it away
 function sheetShow(sc) {
   sc._closing = false; (sc._anims || []).forEach(a => a.cancel()); sc._anims = null; sc.hidden = false;
-  clearTimeout(sc._sit); sc._sit = setTimeout(() => { const b = MBTN; if (!sc.hidden && !b.hidden && typeof perch === "function") perch(b.getBoundingClientRect(), "hop"); }, DESK.matches ? 300 : 380);   // he hops onto it once it has landed
 }
 function sheetHide(sc) {
   if (sc.hidden || sc._closing) return;
-  const sh = sc.querySelector(".sheet"); if (STILL || !sh) { sc.hidden = true; afterSheet(); return; }
+  const sh = sc.querySelector(".sheet"); if (STILL || !sh) { sc.hidden = true; return; }
   sc._closing = true;
-  if (DESK.matches) {   // computer: the dialog sinks back into the page, softening as it goes; 小M hops off it straight away
+  if (DESK.matches) {
     sc._anims = [sh.animate(noBlur([{ transform: "none", opacity: 1, filter: "blur(0)" }, { transform: "translateY(10px) scale(.95)", opacity: 0, filter: "blur(6px)" }]), { duration: 240, easing: "cubic-bezier(.4,0,.7,.2)", fill: "forwards" }),
       sc.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" })];
-    if (typeof perch === "function" && !MBTN.hidden) { const b = MBTN, from = b.getBoundingClientRect(); setTimeout(() => perch(from, "hop"), 0); }
   } else {
   const cur = getComputedStyle(sh).transform, from = cur && cur !== "none" ? cur : "none";
   sc._anims = [sh.animate([{ transform: from }, { transform: "translateY(110%)" }], { duration: 280, easing: "cubic-bezier(.5,0,.75,.4)", fill: "forwards" }),
     sc.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: "forwards" })];
   }
-  sc._anims[0].onfinish = () => { if (!sc._closing) return; sc._closing = false; sc._anims.forEach(a => a.cancel()); sc._anims = null; sc.hidden = true; afterSheet(); };
+  sc._anims[0].onfinish = () => { if (!sc._closing) return; sc._closing = false; sc._anims.forEach(a => a.cancel()); sc._anims = null; sc.hidden = true; };
 }
-const afterSheet = () => { if (typeof perch === "function" && !document.querySelector(".scrim:not([hidden])") && !(DESK.matches && !MBTN.classList.contains("on-sheet"))) perch(MBTN.getBoundingClientRect(), DESK.matches ? "hop" : undefined); };
 // computer: pop-ups are dialogs in the middle (they rise in and sink back); phone: drawers from the bottom edge
 const DESK = matchMedia("(min-width: 900px)");
 const SHEET_CLOSE = { jobScrim: () => closeJob(), chkScrim: () => closeChk(), shootScrim: () => closeShoot() };
@@ -2817,28 +2796,29 @@ function status(t, live) {
 // Tap 小M: it jumps up into the top of the chat as the chat grows out of the spot where it stood.
 // Close: the chat shrinks back into that spot and 小M lands there again. ⌘K / Ctrl+K does the same; Esc closes.
 let mOpen = false, mAnim = null;
-function showM() {
-  const b = MBTN; if (!b.hidden) return; b.hidden = false; perch();
-  if (!STILL) b.animate([{ transform: "translateY(40px) scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, easing: "cubic-bezier(.34,1.4,.64,1)" });
-}
+function showM() { perch(); }
 function centerOf(el) { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }
 function openM(text) {
   if (PHONE.matches && session && route.name !== "home") { dockM.text = text; location.hash = "#/home"; return; }
   if (mOpen) { if (text != null) setInput(text); $("aiIn").focus(); return; }
   mOpen = true; fx("open"); status(""); fanHide(true);
   if (mAnim) { mAnim.forEach(a => a.cancel()); mAnim = null; }
-  const b = MBTN, p = $("mPanel"), from = centerOf(b);
+  const b = MBTN, p = $("mPanel"), hasBtn = !b.hidden && !phoneW(), from = hasBtn ? centerOf(b) : null;
   anchorPanel(); p.hidden = false; b.setAttribute("aria-expanded", "true"); document.body.classList.add("m-open");
   drawChat(); if (text != null) setInput(text);
-  const pr = p.getBoundingClientRect(), av = centerOf($("mpAv")), cx = from.x - pr.left, cy = from.y - pr.top;
   if (mAnim) mAnim.forEach(a => a.cancel());
-  if (STILL) { b.style.visibility = "hidden"; $("mpAv").style.visibility = ""; $("aiIn").focus(); return; }
+  if (STILL || !hasBtn) {
+    if (hasBtn) b.style.visibility = "hidden";
+    $("mpAv").style.visibility = "";
+    if (!STILL) mAnim = [p.animate([{ opacity: 0, transform: "translateY(8px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" })];
+    if (!phoneW()) setTimeout(() => $("aiIn").focus({ preventScroll: true }), 120);
+    return;
+  }
+  const pr = p.getBoundingClientRect(), av = centerOf($("mpAv")), cx = from.x - pr.left, cy = from.y - pr.top;
   $("mpAv").style.visibility = "hidden";
-  const big = Math.hypot(Math.max(cx, pr.width - cx), Math.max(cy, pr.height - cy)), ph = phoneW();
+  const big = Math.hypot(Math.max(cx, pr.width - cx), Math.max(cy, pr.height - cy));
   mAnim = [
-    // phone: grows out of 小M with transform + opacity only (drawn by the GPU, no repaint of the whole screen each frame)
-    ph ? p.animate([{ transform: "scale(.12)", opacity: 0, borderRadius: "40px", transformOrigin: `${cx}px ${cy}px` }, { transform: "none", opacity: 1, borderRadius: "0px", transformOrigin: `${cx}px ${cy}px` }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" })
-      : p.animate([{ clipPath: `circle(${from.w / 2}px at ${cx}px ${cy}px)` }, { clipPath: `circle(${big}px at ${cx}px ${cy}px)` }], { duration: 460, easing: "cubic-bezier(.2,.8,.2,1)" }),
+    p.animate([{ clipPath: `circle(${from.w / 2}px at ${cx}px ${cy}px)` }, { clipPath: `circle(${big}px at ${cx}px ${cy}px)` }], { duration: 460, easing: "cubic-bezier(.2,.8,.2,1)" }),
     p.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }),
     // 小M hops in an arc up into the chat's header and shrinks to the size of the avatar there
     b.animate([{ transform: "none" },
@@ -2846,7 +2826,7 @@ function openM(text) {
       { transform: `translate(${av.x - from.x}px, ${av.y - from.y}px) scale(${av.w / from.w})` }], { duration: 460, easing: "cubic-bezier(.3,.7,.3,1)" })
   ];
   mAnim[2].onfinish = () => { b.style.visibility = "hidden"; $("mpAv").style.visibility = ""; act($("mpAv"), "land", 450); };
-  if (!phoneW()) setTimeout(() => $("aiIn").focus({ preventScroll: true }), 120);   // phone: the keyboard comes up when you tap the box, not mid-animation
+  if (!phoneW()) setTimeout(() => $("aiIn").focus({ preventScroll: true }), 120);
 }
 // Phone: Home is Ask M. The chat is not a pop-up there but the page itself, between the top bar and the tab bar
 // (the 3D graph stays on the computer). Leave Home and it goes back to being 小M's pop-up; Ask M from anywhere comes back here.
@@ -2875,16 +2855,20 @@ function undockM() {
 function closeM(now) {
   if (!mOpen || docked()) return;   // docked on the phone's Home: it is the page, there is nothing to close
   mOpen = false; fx("close"); $("mpHist").hidden = true; $("histBtn").setAttribute("aria-expanded", "false");
-  const b = MBTN, p = $("mPanel");
+  const b = MBTN, p = $("mPanel"), hasBtn = !b.hidden && !phoneW();
   b.setAttribute("aria-expanded", "false"); document.body.classList.remove("m-open");
   if (mAnim) mAnim.forEach(a => a.cancel());
-  if (now || STILL || p.hidden) { p.hidden = true; b.style.visibility = ""; return; }
+  if (now || STILL || p.hidden) { p.hidden = true; if (hasBtn) b.style.visibility = ""; $("mpAv").style.visibility = ""; return; }
+  if (!hasBtn) {
+    mAnim = [p.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(8px) scale(.97)" }], { duration: 160, easing: "ease-in" })];
+    mAnim[0].onfinish = () => { p.hidden = true; $("mpAv").style.visibility = ""; };
+    return;
+  }
   b.style.visibility = ""; const to = centerOf(b), av = centerOf($("mpAv")), pr = p.getBoundingClientRect(), cx = to.x - pr.left, cy = to.y - pr.top;
   const big = Math.hypot(Math.max(cx, pr.width - cx), Math.max(cy, pr.height - cy));
   $("mpAv").style.visibility = "hidden";
   mAnim = [
-    phoneW() ? p.animate([{ transform: "none", opacity: 1, transformOrigin: `${cx}px ${cy}px` }, { transform: "scale(.12)", opacity: 0, borderRadius: "40px", transformOrigin: `${cx}px ${cy}px` }], { duration: 320, easing: "cubic-bezier(.5,0,.75,0)" })
-      : p.animate([{ clipPath: `circle(${big}px at ${cx}px ${cy}px)`, opacity: 1 }, { clipPath: `circle(${to.w / 2}px at ${cx}px ${cy}px)`, opacity: .3 }], { duration: 360, easing: "cubic-bezier(.5,0,.75,0)" }),
+    p.animate([{ clipPath: `circle(${big}px at ${cx}px ${cy}px)`, opacity: 1 }, { clipPath: `circle(${to.w / 2}px at ${cx}px ${cy}px)`, opacity: .3 }], { duration: 360, easing: "cubic-bezier(.5,0,.75,0)" }),
     b.animate([{ transform: `translate(${av.x - to.x}px, ${av.y - to.y}px) scale(${av.w / to.w})` },
       { transform: `translate(${(av.x - to.x) * .5}px, ${(av.y - to.y) * .5 - 30}px) scale(.8)`, offset: .5 }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,.7,.3,1)" })
   ];
@@ -3018,81 +3002,39 @@ function landM() { if (!MBTN.classList.contains("lifted")) return;
   if (MBTN.getAnimations().some(a => a.playState === "running" && (!a.effect || a.effect.getComputedTiming().iterations !== Infinity))) { liftT = setTimeout(landM, 150); return; }
   const a = MBTN.getBoundingClientRect(); unliftM(true);
   if (MBTN.classList.contains("perched") && typeof perch === "function") perch(); glideFrom(a); }
-// a page redrawn under him (Team cards, Drives) can take his card away with him on it: put him back on the page
-const mLost = () => !MBTN.classList.contains("lifted") && (!MBTN.isConnected || (MBTN.classList.contains("perched") && !$("views").contains(seat)));
-new MutationObserver(() => { if (session && !MBTN.hidden && mLost() && typeof perch === "function") requestAnimationFrame(() => { if (!mLost()) return;
-  MBTN.getAnimations().forEach(a => { if (!a.effect || a.effect.getComputedTiming().iterations !== Infinity) a.cancel(); });   // a jump onto the card that just went away
-  perch(); }); })
-  .observe($("views"), { childList: true, subtree: true });
-function liftM(ms, rest) {
-  if (!MBTN.classList.contains("perched") || MBTN.hidden) return;
-  if (!MBTN.classList.contains("lifted")) {
-    // Compute resting rect from parent seat (immune to any running jump transform on MBTN), then lift to body so position:fixed is viewport-relative
-    const s = MBTN.parentElement, sr = s && s.getBoundingClientRect();
-    const r = rest && rest.width ? rest : (sr && MBTN.offsetWidth ? { left: sr.left + MBTN.offsetLeft, top: sr.top + MBTN.offsetTop, width: MBTN.offsetWidth, height: MBTN.offsetHeight } : null);
-    if (!r || !r.width) return;
-    MBTN._seat = s;
-    MBTN._right = MBTN.style.right || "";
-    document.body.appendChild(MBTN);
-    Object.assign(MBTN.style, { position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", width: r.width + "px", height: r.height + "px", zIndex: 31 });
-    MBTN.classList.add("lifted");
-    const v = $("views"), back = () => unliftM(); v.addEventListener("scroll", back, { once: true, passive: true });   // scrolling: back on his card at once
+MBTN._an = MBTN.animate.bind(MBTN);
+function perch() {
+  const b = MBTN;
+  unliftM(true);
+  b.classList.remove("on-sheet", "perched", "docked", "lifted");
+  b.style.left = b.style.top = b.style.right = b.style.bottom = "";
+  seat.remove();
+  if (fitPerch.pushed) { fitPerch.pushed.style.marginTop = fitPerch.pushed.style.paddingTop = ""; fitPerch.pushed = null; }
+  const mon = session && !Pet.hide && shownView === "home" && !PHONE.matches && !docked() && $("monitor");
+  if (mon && mon.offsetParent) {
+    b.hidden = false;
+    b.style.visibility = mOpen ? "hidden" : "";
+    b.style.opacity = "";
+    space.on(b, mon);
+    return;
   }
-  clearTimeout(liftT); liftT = setTimeout(landM, Math.min(4000, (ms || 1200) + 120));
-}
-MBTN.addEventListener("animationstart", e => { if (e.target !== MBTN) return;   // his own jumps only: a blink or a look on his face is not a jump
-  const cs = getComputedStyle(e.target); if (cs.animationIterationCount.includes("infinite")) return;
-  liftM(Math.max(...cs.animationDuration.split(",").map(x => parseFloat(x) * (x.includes("ms") ? 1 : 1000))) || 1200); });
-{ const an = MBTN.animate.bind(MBTN); MBTN._an = an; MBTN.animate = (k, o) => { const rest = MBTN.getAnimations().some(x => x.playState === "running") ? null : MBTN.getBoundingClientRect(); const a = an(k, o); const ms = typeof o === "number" ? o : o && (o.duration || 0) + (o.delay || 0);
-  requestAnimationFrame(() => { if (MBTN.classList.contains("perched")) liftM(ms, rest); }); return a; }; }
-function perch(from, how) {
-  const b = MBTN; if (!b.isConnected) document.body.appendChild(b);
-  if (b.hidden || mOpen) { unliftM(); return; }
-  if (b.getAnimations().some(a => a.playState === "running") && !from) return;   // mid-jump: a redraw doesn't move or unlift him
-  unliftM();
-  // a pop-up is open: he sits on its top edge
-  const sc = document.querySelector(".scrim:not([hidden])");
-  if (sc && !sc._closing) { const sh = sc.querySelector(".sheet"); seat.remove(); if (b.parentElement !== document.body) document.body.appendChild(b);
-    b.classList.remove("perched"); b.classList.add("on-sheet"); b.style.right = ""; sitOn(b, sh);
-    const to = b.getBoundingClientRect(); if (from && from.width && !STILL) hop(b, from, to, true); return; }
-  b.classList.remove("on-sheet"); b.style.left = b.style.top = "";
-  document.querySelectorAll(".m-host").forEach(e => e.classList.remove("m-host"));
-  // Home: no panel to stand on; he floats inside the graph, weightless
-  const mon = shownView === "home" && $("monitor");
-  if (mon && mon.offsetParent) { seat.remove(); b.classList.remove("perched"); b.style.right = ""; space.on(b, mon);
-    const to = b.getBoundingClientRect(); if (from && from.width && !STILL) (how === "hop" ? hop : blink)(b, from, to); return; }
+  fanHide(true);
   space.off(b);
-  b.classList.remove("docked"); b.style.bottom = "";
-  // phone, scrolled down: he sits on the top edge of the tab bar at the bottom until you are back at the top
-  if (perch.dock && PHONE.matches && $("tabs").offsetParent) { seat.remove(); if (b.parentElement !== document.body) document.body.appendChild(b);
-    b.classList.remove("perched"); b.classList.add("docked"); b.style.right = "";
-    b.style.bottom = Math.round(innerHeight - $("tabs").getBoundingClientRect().top - 4) + "px";
-    const to = b.getBoundingClientRect(); if (from && from.width && !STILL && (Math.abs(from.left - to.left) > 2 || Math.abs(from.top - to.top) > 2)) (how === "hop" ? hop : blink)(b, from, to); return; }
-  const want = perchWant(), t = want && want[0];
-  const ok = t && t.offsetParent && t.getBoundingClientRect().height > 30;
-  if (ok && want[2]) t.classList.add("m-host");
-  if (ok) {
-    if (want[1]) { if (seat.parentElement !== t || t.firstChild !== seat) t.prepend(seat); seat.style.marginBottom = ""; }
-    else if (t.previousElementSibling !== seat) { t.before(seat); }
-    if (!want[1]) { const g = parseFloat(getComputedStyle(t.parentElement).rowGap) || 0; seat.style.marginBottom = -g + "px"; }
-    if (b.parentElement !== seat) seat.appendChild(b);
-    b.classList.add("perched"); fitPerch(b, !!want[1], !!want[2]);
-  } else { if (b.parentElement !== document.body) document.body.appendChild(b); b.classList.remove("perched"); b.style.right = ""; seat.remove(); }
-  // the hop: up off the old spot, an arc through the air with a motion blur that follows his speed, a squash on landing
-  const to = b.getBoundingClientRect();
-  if (from && from.width && !STILL && (Math.abs(from.left - to.left) > 2 || Math.abs(from.top - to.top) > 2)) (how === "hop" ? hop : blink)(b, from, to);
+  if (b.parentElement !== document.body) document.body.appendChild(b);
+  b.hidden = true;
 }
 // 小M in space (Home). He drifts where he rests, slowly turning, as if there were no up or down. Turn the graph and the
 // turning sweeps him along; he swims back against it to the front of the screen, coming closer (bigger) as he does,
 // leaning into each stroke. Let go and he drifts back to his spot. Moves only through translate / rotate / scale, so the
 // jump-in and blink animations (which use transform) still play on top.
 const space = (() => {
-  let b = null, mon = null, raf = 0, last = 0, W = 0, H = 0, front = { x: 0, y: 0 }, bw = 0, chk = 0, busy = false;
+  let b = null, mon = null, raf = 0, last = 0, W = 0, H = 0, front = { x: 0, y: 0 }, bw = 0, chk = 0, busy = false, placed = false;
   // z is depth: 0 = right in front of you (big), 1 = far back in the graph (small, behind its dots)
   const p = { x: 0, y: 0 }, v = { x: 0, y: 0 }; let z = .6, vz = 0, rot = 0, vr = 0, face = 1, ptr = null, sw = false, zi = "";
   const NEAR = 1.12, FAR = .38, scOf = z => NEAR + (FAR - NEAR) * z;
-  const size = () => { const r = mon.getBoundingClientRect(); W = r.width; H = r.height; const w = bw = b.offsetWidth;
-    front = { x: W * (W < 600 ? .66 : .7) - w / 2, y: H * .58 - w / 2 }; };
+  const size = () => { const r = mon.getBoundingClientRect(); W = r.width; H = r.height; const w = bw = b.offsetWidth || 76;
+    front = { x: W * (W < 600 ? .66 : .7) - w / 2, y: H * .58 - w / 2 };
+    if (W > 0 && H > 0 && !placed) { placed = true; p.x = front.x; p.y = front.y; if (b) b.style.translate = p.x.toFixed(1) + "px " + p.y.toFixed(1) + "px"; } };
   const down = e => { if (e.target.closest(".mbtn, button, a")) return; ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; };
   // turning the graph throws him: along the turn and back into the scene, harder the faster you swipe; he tumbles as he goes
   const move = e => { if (!ptr || e.pointerId !== ptr.id) return; const now = performance.now(), dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, dt = Math.max(8, now - ptr.t) / 1000;
@@ -3131,10 +3073,15 @@ const space = (() => {
   }
   return {
     on(el, m) {
-      if (b === el && mon === m && el.classList.contains("space")) return;
-      b = el; mon = m; if (b.parentElement !== mon) mon.appendChild(b); b.classList.add("space"); size();
-      p.x = front.x; p.y = front.y; v.x = v.y = 0; z = .25; vz = 0; rot = 0; vr = 0; ptr = null; zi = "";
-      b.style.translate = p.x + "px " + p.y + "px"; b.style.rotate = "0deg"; b.style.scale = String(scOf(z));
+      if (b === el && mon === m && el.classList.contains("space")) {
+        if (!placed) size();
+        if (!STILL && !raf && !AWAY.on) { last = 0; raf = requestAnimationFrame(tick); }
+        return;
+      }
+      b = el; mon = m; placed = false; if (b.parentElement !== mon) mon.appendChild(b); b.classList.add("space"); size();
+      if (placed) { b.style.translate = p.x.toFixed(1) + "px " + p.y.toFixed(1) + "px"; }
+      v.x = v.y = 0; z = .25; vz = 0; rot = 0; vr = 0; ptr = null; zi = "";
+      b.style.rotate = "0deg"; b.style.scale = String(scOf(z));
       mon.addEventListener("pointerdown", down); addEventListener("pointermove", move, { passive: true }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
       if (ro) { ro.observe(mon); ro.observe(b); } chk = 0; busy = false;
       if (!STILL && !raf && !AWAY.on) { last = 0; raf = requestAnimationFrame(tick); }
@@ -3144,7 +3091,7 @@ const space = (() => {
     off(el) {
       if (!b) return; cancelAnimationFrame(raf); raf = 0; if (ro) ro.disconnect();
       mon.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
-      el.classList.remove("space", "swim"); el.style.translate = el.style.rotate = el.style.scale = el.style.zIndex = el.style.opacity = ""; sw = false; b = null;
+      el.classList.remove("space", "swim"); el.style.translate = el.style.rotate = el.style.scale = el.style.zIndex = el.style.opacity = ""; sw = false; b = null; placed = false;
     }
   };
 })();
@@ -3176,25 +3123,7 @@ function sitOn(b, sh) {
   put(); if (sitRO) sitRO.disconnect(); if (window.ResizeObserver) { sitRO = new ResizeObserver(put); sitRO.observe(sh); }
   if (window.visualViewport && !sitOn.vv) { sitOn.vv = true; visualViewport.addEventListener("resize", () => { const s = document.querySelector(".scrim:not([hidden]) > .sheet"); if (s && b.classList.contains("on-sheet")) sitOn(b, s); }); }
 }
-// on Team / Drives: when his card is almost out of sight he blinks to the next card in view; quickly back at the top, to the first
-let stT = 0, lastY = 0;   // (the page jumping to its top on a page change isn't you scrolling: ignored for 700 ms)
-$("views").addEventListener("scroll", () => { if (stT || shownView === "home" || performance.now() - (perch.navAt || 0) < 700) return; stT = requestAnimationFrame(() => { stT = 0;
-  const b = MBTN; if (b.hidden || mOpen || b.getAnimations().some(a => a.playState === "running")) return;
-  if (PHONE.matches) {   // phone: scroll down and he blinks onto the tab bar; back at the top, onto the page again
-    const y = $("views").scrollTop, dn = y > lastY; lastY = y;
-    if (y < 40 && perch.dock) { perch.dock = false; perch.st = 0; perch(b.getBoundingClientRect()); }
-    else if (y > 80 && dn && !perch.dock && b.classList.contains("perched")) { perch.dock = true; perch(b.getBoundingClientRect()); }
-    return; }
-  if (!b.classList.contains("perched")) return;
-  const els = stationEls(); if (els.length < 2) return;
-  const vr = $("views").getBoundingClientRect(), br = b.getBoundingClientRect(), cur = Math.min(perch.st || 0, els.length - 1);
-  let next = cur;
-  if ($("views").scrollTop < 40) next = 0;
-  else if (br.bottom < vr.top + 26 || br.top > vr.bottom - 20) {   // gone from sight: the first spot whose top edge is in view
-    const i = els.findIndex(e => { const t = e.getBoundingClientRect().top; return t > vr.top + 70 && t < vr.bottom - 90; });
-    next = i < 0 ? cur : i; }
-  if (next !== cur && Math.abs(els[next].getBoundingClientRect().top - els[cur].getBoundingClientRect().top) > 4) { perch.st = next; perch(br); }
-}); }, { passive: true });
+// 小M stays on Home only; no scroll-perching on list/card views.
 // where on the panel's edge he stands: clear of buttons and tabs right above it (tries spots from the right towards the left),
 // and with room above him inside the scrolling page so his head is never cut off
 function fitPerch(b, inside, station) {
@@ -4066,6 +3995,7 @@ if (UPD) { $("updCard").hidden = false; $("updBtn").addEventListener("click", ()
 // and birthday / festival outfits come from the scenes layer.
 const Pet = {
   busy: false,
+  hide: false,
   mirror(list) {
     const m = $("mSvg").querySelector(".m25"); if (!m) return;
     const MIR = ["hop", "cheer", "shrug", "squish", "yawn", "worried", "sleepy", "wiggle", "fret", "nod", "puzzled", "t-shy", "t-spin", "t-sneeze", "t-ha", "t-photo"];
@@ -4073,7 +4003,7 @@ const Pet = {
     m._mir = list.filter(c => MIR.includes(c)); m._mir.forEach(c => m.classList.add(c));
   },
   wear(html) { const m = $("mSvg").querySelector(".m25"), keep = m && m._mir; $("mSvg").innerHTML = html; if (keep) this.mirror(keep); },
-  show(on) { if (on) showM(); else MBTN.hidden = true; },
+  show(on) { this.hide = !on; perch(); },
   typeAt() {}, stopTyping() {}, down() {}, perchOn() {}
 };
 window.Pet = Pet;

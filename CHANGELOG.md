@@ -1,6 +1,6 @@
 # Changelog
 
-- 0.9.60 — Remove the Editor name from Backup list expanded job details so Backup rows never display the editor's name.
+- 0.9.60 — Remove the Editor name from Backup list expanded job details, keep 小M on Home only instead of perching and jumping across other pages (fixing page-switch lag and misplaced positions while keeping Cmd/Ctrl+K Ask M everywhere), and speed up MCanvas 2.5D rendering.
 
 - 0.9.59 — Major speed overhaul: instant local PIN unlock from cached data with background session verification, 0ms optimistic job and shoot writes with serialized batch sync (batchJobs) and automatic rollback, combined boot read and CacheService caching for team/shoots in MApp.gs, lightweight getRev() polling, lazy-loaded Classic Backup iframe on Excel export only, memoized job parsing/drives/dates/search, and CSS content-visibility for large Backup lists.
 
