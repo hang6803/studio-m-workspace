@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.59";
+const APP_VER = "0.9.60";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -1554,7 +1554,7 @@ function jobLinks(j) {
   return us.map((u, k) => ({ u, tag: us.length > 1 && (!many || k >= w.parts.length) ? String(k + 1) : "", name: many && w.parts[k] ? fmtPart(w.parts[k]) : t }));
 }
 const linkA = (l, cls) => `<a class="${cls}" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.name)}: ${esc(l.u)}">${LINK_SVG}${l.tag ? `<span>${esc(l.tag)}</span>` : ""}</a>`;
-// a job opened in place, as the Apps Script Backup does it: one quiet line under the name (where, who, what's backed up,
+// a job opened in place, as the Apps Script Backup does it: one quiet line under the name (where, what's backed up,
 // what its twin is missing, notes, the last change), its days with their links, and Edit / Back up
 // a row's change log: a list, or (straight from the Sheet) the same list as JSON text
 function histOf(r) {
@@ -1567,11 +1567,9 @@ function bkDetail(id) {
   const j = jobsOf([r, twinOf(r)].filter(Boolean))[0], w = whenOf(r), links = jobLinks({ ...j, main: r }), many = w.parts.length > 1;
   const half = (k, x) => !x ? "" : selfUnbacked(x) ? `<span class="dx-no">${k} not backed up</span>` : `<span class="dx-ok">${k} backed up${x.backupDate ? " " + esc(fmtDates([x.backupDate])) : ""}</span>`;
   const notes = [...new Set(j.rows.map(x => x.notes).filter(Boolean))];
-  const ed = r.editor || (j.rows.find(x => x.editor) || {}).editor || "";
   const last = j.rows.flatMap(histOf).filter(h => h && typeof h === "object" && h.at).sort((a, b) => String(a.at).localeCompare(String(b.at))).at(-1);
   const made = j.rows.map(x => x.createdAt).filter(Boolean).sort()[0];
   const line = metaRow(half("Video", j.video), half("Photo", j.photo),
-    ed && route.name !== "editor" ? `<span class="dx-ed">Editor <a href="#/editor/${encodeURIComponent(ed)}">${esc(ed)}</a></span>` : "",
     ...notes.map(n => `<span class="dx-note">${esc(n)}</span>`),
     last ? `<span class="dx-by"><b>${esc(last.by || "Someone")}</b> ${esc((ACT[last.action] || last.action || "").toLowerCase())} <time title="${esc(String(last.at).slice(0, 16).replace("T", " "))}">${esc(relAt(last.at))}</time></span>`
       : made ? `<span class="dx-by">Added ${esc(relAt(made))}</span>` : "");
