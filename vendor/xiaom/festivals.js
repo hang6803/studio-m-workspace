@@ -78,20 +78,35 @@
 
   /* ---------- 农历 / 伊斯兰历（Intl） ---------- */
   var calCache = {};
+  // 一年 365 天逐日 formatToParts 很慢（手机上 120–180 ms，登录后正好卡一下）。月份是连续的：
+  // 先读一天是「几月几日」，直接跳到该月第 29 天附近，再逐日找下个月的初一，每月只格式化 2–3 次。
+  // 结果与逐日扫描完全一致（perf/scanyear-check.mjs 对 2000–2060 两种历法逐项比对过）。
   function scanYear(cal, year) {
     var ck = cal + year;
     if (calCache[ck]) return calCache[ck];
     var map = {};
     try {
       var fmt = new Intl.DateTimeFormat('en-u-ca-' + cal, { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
-      for (var d = new Date(Date.UTC(year, 0, 1, 12)); d.getUTCFullYear() === year; d.setUTCDate(d.getUTCDate() + 1)) {
+      var md = function (d) {
         var parts = fmt.formatToParts(d), mo = '', da = '';
         for (var i = 0; i < parts.length; i++) {
           if (parts[i].type === 'month') mo = parts[i].value;
           if (parts[i].type === 'day') da = parts[i].value;
         }
-        var k = mo + '/' + da; // 闰月是 "6bis"，不会和正月份撞
-        if (!map[k]) map[k] = d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+        return [mo, +da];
+      };
+      var DAY = 864e5, end = Date.UTC(year, 11, 31, 12);
+      var put = function (mo, da, t) { var k = mo + '/' + da; if (!map[k] && t <= end) { var d = new Date(t); map[k] = d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); } };
+      var t = Date.UTC(year, 0, 1, 12), cur = md(new Date(t));
+      while (t <= end) {
+        // cur = 当天 t 的 [月, 日]；从这一月的第 cur[1] 天起，找到下个月初一
+        var start = t - (cur[1] - 1) * DAY, mo = cur[0];
+        var probe = start + 28 * DAY, nx = md(new Date(probe));
+        while (nx[0] === mo) { probe += DAY; nx = md(new Date(probe)); }
+        // 往回确认 probe 就是下个月初一（第 28 天可能已经跨月）
+        while (nx[1] !== 1) { probe -= DAY; nx = md(new Date(probe)); if (nx[0] === mo) { probe += DAY; nx = md(new Date(probe)); break; } }
+        for (var x = t; x < probe && x <= end; x += DAY) put(mo, cur[1] + Math.round((x - t) / DAY), x);
+        t = probe; cur = nx;
       }
     } catch (e) { /* 不支持该历法的环境：返回空表 */ }
     return (calCache[ck] = map);
