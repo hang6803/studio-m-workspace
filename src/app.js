@@ -4,7 +4,150 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.60";
+const APP_VER = "1.0.0";
+
+// M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
+// lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
+// keyboard shortcuts (press ? to see them). Nothing here reads or writes data; app.js calls V1.count / V1.enter.
+(function () {
+  "use strict";
+  const root = document.documentElement;
+  root.classList.add("ui1");
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("still");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+
+  // ---- light under the pointer (cards, rows, tiles) and buttons that lean toward it
+  const LIT = ".v1-tile, .row, .bk-row, .card, .tm, .cal .c, .shoot";
+  let raf = 0, ev = null, mag = null;
+  document.addEventListener("pointermove", e => {
+    if (!fine.matches) return;
+    ev = e; if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const t = ev.target; if (!(t instanceof Element)) return;
+      const c = t.closest(LIT);
+      if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--px", (ev.clientX - r.left) + "px"); c.style.setProperty("--py", (ev.clientY - r.top) + "px"); }
+      const b = still() ? null : t.closest(".btn:not(.ghost):not(:disabled), .v1-tile");
+      if (mag && mag !== b) { mag.style.translate = ""; mag = null; }
+      if (b) {
+        const r = b.getBoundingClientRect(), k = b.classList.contains("v1-tile") ? .02 : .12;
+        const dx = Math.max(-4, Math.min(4, (ev.clientX - r.left - r.width / 2) * k)), dy = Math.max(-3, Math.min(3, (ev.clientY - r.top - r.height / 2) * k * 1.4));
+        b.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; mag = b;
+      }
+    });
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => { if (mag) { mag.style.translate = ""; mag = null; } });
+
+  // ---- the PIN keys flash a ring where they're pressed
+  document.addEventListener("pointerdown", e => {
+    const k = e.target instanceof Element && e.target.closest(".pad button");
+    if (k) { k.classList.remove("v1-hit"); void k.offsetWidth; k.classList.add("v1-hit"); }
+  }, { passive: true });
+
+  // ---- frosted top bar once the page scrolls under it
+  document.addEventListener("scroll", e => {
+    const v = e.target; if (!(v instanceof Element) || !v.matches("#views, #main")) return;
+    document.body.classList.toggle("v1-scrolled", v.scrollTop > 8);
+  }, { capture: true, passive: true });
+  addEventListener("hashchange", () => document.body.classList.remove("v1-scrolled"));
+
+  // ---- lock-screen clock
+  function clock() {
+    const lock = document.getElementById("lock"); if (!lock) return;
+    let c = document.getElementById("v1Clock");
+    if (!c) { c = document.createElement("div"); c.className = "v1-clock"; c.id = "v1Clock"; c.setAttribute("aria-hidden", "true"); c.innerHTML = "<b></b><span></span>";
+      const inner = lock.querySelector(".lock-in"); if (!inner) return; inner.prepend(c); }
+    const d = new Date();
+    c.firstChild.textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    c.lastChild.textContent = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  }
+  clock(); setInterval(() => { const l = document.getElementById("lock"); if (l && !l.hidden) clock(); }, 10000);
+
+  // ---- numbers that count up to their value (a word stays a word)
+  function count(el, to, ms) {
+    if (!el) return;
+    const n = Number(to);
+    if (!isFinite(n) || still()) { el.textContent = String(to); return; }
+    const from = Number(el.dataset.v || 0); el.dataset.v = String(n);
+    if (from === n) { el.textContent = String(n); return; }
+    const t0 = performance.now(), d = ms || 900;
+    const step = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 4); el.textContent = String(Math.round(from + (n - from) * e)); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  // ---- page moves: deeper pages come in from the right, going back comes in from the left, side moves just settle
+  const DEPTH = { home: 0, calendar: 0, backup: 0, unbacked: 0, drives: 0, team: 0, settings: 0, classic: 1, drive: 1, editor: 1, job: 2 };
+  // camera moves: a deeper page is a push in, going back is a pull out, a page beside it is a whip pan
+  const ORDER = ["home", "calendar", "backup", "unbacked", "drives", "team", "settings"];
+  function enter(el, from, to) {
+    if (!el || still()) return;
+    const a = DEPTH[from] == null ? 0 : DEPTH[from], b = DEPTH[to] == null ? 0 : DEPTH[to], soft = fine.matches;
+    let k;
+    if (b > a) k = [{ opacity: 0, transform: "scale(.9)", filter: soft ? "blur(10px)" : "none" }, { opacity: 1, offset: .5 }, { opacity: 1, transform: "none", filter: "blur(0)" }];
+    else if (b < a) k = [{ opacity: 0, transform: "scale(1.08)", filter: soft ? "blur(10px)" : "none" }, { opacity: 1, offset: .5 }, { opacity: 1, transform: "none", filter: "blur(0)" }];
+    else { const d = ORDER.indexOf(to) >= ORDER.indexOf(from) ? 1 : -1;
+      k = [{ opacity: 0, transform: `translate3d(${90 * d}px, 0, 0) skewX(${-7 * d}deg)`, filter: soft ? "blur(4px)" : "none" }, { opacity: 1, transform: `translate3d(${-6 * d}px, 0, 0) skewX(${1 * d}deg)`, filter: "blur(0)", offset: .55 }, { opacity: 1, transform: "none", filter: "blur(0)" }]; }
+    el.animate(k, { duration: b === a ? 420 : 620, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
+
+  // tap: an autofocus frame closes in on what you pressed and locks on it (instead of a ripple)
+  let af = null;
+  const AF = ".btn, .ibtn, .seg button, .chips button, .chip, .nav-i, .tabs a, .row, .bk-row, .v1-tile, .cal .c, .shoot, .avatar, .link, .sugg button, .find, .menu button, .pc-open";
+  document.addEventListener("pointerdown", e => {
+    const t = e.target instanceof Element && e.target.closest(AF); if (!t || t.disabled || still()) return;
+    if (!af) { af = document.createElement("div"); af.className = "v1-af"; af.setAttribute("aria-hidden", "true"); af.innerHTML = "<i></i><i></i><i></i><i></i>"; document.body.append(af); }
+    const r = t.getBoundingClientRect(), g = Math.min(14, 6 + r.height / 6);
+    af.getAnimations().forEach(x => x.cancel());
+    af.animate([
+      { left: r.left - g + "px", top: r.top - g + "px", width: r.width + 2 * g + "px", height: r.height + 2 * g + "px", opacity: 0 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 1, offset: .45 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 1, offset: .75 },
+      { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px", opacity: 0 }],
+      { duration: 520, easing: "cubic-bezier(.2, .9, .2, 1)", fill: "both" });
+  }, { passive: true });
+
+  // a message: letterbox bars slide in for a beat, the text comes in as a subtitle
+  let lb = null;
+  function letterbox(kind) {
+    if (still()) return;
+    if (!lb) { lb = document.createElement("div"); lb.className = "v1-lb"; lb.setAttribute("aria-hidden", "true"); lb.innerHTML = "<i></i><i></i>"; document.body.append(lb); }
+    lb.className = "v1-lb " + kind; void lb.offsetWidth; lb.classList.add("go");
+  }
+
+  // signed in: the aperture opens on the workspace
+  function iris(el) {
+    if (!el || still()) return;
+    const w = innerWidth, h = innerHeight, cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .62;
+    const hex = (r, rot) => "polygon(" + [0, 1, 2, 3, 4, 5].map(i => { const a = rot + i * Math.PI / 3; return `${(cx + r * Math.cos(a)).toFixed(1)}px ${(cy + r * Math.sin(a)).toFixed(1)}px`; }).join(", ") + ")";
+    el.animate([{ clipPath: hex(0, 0), filter: "brightness(1.6)" }, { clipPath: hex(R * .35, .7), filter: "brightness(1.2)", offset: .4 }, { clipPath: hex(R * 1.2, 1.4), filter: "brightness(1)" }],
+      { duration: 1000, easing: "cubic-bezier(.65, 0, .25, 1)" });
+  }
+
+  // ---- keyboard: ⌘1–4 pages, / search, ? this list
+  const GO = { "1": "#/home", "2": "#/calendar", "3": "#/backup", "4": "#/unbacked" };
+  const typing = t => t instanceof Element && (t.closest("input, textarea, select, [contenteditable]"));
+  function keys(show) {
+    let k = document.getElementById("v1Keys");
+    if (!k) {
+      k = document.createElement("div"); k.className = "v1-keys"; k.id = "v1Keys"; k.hidden = true; k.setAttribute("role", "dialog"); k.setAttribute("aria-label", "Keyboard shortcuts");
+      const row = (ks, d) => `<dt>${ks.map(x => `<kbd>${x}</kbd>`).join("")}</dt><dd>${d}</dd>`;
+      k.innerHTML = `<div><h2>Keyboard shortcuts</h2><dl>${row(["⌘", "K"], "Ask M")}${row(["⌘", "1"], "Home")}${row(["⌘", "2"], "Calendar")}${row(["⌘", "3"], "Backup")}${row(["⌘", "4"], "Not backed up")}${row(["/"], "Search on the Backup page")}${row(["?"], "Show this list")}${row(["Esc"], "Close")}</dl></div>`;
+      k.addEventListener("click", e => { if (e.target === k) keys(false); });
+      document.body.append(k);
+    }
+    k.hidden = !show;
+  }
+  document.addEventListener("keydown", e => {
+    const shell = document.getElementById("shell"); if (!shell || shell.hidden) return;
+    if ((e.metaKey || e.ctrlKey) && GO[e.key]) { e.preventDefault(); location.hash = GO[e.key]; return; }
+    if (e.key === "Escape") { const k = document.getElementById("v1Keys"); if (k && !k.hidden) { keys(false); e.stopPropagation(); } return; }
+    if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "?") { e.preventDefault(); keys(true); return; }
+    if (e.key === "/") { const q = document.getElementById("bkQ"); if (q && q.offsetParent) { e.preventDefault(); q.focus(); q.select(); } }
+  }, true);
+
+  window.V1 = { count, enter, keys, letterbox, iris };
+})();
+
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -264,7 +407,13 @@ const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).sl
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
 const crewOf = s => String(s.crew || "").split(",").map(x => x.trim()).filter(Boolean);
 function toast(text, label, fn) {
-  const t = $("toast"); t.textContent = text;
+  const t = $("toast"), kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|offline/i.test(text) ? "err" : /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text) ? "ok" : "info";
+  t.textContent = ""; t.className = "toast " + kind;
+  const i = document.createElement("span"); i.className = "v1-ti " + kind; i.setAttribute("aria-hidden", "true"); i.textContent = { ok: "TAKE ✓", err: "NO SIGNAL", info: "CUE" }[kind];
+  const s = document.createElement("span"); s.className = "v1-sub"; s.textContent = text; s.style.setProperty("--n", Math.min(60, text.length)); t.append(i, s);
+  if (window.V1) V1.letterbox(kind);
+  const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", (label ? 10 : 2.4) + "s"); t.append(ln);
+  if (kind === "ok") fx("ok");
   if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
   if (/^(Couldn't|Can't|Failed|Error|No connection)|failed|not saved/i.test(text)) fx("err");
   t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, label ? 10000 : 2400); }
@@ -759,6 +908,7 @@ const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) stor
 addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
+  if (!STILL && window.V1) V1.iris($("shell"));
   try { localStorage.setItem("me", session.name); } catch (e) {}   // the Classic Backup page reads its user from here
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
   $("menuName").textContent = $("sideName").textContent = session.name;
@@ -789,11 +939,11 @@ const TITLES = { home: "Ask M", calendar: "Calendar", team: "Team", unbacked: "N
 addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); } });
 // Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
-  const next = parse(location.hash), prev = shownView;
+  const next = parse(location.hash), prev = shownView, prevRoute = route;
   route = next; perch.navAt = performance.now(); paint(); perch();
   if (!first && !STILL && prev && prev !== shownView) {
     const el = $("v-" + shownView);
-    if (el) el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    if (el) { if (window.V1) V1.enter(el, prevRoute.name, route.name); else el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" }); }
   }
   if (PHONE.matches && !$("mPanel").hidden && !docked()) closeM(true);
 }
@@ -978,8 +1128,29 @@ function drawHome() {
   const a = mine ? `<a href="#/editor/${encodeURIComponent(me)}">${mine === 1 ? "1 of your jobs" : mine + " of your jobs"}</a> ${mine === 1 ? "is" : "are"} not backed up yet.` : "All your jobs are backed up.";
   const b = next ? ` Your next shoot is <a href="#/calendar/${esc(encodeURIComponent(next.d))}">${esc(fmtDay(next.d))}</a>, ${esc(next.s.name)}.` : " No shoots on your calendar yet.";
   $("sum").innerHTML = a + b;
+  drawStats(year, today, next);
   drawYear(false);
   if (graph) { const gd = graphData(gYear), k = gYear + JSON.stringify(gd); if (k !== gKey) { gKey = k; graph.setData(gd, booting); drawPin(graph.pinned); } }
+}
+// 1.0 dashboard strip: four tiles under the greeting, each one a link; numbers count up when they change
+function drawStats(year, today, next) {
+  const box = $("v1Stats"); if (!box) return;
+  const rows = rowsOf(year), un = rows.filter(unbacked).length, drives = drivesIn(year).length, ok = rows.length - un;
+  const soon = next || shoots.map(s => ({ s, d: datesOf(s).find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  if (!box.firstChild) box.innerHTML = `<a class="v1-tile" href="#/backup"><small>Jobs</small><b data-k="n">0</b><span data-k="ns"></span><i class="v1-meter"><i data-k="m"></i></i></a>
+    <a class="v1-tile" href="#/unbacked"><small>Not backed up</small><b data-k="u">0</b><span data-k="us"></span></a>
+    <a class="v1-tile" href="#/drives"><small>Drives</small><b data-k="d">0</b><span data-k="ds"></span></a>
+    <a class="v1-tile" data-k="sh" href="#/calendar"><small>Next shoot</small><b class="word" data-k="s"></b><span data-k="ss"></span></a>`;
+  const q = k => box.querySelector(`[data-k="${k}"]`);
+  if (window.V1) { V1.count(q("n"), rows.length); V1.count(q("u"), un); V1.count(q("d"), drives); } else { q("n").textContent = rows.length; q("u").textContent = un; q("d").textContent = drives; }
+  q("ns").textContent = `in ${year}, ${ok} backed up`;
+  q("m").style.width = rows.length ? Math.round(100 * ok / rows.length) + "%" : "0";
+  q("u").parentNode.classList.toggle("no", !!un); q("u").parentNode.classList.toggle("ok", !un);
+  q("us").textContent = un ? (un === 1 ? "1 row needs a copy" : un + " rows need a copy") : "Everything is safe";
+  q("ds").textContent = drives === 1 ? "1 drive used this year" : drives + " drives used this year";
+  q("s").textContent = soon ? fmtDay(soon.d) : "None yet";
+  q("ss").textContent = soon ? soon.s.name : "Add one on the Calendar";
+  q("sh").href = soon ? "#/calendar/" + encodeURIComponent(soon.d) : "#/calendar";
 }
 // nodes: drives and editors of the year, every job row of the year, and upcoming shoots not made into a job yet
 function graphData(y) {
@@ -3561,7 +3732,7 @@ function loadBackup() {
 // The 14 days before a festival: its particles drift for 8 s each time the app opens and 小M wears its outfit; on the day the
 // particles stay all day and 小M plays the festival's scene once. Birthdays: your own scene (Hang, Michael and Mun each have
 // their own); someone else's birthday plays that person's scene too, with 小M's wishes from everyone. Settings → Festivals & birthdays can pretend today is another day.
-const FX = { stop: () => {}, t: 0 };
+const FX = { stop: () => {}, celeStop: () => {}, t: 0 };
 // Simulate date is the developer's preview tool (Hang builds the app): only Hang sees it in Settings, and for anyone else a
 // date left on the device is ignored. Matched by name (Hang or JHang, any case), not by role: the boss is Michael.
 const isDev = () => !!session && /^j?hang$/i.test(String(session.name || "").trim());
@@ -3571,15 +3742,19 @@ function festStatus() {
   const people = Object.entries(birthdays || {}).map(([name, birthday]) => ({ name, birthday }));
   return F.status(simDate() || new Date(), { people, me: session.name });
 }
-function startFestParticles(s, z) {
+function startFestParticles(s, z, opt) {
+  opt = opt || {};
   const T = window.XiaoMFestTheme, t = s && s.theme, kind = t && T && T.KIND && T.KIND[t.id];
   if (!kind) return () => {};
+  // 1.0: Christmas snow and Dongzhi's tangyuan steam are shot through a lens: near flakes are big soft bokeh discs, far ones
+  // small and sharp, and the steam rises in slow soft wisps. Every other festival keeps its 0.9 particles.
+  const v1 = document.documentElement.classList.contains("ui1") && (kind === "snow" || kind === "bubble");
   const lv = T.level(t), down = kind === "snow" || kind === "petal" || kind === "leaf" || kind === "spark" || kind === "dust";
   const cv = document.createElement("canvas");
   cv.className = "fest-particles";
   cv.setAttribute("aria-hidden", "true");
-  cv.style.cssText = `position:fixed;left:0;top:0;width:100%;height:${down ? "52vh" : "100%"};pointer-events:none;opacity:.88;z-index:${z != null ? z : 15}`;
-  document.body.appendChild(cv);
+  cv.style.cssText = `position:${opt.host ? "absolute" : "fixed"};left:0;top:0;width:100%;height:${down && !opt.full ? "52vh" : "100%"};pointer-events:none;opacity:.88;z-index:${z != null ? z : 15}`;
+  if (opt.host) opt.host.insertBefore(cv, opt.host.firstChild); else document.body.appendChild(cv);
   const g = cv.getContext("2d"), pal = (T.COLOR && {
     newyear: ["#f48020", "#ffd166", "#ffffff"], merdeka: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"], malaysiaday: ["#cc0001", "#ffcc00", "#ffffff", "#3d5afe"],
     cny: ["#e5383b", "#d62828"], chapgohmei: ["#e5383b", "#f48020"], aidilfitri: ["#f2d16b", "#ffffff", "#5fd39a"], haji: ["#f2d16b", "#ffffff", "#5fd3c0"],
@@ -3590,8 +3765,42 @@ function startFestParticles(s, z) {
   const BASE = { spark: 12, lantern: 7, star: 16, petal: 12, leaf: 9, glow: 14, ember: 16, bubble: 8, snow: 26, dust: 8 };
   const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
   let W = 0, H = 0, list = [], raf = 0, alive = true, last = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || (!opt.host && document.documentElement.classList.contains("cele-open"));
+  const SPR = new Map();
+  function spr(c, ring) {   // one soft disc per colour, drawn once: a lens's out-of-focus highlight (a brighter rim) or plain steam
+    const k = c + (ring ? "r" : ""); let o = SPR.get(k); if (o) return o;
+    o = document.createElement("canvas"); o.width = o.height = 64;
+    const x = o.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (ring) { gr.addColorStop(0, c + "55"); gr.addColorStop(.7, c + "88"); gr.addColorStop(.86, c + "ee"); gr.addColorStop(1, c + "00"); }
+    else { gr.addColorStop(0, c + "ff"); gr.addColorStop(.45, c + "99"); gr.addColorStop(1, c + "00"); }
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 64); SPR.set(k, o); return o;
+  }
+  const lens = !!opt.host;
+  function spawnV1(fresh) {
+    const p = { t: rnd(0, 1000), ph: rnd(0, 6.3) };
+    if (kind === "snow") {
+      const zz = Math.random(); p.near = lens && zz > .8;   // big out-of-focus discs only in the scene, never over the work
+      p.c = p.near && t.id === "christmas" && Math.random() < .4 ? pick(["#ffd9a0", "#ffc27a"]) : pick(pal);   // warm fairy lights out of focus
+      if (p.near) { p.r = rnd(12, 26); p.vy = rnd(1.1, 1.9); p.o = rnd(.22, .4); p.sa = .6; }
+      else { p.r = .8 + zz * 2.6; p.vy = .3 + zz * 1.1; p.o = .3 + zz * .55; p.sa = .25 + zz * .4; }
+      p.vx = rnd(-.25, .25); p.x = rnd(0, W); p.y = fresh ? rnd(0, H) : -p.r * 2;
+    } else {   // Dongzhi: warm bokeh drifting up, and steam rising from below as over a bowl of tangyuan
+      p.steam = Math.random() < .3; p.c = p.steam ? "#ffffff" : pick(["#ffb3c4", "#ffd9a8", "#fff1e0"]);
+      if (p.steam) { p.r = rnd(28, 52); p.vy = -rnd(.35, .7); p.o = rnd(.07, .13); p.sa = .9; p.x = rnd(W * .15, W * .85); }
+      else { p.r = lens ? rnd(5, 16) : rnd(1.5, 4); p.vy = -rnd(.2, .55); p.o = rnd(.32, .58); p.sa = .3; p.x = rnd(0, W); }
+      p.vx = rnd(-.12, .12); p.y = fresh ? rnd(0, H) : H + p.r * 2;
+    }
+    return p;
+  }
+  function drawV1(p, a) {
+    g.globalAlpha = a;
+    if (kind === "snow" && !p.near) { g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); return; }
+    const o = spr(p.c, !p.steam);
+    if (p.steam) { const w = p.r * 1.3, h = p.r * 2.6; g.drawImage(o, p.x - w / 2, p.y - h / 2, w, h); }
+    else g.drawImage(o, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+  }
   function spawn(fresh) {
+    if (v1) return spawnV1(fresh);
     const p = { c: pick(pal), x: rnd(0, W), y: 0, t: rnd(0, 1000) };
     const up = !down && kind !== "star";
     p.y = fresh ? rnd(0, H) : (up ? H + 20 : -16);
@@ -3611,6 +3820,7 @@ function startFestParticles(s, z) {
     const area = (W * H) / (1280 * (down ? 416 : 800));
     let want = Math.round((BASE[kind] || 12) * [0, .45, .7, 1][lv] * Math.min(1.3, Math.max(.45, area)));
     if (t.kind === "quiet") want = Math.round((BASE[kind] || 8) * .5);
+    if (v1) want = Math.round(want * 1.4);
     list = list.slice(0, want);
     while (list.length < want) list.push(spawn(true));
     if (STILL) paint();
@@ -3623,6 +3833,7 @@ function startFestParticles(s, z) {
       let alpha = p.o;
       if (down && p.y > fStart) alpha *= Math.max(0, 1 - Math.pow((p.y - fStart) / fSpan, 1.5));
       if (alpha < .01) continue;
+      if (v1) { drawV1(p, alpha); continue; }
       g.globalAlpha = alpha; g.fillStyle = p.c;
       if (kind === "petal") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.283); g.fill(); g.restore(); }
       else if (kind === "leaf") { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.beginPath(); g.moveTo(-p.r, 0); g.quadraticCurveTo(0, -p.r * .38, p.r, 0); g.quadraticCurveTo(0, p.r * .38, -p.r, 0); g.fill(); g.restore(); }
@@ -3646,10 +3857,11 @@ function startFestParticles(s, z) {
       for (let i = 0; i < list.length; i++) {
         const p = list[i]; p.t++;
         if (kind === "star") { if (++p.age > p.life) list[i] = spawn(false); continue; }
-        p.x += p.vx + (kind === "snow" || kind === "petal" || kind === "leaf" ? Math.sin(p.t * .03) * .45 : 0);
+        p.x += p.vx + (v1 ? Math.sin(p.t * .02 + p.ph) * p.sa : kind === "snow" || kind === "petal" || kind === "leaf" ? Math.sin(p.t * .03) * .45 : 0);
         p.y += p.vy;
         if (p.rot != null) p.rot += p.vr;
-        if (p.y > H + 20 || p.y < -24 || p.x < -24 || p.x > W + 24) list[i] = spawn(false);
+        const m = v1 ? p.r * 3 : 0;
+        if (p.y > H + 20 + m || p.y < -24 - m || p.x < -24 - m || p.x > W + 24 + m) list[i] = spawn(false);
       }
       paint();
     }
@@ -3810,8 +4022,15 @@ function celebrate(c) {
   $("celeStage").innerHTML = c.html || "";
   celeOptimize($("celeStage"));
   $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  // 1.0: the scene opens like a film: letterbox bars, a cue label over the greeting, and for Christmas and Dongzhi the lens's
+  // snow or steam drifting in front of 小M
+  const fs = festStatus(), th = fs && fs.theme;
+  $("celeCue").textContent = /birthday/.test(c.type || "") ? "CUE · HAPPY BIRTHDAY" : th && th.en ? "CUE · " + String(th.en).toUpperCase() : "CUE";
   document.documentElement.classList.add("cele-open"); space.away(true); if (graph) graph.stop();
   const el = $("cele"); el.classList.remove("out"); el.hidden = false;
+  FX.celeStop(); FX.celeStop = () => {};
+  if (!STILL && th && (th.id === "christmas" || th.id === "dongzhi") && document.documentElement.classList.contains("ui1"))
+    FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
   if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   if (!c.html) mood("happy");
   FX.t = setTimeout(() => celeClose(), c.duration || (c.html ? 6500 : 4000));
@@ -3859,8 +4078,8 @@ function celeClose(now) {
   if (now) clearTimeout(FX.out);
   if (el.hidden) return;
   if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop();
-  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; celeResumeBg(); return; }
-  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; celeResumeBg(); }, 350);
+  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
+  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); }, 350);
 }
 $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });
@@ -4065,7 +4284,7 @@ document.addEventListener("pointerdown", e => {
 });
 addEventListener("resize", () => { if (session) markNav(); });
 
-function themeBar() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.getAttribute("data-theme") === "light" ? "#ffffff" : "#070707"; }
+function themeBar() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.getAttribute("data-theme") === "light" ? "#f1f1ef" : "#08080a"; }
 // the phone app's offline shell (not inside the Mac app, which has its files already)
 if ("serviceWorker" in navigator && !window.__TAURI__ && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)))
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(reg => {
