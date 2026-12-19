@@ -1871,6 +1871,11 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 :root.ui1 .cele:has(.cele-stage:empty) .v1-ccue { bottom: auto; top: calc(46% - 26px) }
 :root.ui1 .cele .cele-t { animation: v1CeleType 1.3s steps(28) .7s both }
 :root.ui1 .cele .cele-s { animation: v1Fade .6s ease-out 1.8s both }
+/* a mini-theatre types its greeting in the last beat (reduced motion keeps showing it at once) */
+@media (prefers-reduced-motion: no-preference) {
+  :root.ui1 .cele.theatre .cele-t { animation-delay: 6.3s }
+  :root.ui1 .cele.theatre .cele-s { animation-delay: 7.2s }
+}
 @keyframes v1CeleBar { from { transform: scaleY(0) } }
 @keyframes v1CeleBarOut { to { transform: scaleY(0) } }
 @keyframes v1CelePush { from { transform: scale(1.16); opacity: 0 } 30% { opacity: 1 } }

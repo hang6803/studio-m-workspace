@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.0";
+const APP_VER = "1.0.1";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -4022,6 +4022,11 @@ function celebrate(c) {
   $("celeStage").innerHTML = c.html || "";
   celeOptimize($("celeStage"));
   $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  // 1.0 mini-theatres (Dongzhi, Christmas): an 8 s short, so the greeting types on in the last beat; the Christmas gift
+  // carries the name of whoever is signed in
+  const theatre = c.type === "festival" && !!$("celeStage").querySelector(".dz-me, .xm-me");
+  $("cele").classList.toggle("theatre", theatre);
+  $("celeStage").querySelectorAll(".xm-name").forEach(n => n.textContent = String(session && session.name || "you").toUpperCase());
   // 1.0: the scene opens like a film: letterbox bars, a cue label over the greeting, and for Christmas and Dongzhi the lens's
   // snow or steam drifting in front of 小M
   const fs = festStatus(), th = fs && fs.theme;
@@ -4033,7 +4038,7 @@ function celebrate(c) {
     FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
   if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   if (!c.html) mood("happy");
-  FX.t = setTimeout(() => celeClose(), c.duration || (c.html ? 6500 : 4000));
+  FX.t = setTimeout(() => celeClose(), c.duration || (theatre ? 8800 : c.html ? 6500 : 4000));
 }
 // the scene's size on this screen: the full width of a phone, most of the height of a computer
 function celeSize() {
