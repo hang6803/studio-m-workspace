@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.1";
+const APP_VER = "1.0.2";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -817,6 +817,7 @@ function padWait() {
 const padLocked = () => { const b = store.get(BAD_KEY, null); return !!b && b.until > Date.now(); };
 function key(k) {
   clearTimeout(legacyT);
+  if (window.XiaoMSfx && XiaoMSfx.unlock) XiaoMSfx.unlock();   // a key or tap: the sound made ready at boot may play later (WebKit)
   if (padLocked()) { padWait(); return; }
   if (k === "del") entered = entered.slice(0, -1);
   else if (k === "ok") { if (entered.length === 4) signIn(entered); return; }
@@ -4310,3 +4311,9 @@ drawTheme(); themeBar(); drawAI(); drawVoice(); enhanceDates(document);
 // Studio M loading: the beam sweeps the logo, it breathes out, then the PIN screen
 lock();
 setTimeout(() => bootOut($("boot")), 1200);   // one sweep of the beam, then the PIN pad
+// while the beam sweeps (a compositor animation, so a busy main thread doesn't show), get the celebration sound ready: an
+// AudioContext costs up to ~0.2 s on a slow phone, and made at the moment a festival or birthday scene opens it froze that
+// scene's first frames. It stays suspended (no sound device held) until a scene plays. (1.0.2)
+setTimeout(() => { if (window.XiaoMSfx && XiaoMSfx.warm) XiaoMSfx.warm(); }, 300);
+// and this year's lunar and Islamic calendars (festivals.js keeps them), which the first festival check after sign-in needs
+setTimeout(() => { try { if (window.XiaoMFestivals) XiaoMFestivals.status(new Date(), { people: [] }); } catch (e) {} }, 600);

@@ -151,6 +151,21 @@
         return true;
       } catch (e) { return false; }
     },
+    // 提前准备：新建 AudioContext（慢设备上要 30–200 ms）和噪声缓冲，然后马上挂起，不占声卡。
+    // 之后 play() 只是排时间点，庆祝场景开场那一帧不会再因为音效卡住。声音完全一样。
+    warm: function () {
+      if (ctx || api.muted) return;
+      var AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return;
+      try { ctx = new AC(); noiseBuf(ctx); if (ctx.state === 'running' && ctx.suspend) ctx.suspend(); } catch (e) { ctx = null; }
+    },
+    // 在一次点击/按键里调用：让提前建好的 AudioContext 被浏览器「允许发声」（Safari/WebKit 只认手势里的 resume），
+    // 然后再挂起；之后庆祝场景里 play() 的 resume 才一定有声音
+    unlock: function () {
+      if (!ctx || ctx.state !== 'suspended' || api._ok) return;
+      api._ok = true;
+      try { ctx.resume().then(function () { if (!live.length && ctx.suspend) ctx.suspend(); }, function () { api._ok = false; }); } catch (e) { api._ok = false; }
+    },
     stop: function () {   // 立即停掉正在播的音效（锁屏、关闭祝福时）
       live.forEach(function (m) { try { m._out.disconnect(); } catch (e) {} });
       live = [];
