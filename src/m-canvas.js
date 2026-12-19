@@ -102,14 +102,17 @@ window.MCanvas = (function () {
     const G = (x, y, z) => M().translate(x, y, z);
     add("w", box(-110, -60, 220, 120, "translate3d(0,90px,0) rotateX(90deg)"), 220, 120, { draw: (c, w, h) => radial(c, w, h, [[0, "rgba(0,0,0,.4)"], [1, "rgba(0,0,0,0)"]]) });
     add("w", box(-100, -26, 200, 52, "translate3d(4px,90px,6px) rotateX(90deg)"), 200, 52, { draw: (c, w, h) => radial(c, w, h, [[0, "rgba(0,0,0,.55)"], [.7, "rgba(0,0,0,.2)"], [1, "rgba(0,0,0,0)"]]) });
-    function slab({ w, h, r, depth, x = 0, y = 0, z = 0, front, side, html, lit, eye, shape, back, layer = "b" }) {
-      const g = G(x, y, z), n = Math.max(2, Math.round(depth / STEP));
+    function slab({ w, h, r, depth, x = 0, y = 0, z = 0, front, side, html, lit, eye, shape, back, layer = "b", rimmed }) {
+      const g = G(x, y, z), step = rimmed ? STEP * 3 : STEP, n = Math.max(2, Math.round(depth / step));
       for (let i = 0; i <= n; i++) {
         const zz = -depth / 2 + depth * i / n, base = i === n || i === 0 ? front : side;
         let m = g.multiply(box(-w / 2, -h / 2, w, h, "translateZ(" + zz + "px)"));
         if (i === 0 && back) m = m.multiply(about(M("rotateY(180deg)"), w / 2, h / 2, 0));
         add(layer, m, w, h, { draw: (c, w, h, st) => {
           if (shape) { shape(c, w, h, eye ? eyeCol(base, st) : base); return; }
+          if (typeof base !== "function" && !(i === n && (html || lit)) && !(i === 0 && back)) {
+            rr(c, w, h, r); c.fillStyle = css(eye ? eyeCol(base, st) : base); c.fill(); return;
+          }
           c.save(); rr(c, w, h, r); c.clip();
           if (typeof base === "function") base(c, w, h); else { c.fillStyle = css(eye ? eyeCol(base, st) : base); c.fillRect(0, 0, w, h); }
           if (i === n && html) html(c, w, h, st);
@@ -146,16 +149,16 @@ window.MCanvas = (function () {
     slab({ w: 72, h: 34, r: 0, depth: 18, front: ORANGE, side: SIDE, layer: "t",
       shape: (c, w, h, col) => { c.save(); c.translate(0, toy); c.scale(tk, tk); c.translate(-33, -24); c.fillStyle = css(col); c.fill(PATH.tuft); c.restore(); } });
     add("t", box(-9, -11, 18, 26, "rotateY(90deg)"), 18, 26, { draw: (c, w, h) => { c.fillStyle = css(SIDE); c.beginPath(); c.roundRect(0, 0, w, h, [9, 9, 0, 0]); c.fill(); } });
-    slab({ w: 32, h: 20, r: 6, depth: 22, x: 48, y: -H / 2 - 8, z: -6, front: WHITE, side: hex("#d9d9d9"), lit: 1 });
+    slab({ w: 32, h: 20, r: 6, depth: 22, x: 48, y: -H / 2 - 8, z: -6, front: WHITE, side: hex("#d9d9d9"), lit: 1, rimmed: 1 });
     rim({ w: 31, h: 19, r: 5.5, depth: 21, x: 48, y: -H / 2 - 8, z: -6, color: hex("#d9d9d9"), n: 3 });
     add("burst", null, 40, 28, { draw: (c, w, h, st) => { c.globalAlpha = st.burst; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7); c.fill(); c.globalAlpha = 1; } });
-    slab({ w: W, h: H, r: R, depth: D, side: SIDE, lit: 1, html: bodyFace, back: backFace,
+    slab({ w: W, h: H, r: R, depth: D, side: SIDE, lit: 1, html: bodyFace, back: backFace, rimmed: 1,
       front: (c, w, h) => radialAt(c, w, h, .24, .18, 1.3, 1.2, [[0, css(mixc(ORANGE, WHITE, .3))], [.42, css(ORANGE)], [1, css(mixc(ORANGE, BLACK, .3))]]) });
     rim({ w: W - 2, h: H - 2, r: R - 1, depth: D - 2, color: SIDE, n: 5 });
-    slab({ w: 104, h: 104, r: 52, depth: 6, z: F + 3, side: DEEP, front: (c, w, h) => linear135(c, w, h, [[0, css(mixc(DEEP, WHITE, .22))], [.5, css(DEEP)], [1, css(mixc(DEEP, BLACK, .35))]]) });
+    slab({ w: 104, h: 104, r: 52, depth: 6, z: F + 3, side: DEEP, rimmed: 1, front: (c, w, h) => linear135(c, w, h, [[0, css(mixc(DEEP, WHITE, .22))], [.5, css(DEEP)], [1, css(mixc(DEEP, BLACK, .35))]]) });
     rim({ w: 103, h: 103, r: 51.5, depth: 5, z: F + 3, color: DEEP, n: 6 });
     rim({ w: 91, h: 91, r: 45.5, depth: 15, z: F + 8, color: GREY, n: 6, eye: true });
-    slab({ w: 92, h: 92, r: 46, depth: 16, z: F + 8, front: WHITE, side: GREY, eye: true, html: eyeFace });
+    slab({ w: 92, h: 92, r: 46, depth: 16, z: F + 8, front: WHITE, side: GREY, eye: true, html: eyeFace, rimmed: 1 });
   })();
 
   // ---------- sculpted single-canvas festival outfits (full-width 2.5D depth, 3D gradients, crisp outlines) ----------
@@ -492,17 +495,22 @@ window.MCanvas = (function () {
     const cv = root.querySelector(".mc-cv"), ctx = cv && cv.getContext("2d");
     if (!ctx) throw new Error("no canvas");
     const P2 = s => getComputedStyle(s);   // live CSSStyleDeclaration objects: read each frame, no new lookups
+    const hat = root.dataset.hat || "", hold = root.dataset.hold || "";
     const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true,
-      hat: root.dataset.hat || "", hold: root.dataset.hold || "",
+      hat, hold, rootCs: P2(root),
+      list: P.concat(HAT_P[hat] || [], HOLD_P[hold] || []),
       cs: { t: P2(q(root, "m25t")), r: P2(q(root, "m25r")), all: P2(q(root, "cm-all")), body: P2(q(root, "cm-body")), tuft: P2(q(root, "cm-tuft")),
         burst: P2(q(root, "cm-burst")), blush: P2(q(root, "cm-blush")), brow: P2(q(root, "cm-brow")), sweat: P2(q(root, "cm-sweat")),
         side: P2(q(root, "cm-eyeside-s")), pupil: P2(q(root, "cm-pupil")), lid: P2(q(root, "cm-lid")), heart: P2(q(root, "scr-heart")) } };
     it.ro = new ResizeObserver(es => { const r = es[0].contentRect; it.w = r.width; it.h = r.height; it.sig = ""; wake(); });
     it.ro.observe(root);
     if (window.IntersectionObserver) { it.io = new IntersectionObserver(es => { it.seen = es[es.length - 1].isIntersecting; if (it.seen) { it.sig = ""; wake(); } }); it.io.observe(root); }
+    it.mo = new MutationObserver(wake);
+    it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    if (root.parentElement) it.mo.observe(root.parentElement, { attributes: true, attributeFilter: ["class", "style"] });
     root._mc = it; live.add(it); wake();
   }
-  function unmount(it) { live.delete(it); it.ro.disconnect(); if (it.io) it.io.disconnect(); it.root._mc = null; }
+  function unmount(it) { live.delete(it); it.ro.disconnect(); if (it.io) it.io.disconnect(); if (it.mo) it.mo.disconnect(); it.root._mc = null; }
   // a computed transform about its computed origin
   const tf = s => { const t = s.transform; if (!t || t === "none") return null; const m = new DOMMatrix(t), o = s.transformOrigin.split(" ").map(parseFloat);
     return o[0] || o[1] || o[2] ? about(m, o[0] || 0, o[1] || 0, o[2] || 0) : m; };
@@ -510,7 +518,7 @@ window.MCanvas = (function () {
 
   function draw(it) {
     const { cs, ctx, w: bw, h: bh } = it;
-    if (!bw || !bh) return;
+    if (!bw || !bh || it.rootCs.visibility === "hidden") return;
     const sig = [cs.t.transform, cs.r.transform, cs.all.transform, cs.all.transformOrigin, cs.body.transform, cs.tuft.transform, cs.burst.transform, cs.burst.opacity,
       cs.blush.opacity, cs.brow.opacity, cs.sweat.opacity, cs.sweat.transform, cs.side.backgroundColor, cs.pupil.transform, cs.lid.transform, cs.heart.transform, cs.heart.display, bw, bh].join("|");
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
@@ -529,17 +537,21 @@ window.MCanvas = (function () {
     const st = { lid: lidM ? lidM.f : -58, side, pupil: pm && (pm.e || pm.f || pm.a !== 1) ? pm : null, blush: op(cs.blush), brow: op(cs.brow), sweat: op(cs.sweat), sweatY: sw,
       heart: hs, burst: op(cs.burst), noMouth: NO_MOUTH.has(it.hold) };
     const burstM = st.burst > .01 ? dyn.translate(28, -H / 2 - 22, 0).multiply(tf(cs.burst) || M("translateZ(12px)")) : null;
-    const proj = (m, x, y) => { const p = m.transformPoint({ x, y, z: 0, w: 1 }), zz = k * p.z, s = d / Math.max(1, d - zz);
-      return [POx + (Ox + k * p.x - POx) * s, POy + (Oy + k * p.y - POy) * s]; };
+    const proj = (m, x, y) => {
+      const px = m.m11 * x + m.m21 * y + m.m41, py = m.m12 * x + m.m22 * y + m.m42, pz = m.m13 * x + m.m23 * y + m.m43;
+      const zz = k * pz, s = d / Math.max(1, d - zz);
+      return [POx + (Ox + k * px - POx) * s, POy + (Oy + k * py - POy) * s];
+    };
     const items = [];
     const hideTuft = !!(it.hat && !TUFT_OK.has(it.hat));
-    const list = P.concat(HAT_P[it.hat] || [], HOLD_P[it.hold] || []);
+    const list = it.list;
     for (const pr of list) {
       if (hideTuft && pr.layer === "t") continue;
       let m;
       if (pr.layer === "w") m = pr.m; else if (pr.layer === "b") m = dyn.multiply(pr.m); else if (pr.layer === "t") m = tuftM.multiply(pr.m);
       else { if (!burstM) continue; m = burstM; }
-      items.push({ pr, m, z: m.transformPoint({ x: pr.w / 2, y: pr.h / 2, z: 0, w: 1 }).z });
+      const cz = m.m13 * (pr.w / 2) + m.m23 * (pr.h / 2) + m.m43;
+      items.push({ pr, m, z: cz });
     }
     items.sort((a, b) => a.z - b.z || a.pr.ord - b.pr.ord);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch);
@@ -596,8 +608,8 @@ window.MCanvas = (function () {
     list.forEach(r => { try { mount(r); } catch (e) { fail({ root: r, ro: { disconnect() {} } }, e); } });
   }
   new MutationObserver(ms => ms.forEach(r => r.addedNodes.forEach(scan))).observe(document.documentElement, { childList: true, subtree: true });
-  // class changes anywhere (a move, a mood, .listen / .think, html.away) and coming back to the window wake the loop at once
-  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ["class"], subtree: true });
+  // class changes on html (html.away, html.cele-open) and coming back to the window wake the loop at once
+  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("visibilitychange", wake);
   addEventListener("focus", wake);
   if (document.body) scan(document.body);
