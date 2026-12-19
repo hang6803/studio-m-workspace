@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "0.9.58";
+const APP_VER = "0.9.59";
 const MBTN = document.getElementById("mBtn");   
 const $ = id => document.getElementById(id) || (MBTN && MBTN.querySelector("#" + id));   // kept by reference: a page redraw can take the card he stands on (and him) out of the page
 const CFG = window.M_API || { apiUrl: "" };
@@ -86,12 +86,9 @@ const DEV = (() => { const u = navigator.userAgent;
   const app = window.__TAURI__ ? "app" : matchMedia("(display-mode: standalone)").matches ? "home screen app" : /Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "browser";
   return os + " " + app; })();
 let myIp = "";
-const ipReady = DEMO ? Promise.resolve() : Promise.race([
-  window.fetch("https://api.ipify.org?format=json").then(r => r.json()).then(j => { myIp = String(j.ip || ""); }).catch(() => {}),
-  new Promise(r => setTimeout(r, 1500))]);
+if (!DEMO) window.fetch("https://api.ipify.org?format=json").then(r => r.json()).then(j => { myIp = String(j && j.ip || ""); }).catch(() => {});
 M.api = async function (fn, args = []) {
   if (DEMO) return demo(fn, args);
-  if (!myIp) await ipReady;
   const ms = fn === "ask" ? 60000 : 30000;
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   let timer = 0;
@@ -580,13 +577,13 @@ async function signIn(pin) {
     if (!session.upgrade) preload = loadData();   // the data starts coming now, while 小M cheers, not after
     keepPin(pin, session.name); store.set("mUser", session.name);
     store.set("mLen4", pin.length === 4);
-    entered = ""; drawDots(); setTimeout(() => lockMood("yay"), 300);
-    if (session.upgrade) { setTimeout(() => openUpgrade(pin), 700); return; }
-    setTimeout(unlock, 900);
+    entered = ""; drawDots(); setTimeout(() => lockMood("yay"), 60);
+    if (session.upgrade) { setTimeout(() => openUpgrade(pin), 320); return; }
+    setTimeout(unlock, 320);
   } catch (e) {
     done();
     const off = isNetErr(e) && await offlineName(pin);
-    if (off) { lastPin = pin; bioUsed = false; store.set(BAD_KEY, null); session = { name: off, token: "", offline: true }; entered = ""; drawDots(); setTimeout(() => lockMood("yay"), 300); setTimeout(unlock, 900); return; }
+    if (off) { lastPin = pin; bioUsed = false; store.set(BAD_KEY, null); session = { name: off, token: "", offline: true }; entered = ""; drawDots(); setTimeout(() => lockMood("yay"), 60); setTimeout(unlock, 320); return; }
     if (isNetErr(e) && !DEMO) e = new Error(store.get("mPins", null) ? "No connection, and that PIN doesn't match. Try again." : "No connection. Sign in once with internet, then it opens offline too.");
     // wrong: the dots flash red and shake, a buzz, M shakes its head; the dots clear after the shake
     dots.classList.remove("shake"); void dots.offsetWidth; dots.classList.add("shake", "bad"); fx("err");
@@ -700,12 +697,16 @@ $("forgotForm").addEventListener("submit", async e => {
 // ---------------------------------------------------------------- shell + routes
 // Every page has an address (#/drive/M1 2026, #/editor/Mun, #/job/<id>…), so links, Back and Forward all work.
 let data = { rows: [], team: [] }, shoots = [], route = { name: "home" }, gYear = String(new Date().getFullYear()), onlyUn = false, graph = null;
+let writeQ = Promise.resolve(), pendingWrites = 0, homeDirty = true, awayAt = 0;
+const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) store.set("mCache", { at: Date.now(), all: data, sh: shoots }); };
+addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
   try { localStorage.setItem("me", session.name); } catch (e) {}   // the Classic Backup page reads its user from here
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
   $("menuName").textContent = $("sideName").textContent = session.name;
   $("demoBadge").hidden = !DEMO;
+  if (!DEMO && !(data.rows || []).length) { const c = offlineCopy(); if (c && c.all) useCopy(c); }
   if (!PHONE.matches) makeGraph();
   if (!location.hash || location.hash === "#/") history.replaceState(null, "", "#/home");
   const loaded = graph ? holdBoot() : () => {};
@@ -765,13 +766,14 @@ function paint() {
   $("topTitle").textContent = route.name === "drive" ? dName(route.key) : route.name === "editor" ? route.key : route.name === "job" ? "Job" : TITLES[route.name] || "";
   document.body.dataset.route = route.name;
   markNav();
-  if (v === "home" && !PHONE.matches) { if (!graph) { makeGraph(); drawHome(); } graph.start(); graph.theme(); if (!booting) graph.reset(); } else if (graph) graph.stop();
+  if (v === "home" && !PHONE.matches) { if (!graph) { makeGraph(); drawHome(); } else if (homeDirty) drawHome(); graph.start(); graph.theme(); if (!booting) graph.reset(); }
+  else { if (graph) graph.stop(); if (v === "home" && homeDirty) drawHome(); }
   dockM();
   if (v === "list") { const lk = route.name + ":" + route.key; if (lk !== drawList.key) { drawList.key = lk; listUn = false; } drawList(); }
   if (v === "job") drawJob();
   if (v === "calendar") { if (route.key && parseYmd(route.key)) { selDay = route.key; const d = parseYmd(route.key); calY = d.getFullYear(); calM = d.getMonth(); } drawCal(); }
   if (v === "backup") drawBackup(true);
-  if (v === "classic") loadBackup(); else if (v === "backup" && !backupLoaded) (window.requestIdleCallback || (g => setTimeout(g, 600)))(() => { if (session) loadBackup(); }, { timeout: 1500 });   // after the list has drawn   // Backup saves through Classic Backup, kept ready in the background
+  if (v === "classic") loadBackup();
   if (v === "team") { if (shownView !== "team") { $("teamLog").hidden = true; loadPeople(true).then(loadLog); } drawTeam(); }
   shownView = v;
   if (v === "settings") { drawTheme(); drawAI(); drawVoice(); drawFx(); drawFest(); drawLearn(); drawRemind(); drawBioSet(); drawMotion(); }
@@ -802,20 +804,35 @@ const loadData = () => { const p = Promise.all([M.api("getAll"), M.api("getShoot
 async function refresh() {
   if (session && session.offline) { const c = offlineCopy(); if (c) useCopy(c); drawAll(); festAfterData(); return; }
   const pre = preload; preload = null;
+  if (pendingWrites > 0 && !pre) return;
   try {
     const [all, sh] = await (pre || loadData());
+    if (pendingWrites > 0 && !pre) return;
     data = all; team = all.team || []; shoots = sh || [];
+    sortedFor = null; cachedNums = null;
     teamOk = Array.isArray(all.team) && all.team.length > 0 && !!all.birthdays && typeof all.birthdays === "object";
     birthdays = Object.assign({}, all.birthdays || {});
-    if (!DEMO) store.set("mCache", { at: Date.now(), all, sh: shoots });
+    persistCache();
   } catch (e) { const c = !DEMO && isNetErr(e) && offlineCopy(); if (c && !(data.rows || []).length) useCopy(c); else toast(e.message); }
   drawAll(); festAfterData();
 }
-setInterval(() => { if (session && !document.hidden) refresh(); }, 60000);
+async function pollRev() {
+  if (!session || session.offline || pendingWrites > 0) return;
+  try {
+    const r = await M.api("getRev");
+    if (pendingWrites === 0 && (data.rev == null || r !== data.rev)) await refresh();
+  } catch (e) {}
+}
+setInterval(() => { if (session && !document.hidden) pollRev(); }, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) awayAt = Date.now();
+  else if (awayAt && Date.now() - awayAt > 30000) { awayAt = 0; pollRev(); }
+});
 
 function drawAll() {
   buildTwins();
-  drawHome(); drawSide();
+  if (route.name === "home") drawHome(); else homeDirty = true;
+  drawSide();
   if (route.name === "calendar") drawCal();
   if (["drive", "editor", "unbacked", "drives"].includes(route.name)) drawList();
   if (route.name === "job") drawJob();
@@ -886,10 +903,10 @@ function editorsIn(y) {
 function drawSide() {
   const un = rowsOf(gYear).filter(unbacked).length;
   $("nUn").textContent = un || ""; $("nUn").hidden = !un;
-  $("sideDrives").innerHTML = drivesIn(gYear).map(d => `<a class="nav-i sub" href="#/drive/${encodeURIComponent(d.name)}" data-r="drive:${esc(d.name)}"><span class="hub drive" aria-hidden="true"></span><span>${esc(dName(d.name))}</span>
+  setHTML($("sideDrives"), drivesIn(gYear).map(d => `<a class="nav-i sub" href="#/drive/${encodeURIComponent(d.name)}" data-r="drive:${esc(d.name)}"><span class="hub drive" aria-hidden="true"></span><span>${esc(dName(d.name))}</span>
     <span class="mini" aria-hidden="true"><i class="ok" style="height:${Math.round(14 * (d.n - d.un) / Math.max(1, d.n))}px"></i><i class="no" style="height:${Math.round(14 * d.un / Math.max(1, d.n))}px"></i></span><em>${d.n}</em></a>`).join("")
-    || `<p class="side-empty">No drives in ${esc(gYear)}</p>`;
-  $("sideEds").innerHTML = editorsIn(gYear).map(e => `<a class="nav-i sub" href="#/editor/${encodeURIComponent(e.name)}" data-r="editor:${esc(e.name)}"><span class="hub ed" aria-hidden="true">${esc(initials(e.name))}</span><span>${esc(e.name)}</span>${e.un ? `<em class="red">${e.un}</em>` : ""}</a>`).join("");
+    || `<p class="side-empty">No drives in ${esc(gYear)}</p>`);
+  setHTML($("sideEds"), editorsIn(gYear).map(e => `<a class="nav-i sub" href="#/editor/${encodeURIComponent(e.name)}" data-r="editor:${esc(e.name)}"><span class="hub ed" aria-hidden="true">${esc(initials(e.name))}</span><span>${esc(e.name)}</span>${e.un ? `<em class="red">${e.un}</em>` : ""}</a>`).join(""));
   markNav();
 }
 // one letter, or two when someone earlier on the team starts with the same letter (Mun "M", Michael "Mi")
@@ -902,6 +919,7 @@ const initials = n => {
 let gKey = "";
 function drawHome() {
   if (!session) return;
+  homeDirty = false;
   const now = new Date(), h = now.getHours(), today = ymd(now), year = String(now.getFullYear()), me = session.name;
   $("hello").textContent = `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${me}.`;
   const mine = rowsOf(year).filter(r => r.editor === me && unbacked(r)).length;
@@ -1343,19 +1361,31 @@ function partsOf(r) {
   return Array.isArray(p) ? p.filter(x => x && typeof x === "object") : null;
 }
 const fmtPart = p => [p && p.label ? String(p.label).trim() : "", p && p.date ? fmtDates([p.date]) : ""].filter(Boolean).join(" - ");
+let splitCache = new WeakMap(), whenCache = new WeakMap(), matchCache = new WeakMap();
 function splitJob(r) {
+  if (r && typeof r === "object") { const c = splitCache.get(r); if (c) return c; }
   const ps = partsOf(r);
-  if (ps && ps.length) return { title: r.name, parts: ps };
-  const segs = String(r.name || "").split(" / ");
-  if (segs.length < 2) return { title: r.name, parts: [] };
-  let items = segs.slice(1).map(x => x.replace(/^\s*\d+\.\s*/, "").trim()).filter(Boolean);
-  if (items.length === 1 && items[0].split(/\s*,\s*/).every(dmyToIso)) items = items[0].split(/\s*,\s*/);
-  return { title: segs[0], parts: items.map(x => dmyToIso(x) ? { date: dmyToIso(x), label: "" } : { date: "", label: x }) };
+  let out;
+  if (ps && ps.length) out = { title: r.name, parts: ps };
+  else {
+    const segs = String((r && r.name) || "").split(" / ");
+    if (segs.length < 2) out = { title: r && r.name, parts: [] };
+    else {
+      let items = segs.slice(1).map(x => x.replace(/^\s*\d+\.\s*/, "").trim()).filter(Boolean);
+      if (items.length === 1 && items[0].split(/\s*,\s*/).every(dmyToIso)) items = items[0].split(/\s*,\s*/);
+      out = { title: segs[0], parts: items.map(x => dmyToIso(x) ? { date: dmyToIso(x), label: "" } : { date: "", label: x }) };
+    }
+  }
+  if (r && typeof r === "object") splitCache.set(r, out);
+  return out;
 }
 function whenOf(r) {
+  if (r && typeof r === "object") { const c = whenCache.get(r); if (c) return c; }
   const parts = splitJob(r).parts, isos = parts.map(p => p.date).filter(Boolean);
   const labels = [...new Set(parts.map(p => p.label).filter(Boolean))];
-  return { when: isos.length ? fmtDates(isos) : (r.date ? fmtDates([r.date]) || String(r.date) : ""), parts, place: parts.length > 1 && labels.length > 1 ? "" : labels[0] || "" };
+  const out = { when: isos.length ? fmtDates(isos) : (r.date ? fmtDates([r.date]) || String(r.date) : ""), parts, place: parts.length > 1 && labels.length > 1 ? "" : labels[0] || "" };
+  if (r && typeof r === "object") whenCache.set(r, out);
+  return out;
 }
 // one entry per job: its Video row and its Photo row
 // (only a Video row and a Photo row with the same name pair up; names with no a–z / 0–9, and a second row of the same
@@ -1379,12 +1409,14 @@ function byExcelNo(a, b) {
   if (ax) return (numVal(a.sec) || 0) - (numVal(b.sec) || 0) || (numVal(a.ord) ?? an) - (numVal(b.ord) ?? bn);
   return String(sortKey(a)).localeCompare(String(sortKey(b))) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
 }
-let sortedFor = null, sortedRows = [];
-function bkRows() { if (sortedFor !== data.rows) { sortedFor = data.rows; sortedRows = (data.rows || []).slice().sort(byExcelNo); } return sortedRows; }
+let sortedFor = null, sortedRows = [], cachedNums = null;
+function bkRows() { if (sortedFor !== data.rows) { sortedFor = data.rows; cachedNums = null; sortedRows = (data.rows || []).slice().sort(byExcelNo); } return sortedRows; }
 function numbers() {   // No. within year + category, in the Sheet's order (as Backup numbers them)
+  bkRows();
+  if (cachedNums) return cachedNums;
   const n = new Map(), seen = {};
-  bkRows().forEach(r => { const k = r.year + "|" + sectionOf(r); seen[k] = (seen[k] || 0) + 1; n.set(r.id, seen[k]); });
-  return n;
+  sortedRows.forEach(r => { const k = r.year + "|" + sectionOf(r); seen[k] = (seen[k] || 0) + 1; n.set(r.id, seen[k]); });
+  return (cachedNums = n);
 }
 const bkYears = () => [...new Set([String(new Date().getFullYear()), ...(data.rows || []).map(r => String(r.year || ""))].filter(Boolean))].sort().reverse();
 // the Backup page's own tabs: one per section (Event, Event · Photo, Corporate …), each with its own numbers
@@ -1394,7 +1426,7 @@ function secsIn(list) {
   return Object.keys(pos).sort((a, b) => pos[a] - pos[b] || a.localeCompare(b));
 }
 // one card per row of a section; its badges still show both halves (Video and its Photo twin)
-const secJobs = rs => rs.map(r => { const j = jobsOf([r, twinOf(r)].filter(Boolean))[0]; return { ...j, main: r }; });
+const secJobs = rs => rs.map(r => { const tw = twinOf(r), p = isPhotoSec(sectionOf(r)); return { video: p ? tw : r, photo: p ? r : tw, rows: tw ? [r, tw] : [r], main: r, un: unbacked(r) }; });
 function catsIn(list) {
   const pos = {};
   // the order Backup gives its sections (r.sec, or 99 + its place in SECTIONS), each category placed where its first section is
@@ -1402,7 +1434,15 @@ function catsIn(list) {
   return Object.keys(pos).sort((a, b) => pos[a] - pos[b]);
 }
 const bkTerms = () => $("bkQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-const bkMatch = (r, ts) => ts.every(t => [r.date, r.year, r.name, splitJob(r).parts.map(p => [p.date, p.date ? isoToDmy(p.date) : "", fmtPart(p), p.label].filter(Boolean).join(" ")).join(" "), r.drive, r.backupDate, r.editor, r.notes, sectionOf(r)].join(" ").toLowerCase().includes(t));
+function matchStr(r) {
+  let s = matchCache.get(r);
+  if (s == null) {
+    s = [r.date, r.year, r.name, splitJob(r).parts.map(p => [p.date, p.date ? isoToDmy(p.date) : "", fmtPart(p), p.label].filter(Boolean).join(" ")).join(" "), r.drive, r.backupDate, r.editor, r.notes, sectionOf(r)].join(" ").toLowerCase();
+    matchCache.set(r, s);
+  }
+  return s;
+}
+const bkMatch = (r, ts) => { const s = matchStr(r); return ts.every(t => s.includes(t)); };
 function hl(text, ts) {
   let h = esc(text); if (!ts.length) return h;
   const re = new RegExp("(" + ts.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
@@ -1593,7 +1633,7 @@ $("bkCats").addEventListener("click", e => { const b = e.target.closest("[data-c
 $("bkUn").addEventListener("click", () => { bk.un = !bk.un; buzz(); drawBackup(); });
 $("bkScope").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { bk.scope = b.dataset.v; bk.all = false; drawBackup(); } });
 let bkT = 0;
-$("bkQ").addEventListener("input", () => { bk.all = false; clearTimeout(bkT); bkT = setTimeout(() => drawBackup(), $("bkQ").value ? 120 : 0); });
+$("bkQ").addEventListener("input", () => { bk.all = false; clearTimeout(bkT); bkT = setTimeout(() => drawBackup(), $("bkQ").value ? 40 : 0); });
 $("bkQ").addEventListener("keydown", e => { if (e.key === "Escape" && $("bkQ").value) { e.stopPropagation(); $("bkQ").value = ""; drawBackup(); } });
 $("bkFilters").addEventListener("click", e => {
   const d = e.target.closest("[data-drive]"); if (d) { bk.drive = bk.drive === d.dataset.drive ? null : d.dataset.drive; buzz(); return drawBackup(); }
@@ -1700,11 +1740,35 @@ function upsertLocalRow(row) {
   data.rows = data.rows || [];
   const i = data.rows.findIndex(x => x.id === row.id);
   if (i < 0) data.rows.push(row); else data.rows[i] = row;
-  sortedFor = null;
+  sortedFor = null; cachedNums = null;
 }
 function removeLocalRow(id) {
   data.rows = (data.rows || []).filter(x => x.id !== id);
-  sortedFor = null;
+  sortedFor = null; cachedNums = null;
+}
+function enqueueJobWrite(ops, prevRows, errPrefix) {
+  if (!ops.length) return;
+  pendingWrites++;
+  writeQ = writeQ.then(async () => {
+    try {
+      let muts = 0;
+      for (const op of ops) {
+        await M.api(op.fn, op.args);
+        if (op.fn === "saveJob" || op.fn === "deleteJob") muts++;
+      }
+      if (data.rev != null && typeof data.rev === "number") data.rev += muts;
+      persistCache();
+      if (pendingWrites === 1) {
+        M.api("getRev").then(r => { if (pendingWrites === 0 && data.rev != null && r !== data.rev) refresh(); }).catch(() => {});
+      }
+    } catch (e) {
+      data.rows = prevRows; sortedFor = null; cachedNums = null;
+      persistCache(); drawAll();
+      toast(`${errPrefix}: ${e.message}`);
+    } finally {
+      pendingWrites--;
+    }
+  });
 }
 function jfCats() {
   const cfg = (data.settings && data.settings["settings/categories"]) || {};
@@ -1813,7 +1877,7 @@ function jfCheck(p) {
   return null;
 }
 function jfNeed(id) { const el = $(id); wizShow($("jobForm"), el); el.classList.remove("need"); void el.offsetWidth; el.classList.add("need"); (el.querySelector("input,button") || el).focus({ preventScroll: true }); el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" }); }
-async function saveJobDirect(p) {
+function planJobWrite(p) {
   const me = (session && session.name) || "";
   if (!me) return { ok: false, msg: "Session ended. Sign in again." };
   const now = new Date().toISOString(), stamp = ymd(new Date());
@@ -1821,38 +1885,37 @@ async function saveJobDirect(p) {
   const parts = p.parts.length > 1 || p.parts.some(x => x.label) ? p.parts : [];
   const drive = (p.drives || []).map(s => String(s).trim().toUpperCase()).filter(Boolean).join(", ");
   const link = p.link ? p.link.split("\n").map(normLink).filter(Boolean).join("\n") : "";
-  const unhideDrives = async yr => {
+  const ops = [];
+  const unhideDrives = yr => {
     const hd = (data.settings && data.settings["settings/drives"] && data.settings["settings/drives"].hidden) || {};
     const cur = hd[yr] || [];
     const back = (p.newDrives || []).filter(d => (p.drives || []).includes(d) && cur.includes(d));
     if (!back.length) return;
     const next = { ...hd, [yr]: cur.filter(d => !back.includes(d)) };
     if (data.settings) data.settings["settings/drives"] = { hidden: next };
-    M.api("setSetting", ["", "settings/drives", { hidden: next }]).catch(() => {});
+    ops.push({ fn: "setSetting", args: ["", "settings/drives", { hidden: next }] });
   };
   if (!p.id) {
     const yr = date ? date.slice(0, 4) : String(bk.year || new Date().getFullYear());
     const nm = normName(p.name);
     const same = nm && (data.rows || []).find(x => String(x.year) === yr && baseOf(sectionOf(x)) === p.cat && normName(x.name) === nm);
     if (same && !p.force) return { ok: false, dup: true, msg: `${yr} ${p.cat} already has a job called "${splitJob(same).title}".` };
+    const prevRows = (data.rows || []).slice();
     const secs = p.type === "video" ? [p.cat] : p.type === "photo" ? [p.cat + PHOTO_SFX] : [p.cat, p.cat + PHOTO_SFX];
     for (const sec of secs) {
       const place = placeInSection(sec, yr, p.no, "");
       const row = { id: newJobId(), name: p.name, date, parts, year: yr, section: sec, drive, editor: p.editor, notes: p.notes, link, ...place,
         history: [{ by: me, at: now, action: "新增" }], createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
-      await M.api("saveJob", ["", row]);
+      ops.push({ fn: "saveJob", args: ["", row] });
       upsertLocalRow(row);
     }
-    await unhideDrives(yr);
-    return { ok: true, added: true, year: yr };
+    unhideDrives(yr);
+    persistCache();
+    return { ok: true, added: true, year: yr, ops, prevRows };
   }
   const orig = (data.rows || []).find(x => x.id === p.id);
   if (!orig) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
-  if (!DEMO) {
-    const fresh = await M.api("getJob", [p.id]);
-    if (!fresh) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
-    if (fresh.updatedAt && orig.updatedAt && String(fresh.updatedAt) !== String(orig.updatedAt)) return { ok: false, stale: true, msg: "Someone changed this job since you opened it. Close the form and open it again." };
-  }
+  const prevRows = (data.rows || []).slice();
   const yr = date ? date.slice(0, 4) : String(orig.year || bk.year || new Date().getFullYear());
   const twinBefore = twinOf(orig);
   let ownIsP = isPhotoSec(sectionOf(orig));
@@ -1872,14 +1935,14 @@ async function saveJobDirect(p) {
     const wantsSpot = p.no != null && p.no > 0 && (moved || p.no !== curNo);
     if (moved || wantsSpot) Object.assign(row, placeInSection(ownSec, yr, wantsSpot ? p.no : 0, orig.id));
     row.history = [...histOf(orig), { by: me, at: now, action: tickOwn ? "更新备份" : "修改" }].slice(-30);
-    await M.api("saveJob", ["", row]);
+    ops.push({ fn: "saveJob", args: ["", row] });
     upsertLocalRow(row);
   } else {
-    await M.api("deleteJob", ["", orig.id]);
+    ops.push({ fn: "deleteJob", args: ["", orig.id] });
     removeLocalRow(orig.id);
   }
   if (twinBefore && !otherWanted && !dropOwn) {
-    await M.api("deleteJob", ["", twinBefore.id]);
+    ops.push({ fn: "deleteJob", args: ["", twinBefore.id] });
     removeLocalRow(twinBefore.id);
   } else if (otherWanted || dropOwn) {
     const tw = twinBefore;
@@ -1889,7 +1952,7 @@ async function saveJobDirect(p) {
       if (tickOther) Object.assign(twRow, { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true });
       if (sectionOf(tw) !== otherSec || String(tw.year) !== yr) Object.assign(twRow, placeInSection(otherSec, yr, 0, tw.id));
       twRow.history = [...histOf(tw), { by: me, at: now, action: tickOther ? "更新备份" : "修改" }].slice(-30);
-      await M.api("saveJob", ["", twRow]);
+      ops.push({ fn: "saveJob", args: ["", twRow] });
       upsertLocalRow(twRow);
     } else {
       const place = placeInSection(otherSec, yr, 0, "");
@@ -1898,23 +1961,21 @@ async function saveJobDirect(p) {
         ...(tickOther ? { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true } : {}),
         ...place, history: [{ by: me, at: now, action: "新增" }, ...(tickOther ? [{ by: me, at: now, action: "更新备份" }] : [])],
         createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
-      await M.api("saveJob", ["", twRow]);
+      ops.push({ fn: "saveJob", args: ["", twRow] });
       upsertLocalRow(twRow);
     }
   }
-  await unhideDrives(yr);
-  return { ok: true, added: false, year: yr };
+  unhideDrives(yr);
+  persistCache();
+  return { ok: true, added: false, year: yr, ops, prevRows };
 }
-async function jfSave(force) {
+function jfSave(force) {
   if (!jf || jf.busy) return;
   const p = jfPayload(), bad = jfCheck(p);
   if (bad) { $("jfMsg").textContent = bad[0]; jfNeed(bad[1]); return; }
   if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to save changes."; return; }
   p.force = !!force;
-  jf.busy = true; $("jfMsg").textContent = ""; $("jfSave").classList.add("busy"); $("jfSave").disabled = true; $("jfDel").disabled = true;
-  let res; try { res = await saveJobDirect(p); } catch (e) { res = { ok: false, msg: "Backup didn't save: " + e.message }; }
-  if (!jf) return;
-  jf.busy = false; $("jfSave").classList.remove("busy"); $("jfSave").disabled = false; $("jfDel").disabled = false;
+  const res = planJobWrite(p);
   if (!res.ok) {
     if (res.stale) { jf.gone = true; $("jfSave").disabled = $("jfDel").disabled = true; }
     if (res.dup) { $("jfMsg").innerHTML = `${esc(res.msg)} <button type="button" class="btn ghost sm" id="jfDup">Add it anyway</button>`; }
@@ -1926,25 +1987,22 @@ async function jfSave(force) {
   toast(marked ? `Marked backed up: ${name}` : r ? `Saved: ${name}` : `Added to ${res.year || jfYear()}: ${name}`);
   halo();
   if (!r && res.year) { bk.year = String(res.year); bk.cat = p.type === "photo" ? p.cat + PHOTO_SFX : p.cat; }
-  await refresh();
+  drawAll();
+  enqueueJobWrite(res.ops, res.prevRows, "Backup didn't save");
 }
-async function jfDelete() {
+function jfDelete() {
   if (!jf || jf.busy || !jf.r) return;
   if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to delete."; return; }
-  jf.busy = true; $("jfCfmYes").classList.add("busy"); $("jfCfmYes").disabled = true;
   const list = [jf.r, jf.tw].filter(Boolean);
-  let res;
-  try {
-    for (const x of list) { await M.api("deleteJob", ["", x.id]); removeLocalRow(x.id); }
-    res = { ok: true };
-  } catch (e) { res = { ok: false, msg: e.message }; }
-  if (!jf) return;
-  jf.busy = false; $("jfCfmYes").classList.remove("busy"); $("jfCfmYes").disabled = false;
-  if (!res.ok) { $("jfMsg").textContent = res.msg || "Backup didn't delete it."; $("jfCfm").hidden = true; $("jfActs").hidden = false; return; }
+  const prevRows = (data.rows || []).slice();
+  const ops = list.map(x => ({ fn: "deleteJob", args: ["", x.id] }));
+  list.forEach(x => removeLocalRow(x.id));
+  persistCache();
   const name = splitJob(jf.r).title, wasJob = route.name === "job";
   closeJob(); buzz(); toast(`Deleted: ${name}`);
   if (wasJob) location.hash = "#/backup";
-  await refresh();
+  drawAll();
+  enqueueJobWrite(ops, prevRows, "Backup didn't delete it");
 }
 $("jfType").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b || !jf) return; jf.type = b.dataset.v; jfType(); jfNoHint(); if ($("jobForm").dataset.step === "3") setTimeout(() => wizNext($("jobForm")), 260); });
 // No.: empty = the job goes last; a number already taken = it goes in at that place and the ones after move down (Backup's own rule)
@@ -2031,9 +2089,14 @@ const saveFile = (blob, name) => { const a = document.createElement("a"); a.href
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 $("bkExport").addEventListener("click", async () => {
   const b = $("bkExport"); if (b.classList.contains("busy")) return;
-  const y = bk.year, rows = bkRows().filter(r => String(r.year) === y), w = classicWin();
+  const y = bk.year, rows = bkRows().filter(r => String(r.year) === y);
   b.classList.add("busy");
   try {
+    if (!classicState().ready) {
+      loadBackup();
+      for (let i = 0; i < 66 && !classicState().ready; i++) await new Promise(r => setTimeout(r, 120));
+    }
+    const w = classicWin();
     if (classicState().ready && w && w.mExport) {
       const out = await w.mExport(y);
       saveFile(new Blob([out.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name);
@@ -2230,7 +2293,7 @@ $("sfCrew").addEventListener("click", e => { const b = e.target.closest("button"
 const closeShoot = () => { sheetHide($("shootScrim")); editing = null; };
 $("sfCancel").addEventListener("click", closeShoot);
 $("shootScrim").addEventListener("click", e => { if (e.target === $("shootScrim")) closeShoot(); });
-$("shootForm").addEventListener("submit", async e => {
+$("shootForm").addEventListener("submit", e => {
   e.preventDefault();
   const dates = range($("sfFrom").value, $("sfTo").value);
   if (!dates.length) { $("sfMsg").textContent = "Pick the date"; return; }
@@ -2238,20 +2301,25 @@ $("shootForm").addEventListener("submit", async e => {
   const s = { id: old.id || uid(), name: $("sfName").value.trim(), dates: dates.join(","), location: $("sfLoc").value.trim(), type: sfType,
     crew: [...sfCrew].join(","), notes: MSched.pack($("sfTime").value.trim(), $("sfNotes").value.trim()), jobId: old.jobId || "",
     createdBy: old.createdBy || session.name, createdAt: old.createdAt || now, updatedBy: session.name, updatedAt: now };
-  $("sfSave").disabled = true;
-  try {
-    await M.api("saveShoot", ["", s]);
-    const i = shoots.findIndex(x => x.id === s.id); if (i < 0) shoots.push(s); else shoots[i] = s;
-    closeShoot(); toast("Shoot saved"); halo(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
-    drawAll();
-    if (old.onSaved) old.onSaved(s);
-  } catch (err) { $("sfMsg").textContent = err.message; }
-  $("sfSave").disabled = false;
+  const prevShoots = shoots.slice();
+  const i = shoots.findIndex(x => x.id === s.id); if (i < 0) shoots.push(s); else shoots[i] = s;
+  persistCache(); closeShoot(); toast("Shoot saved"); halo(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
+  drawAll();
+  if (old.onSaved) old.onSaved(s);
+  pendingWrites++;
+  M.api("saveShoot", ["", s]).then(() => persistCache()).catch(err => {
+    shoots = prevShoots; persistCache(); drawAll(); toast(`Shoot didn't save: ${err.message}`);
+  }).finally(() => { pendingWrites--; });
 });
-$("sfDel").addEventListener("click", async () => {
+$("sfDel").addEventListener("click", () => {
   if (!confirm(`Delete "${editing.name}"?`)) return;
-  try { await M.api("deleteShoot", ["", editing.id]); shoots = shoots.filter(x => x.id !== editing.id); closeShoot(); toast("Shoot deleted"); drawAll(); }
-  catch (err) { $("sfMsg").textContent = err.message; }
+  const id = editing.id, prevShoots = shoots.slice();
+  shoots = shoots.filter(x => x.id !== id);
+  persistCache(); closeShoot(); toast("Shoot deleted"); drawAll();
+  pendingWrites++;
+  M.api("deleteShoot", ["", id]).then(() => persistCache()).catch(err => {
+    shoots = prevShoots; persistCache(); drawAll(); toast(`Shoot didn't delete: ${err.message}`);
+  }).finally(() => { pendingWrites--; });
 });
 
 // ---------------------------------------------------------------- Ask M (AI)
