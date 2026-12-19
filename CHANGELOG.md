@@ -1,6 +1,6 @@
 # Changelog
 
-- 0.9.59 — Major speed overhaul: instant cached unlock without blocking on IP lookup, 0ms optimistic job and shoot saves/edits/deletes with serialized background sync and automatic rollback on failure, lightweight getRev() polling instead of full-sheet 60s reloads, lazy-loaded Classic Backup iframe on Excel export only, memoized job parsing/numbering/search, and CSS content-visibility for large Backup lists.
+- 0.9.59 — Major speed overhaul: instant local PIN unlock from cached data with background session verification, 0ms optimistic job and shoot writes with serialized batch sync (batchJobs) and automatic rollback, combined boot read and CacheService caching for team/shoots in MApp.gs, lightweight getRev() polling, lazy-loaded Classic Backup iframe on Excel export only, memoized job parsing/drives/dates/search, and CSS content-visibility for large Backup lists.
 
 - 0.9.58 — Show numbered day, venue and link details only when a multi-day Backup row is expanded. Keep the date summary clear of the media badges. Improve narrow calendar, job, drive, team and chat layouts.
 

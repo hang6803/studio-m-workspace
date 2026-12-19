@@ -87,8 +87,11 @@ const DEV = (() => { const u = navigator.userAgent;
   return os + " " + app; })();
 let myIp = "";
 if (!DEMO) window.fetch("https://api.ipify.org?format=json").then(r => r.json()).then(j => { myIp = String(j && j.ip || ""); }).catch(() => {});
+const OPEN_FNS = new Set(["team", "login", "setMyPin", "register", "resetPin"]);
 M.api = async function (fn, args = []) {
   if (DEMO) return demo(fn, args);
+  if (!OPEN_FNS.has(fn) && session && session.auth) await session.auth;
+  if (!OPEN_FNS.has(fn) && (!session || session.offline)) throw new Error("Offline");
   const ms = fn === "ask" ? 60000 : 30000;
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   let timer = 0;
@@ -174,7 +177,7 @@ function demo(fn, args) {
       const [pin, nm] = args, n = nm ? (db.pins[nm] === pin ? nm : "") : signersD().find(x => db.pins[x] === pin);
       if (nm && db.pending.some(p => p.name === nm)) return no("Your sign-up is waiting for approval");
       if (!n) { logD("sign-in failed", nm, "", nm || "?"); save(); return no("Wrong PIN"); }
-      me = n; logD("signed in", n, "", n); save(); return ok({ name: n, token: "demo", role: roleD(n), upgrade: pin.length !== 6 });
+      me = n; logD("signed in", n, "", n); save(); return ok({ name: n, token: "demo", role: roleD(n), upgrade: pin.length !== 6, rev: db.rev });
     }
     case "setMyPin": {
       const [n, auth, pin] = args;
@@ -219,10 +222,18 @@ function demo(fn, args) {
     }
     case "auditLog": if (rankD(me) < 2) return no("Only admins and above can do that"); logD("opened the log", ""); save(); return ok(db.log.slice().reverse());
     case "getAll": return ok({ rev: db.rev, rows: db.rows, team: db.team, birthdays: db.birthdays || {}, settings: db.settings, pinRequired: false, me: { name: me, role: roleD(me) } });
+    case "boot": return ok({ all: { rev: db.rev, rows: db.rows, team: db.team, birthdays: db.birthdays || {}, settings: db.settings, pinRequired: false, me: { name: me, role: roleD(me) } }, shoots: db.shoots });
     case "getRev": return ok(db.rev);
     case "getJob": return ok(db.rows.find(r => r.id === args[0]) || null);
     case "saveJob": { const j = args[1], i = db.rows.findIndex(r => r.id === j.id); if (i < 0) db.rows.push(j); else db.rows[i] = j; save(); return ok(true); }
     case "deleteJob": db.rows = db.rows.filter(r => r.id !== args[1]); save(); return ok(true);
+    case "batchJobs": {
+      for (const op of (args[1] || [])) {
+        if (op.fn === "delete") db.rows = db.rows.filter(r => r.id !== op.id);
+        else if (op.job) { const j = op.job, i = db.rows.findIndex(r => r.id === j.id); if (i < 0) db.rows.push(j); else db.rows[i] = j; }
+      }
+      save(); return ok(true);
+    }
     case "setTeam": { const add = args[1].filter(n => !db.team.includes(n)); if (add.length && rankD(me) < 2) return no("Only admins and above can do that"); if (add.length) logD("added", add.join(", ")); db.team = args[1]; if (args[2]) db.birthdays = args[2]; save(); return ok(true); }
     case "setSetting": db.settings[args[1]] = args[2]; save(); return ok(true);
     case "addFeedback": return ok(true);
@@ -239,7 +250,15 @@ const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseYmd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return null; const d = new Date(+m[1], m[2] - 1, +m[3]); return ymd(d) === s ? d : null; };
 const fmtDay = s => { const d = parseYmd(s); return d ? `${WD[(d.getDay() + 6) % 7]} ${d.getDate()} ${MON[d.getMonth()]}` : s; };
-const fmtShort = s => { const d = parseYmd(String(s || "").slice(0, 10)); return d ? `${d.getDate()} ${MON[d.getMonth()]}` : String(s || ""); };   // "16 Oct", no year (Backup rule)
+const fmtShortCache = new Map();
+const fmtShort = s => {
+  const k = String(s || "").slice(0, 10);
+  if (fmtShortCache.has(k)) return fmtShortCache.get(k);
+  const d = parseYmd(k), out = d ? `${d.getDate()} ${MON[d.getMonth()]}` : String(s || "");
+  if (fmtShortCache.size > 2000) fmtShortCache.clear();
+  fmtShortCache.set(k, out);
+  return out;
+};   // "16 Oct", no year (Backup rule)
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
@@ -260,7 +279,13 @@ const buzz = k => fx(k || "toggle");
 // ---------------------------------------------------------------- Backup rules (the same as the Backup page)
 // Video and Photo of one job are two rows ("Wedding" and "Wedding · Photo", same year and name). A row counts as
 // backed up only when it AND its twin are; FullHD / link don't change the colour.
-const drivesOf = r => String(r.drive || "").split(/\s*,\s*/).filter(Boolean);
+const drivesCache = new WeakMap();
+const drivesOf = r => {
+  if (r && typeof r === "object") { const c = drivesCache.get(r); if (c) return c; }
+  const out = String(r.drive || "").split(/\s*,\s*/).filter(Boolean);
+  if (r && typeof r === "object") drivesCache.set(r, out);
+  return out;
+};
 const dName = d => d === "未知" ? "Unknown" : d;   // the Sheet's placeholder drive, shown in English
 const sectionOf = r => r.section || "Event";
 const baseOf = sec => String(sec).replace(/ · Photo$/, "");
@@ -518,8 +543,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => { if (e.target.id === "bioSw") bioSwitch(e.target.checked); });
 const offlineCopy = () => { const c = store.get("mCache", null); return c && c.all && Array.isArray(c.all.rows) ? c : null; };
-function useCopy(c) { data = c.all; team = c.all.team || []; shoots = c.sh || []; teamOk = false; birthdays = Object.assign({}, c.all.birthdays || {});
-  const d = new Date(c.at); toast(`Offline. Showing what was saved ${fmtShort(ymd(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}.`); }
+function useCopy(c, quiet) { data = c.all; team = c.all.team || []; shoots = c.sh || []; teamOk = false; birthdays = Object.assign({}, c.all.birthdays || {}); sortedFor = null; cachedNums = null;
+  if (!quiet) { const d = new Date(c.at); toast(`Offline. Showing what was saved ${fmtShort(ymd(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}.`); } }
 addEventListener("online", () => { if (session && session.offline) lock("Back online. Enter your PIN to sync."); });
 
 // ---------------------------------------------------------------- shared into the app
@@ -556,6 +581,7 @@ function lock(msg) {
 }
 // who can sign in: everyone on the team with a PIN, and 小M when it has one (kept on the device for offline)
 async function loadWho() {
+  if (!who) { who = store.get("mWho", null); if (who) drawWho(); }
   try { who = await M.api("team"); store.set("mWho", who); } catch (e) { who = store.get("mWho", null); }
   drawWho();
 }
@@ -572,6 +598,37 @@ async function signIn(pin) {
   const dots = $("dots"); dots.classList.remove("bad"); dots.classList.add("checking"); $("pad").inert = true; $("lockMsg").textContent = "";
   const done = () => { dots.classList.remove("checking"); $("pad").inert = false; };
   try {
+    if (!DEMO && pin.length === 6) {
+      const known = await offlineName(pin), cached = known ? offlineCopy() : null;
+      if (known && cached) {
+        const cur = session = { name: known, token: "", auth: null, fast: true };
+        done(); store.set(BAD_KEY, null);
+        lastPin = pin; if (!bioUsed) bioOffer(pin, known); bioUsed = false;
+        store.set("mUser", known); store.set("mLen4", false);
+        entered = ""; drawDots(); lockMood("yay");
+        cur.auth = (async () => {
+          try {
+            const srv = await M.api("login", [pin]);
+            if (session !== cur) return;
+            cur.token = srv.token; cur.auth = null; cur.fast = false;
+            keepPin(pin, srv.name);
+            if (srv.upgrade) { openUpgrade(pin); return; }
+            if (srv.rev == null || data.rev == null || srv.rev !== data.rev) refresh();
+          } catch (e) {
+            if (session !== cur) return;
+            cur.auth = null; cur.fast = false;
+            if (isNetErr(e)) { cur.offline = true; useCopy(cached, false); drawAll(); }
+            else {
+              const h = await pinHash(pin), m = store.get("mPins", {}) || {};
+              if (h && m[h]) { delete m[h]; store.set("mPins", m); }
+              lock(e.message || "Your PIN changed. Enter your new PIN.");
+            }
+          }
+        })();
+        unlock();
+        return;
+      }
+    }
     session = await M.api("login", [pin]); done(); store.set(BAD_KEY, null);
     if (pin.length === 6) { lastPin = pin; if (!bioUsed) bioOffer(pin, session.name); } bioUsed = false;
     if (!session.upgrade) preload = loadData();   // the data starts coming now, while 小M cheers, not after
@@ -706,11 +763,13 @@ function unlock() {
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
   $("menuName").textContent = $("sideName").textContent = session.name;
   $("demoBadge").hidden = !DEMO;
-  if (!DEMO && !(data.rows || []).length) { const c = offlineCopy(); if (c && c.all) useCopy(c); }
+  if (!DEMO && !(data.rows || []).length) { const c = offlineCopy(); if (c && c.all) useCopy(c, true); }
   if (!PHONE.matches) makeGraph();
   if (!location.hash || location.hash === "#/") history.replaceState(null, "", "#/home");
   const loaded = graph ? holdBoot() : () => {};
-  showM(); drawAll(); render(true); refresh().then(() => { loaded(); takeShare(); });   // festivals / birthdays start once the first refresh brings the birthdays (festAfterData)
+  showM(); drawAll(); render(true);
+  if (session.fast) { loaded(); takeShare(); festAfterData(); }
+  else refresh().then(() => { loaded(); takeShare(); });   // festivals / birthdays start once the first refresh brings the birthdays (festAfterData)
   if (updFound) setTimeout(() => { if (updFound && !$("shell").hidden) toast(`M Workspace ${updFound.version} is ready`, "Update", updInstall); }, 1200);
 }
 // the 3D graph is made the first time a computer-sized Home needs it; on a phone Home is Ask M and the graph is never built
@@ -799,8 +858,18 @@ $("meBtn").addEventListener("click", toProfile); $("meBtn2").addEventListener("c
 document.querySelectorAll(".logout").forEach(b => b.addEventListener("click", () => { fx("close"); lock("Logged out."); }));
 
 // the first load after the PIN was already started by signIn (preload); every later one asks the server again
-let preload = null;
-const loadData = () => { const p = Promise.all([M.api("getAll"), M.api("getShoots")]); p.catch(() => {}); return p; };
+let preload = null, canBoot = true, canBatch = true;
+const loadData = () => {
+  const p = canBoot
+    ? M.api("boot").then(r => [r.all, r.shoots]).catch(e => {
+        if (!/Unknown call: boot/i.test(String(e && e.message || ""))) throw e;
+        canBoot = false;
+        return Promise.all([M.api("getAll"), M.api("getShoots")]);
+      })
+    : Promise.all([M.api("getAll"), M.api("getShoots")]);
+  p.catch(() => {});
+  return p;
+};
 async function refresh() {
   if (session && session.offline) { const c = offlineCopy(); if (c) useCopy(c); drawAll(); festAfterData(); return; }
   const pre = preload; preload = null;
@@ -1752,10 +1821,21 @@ function enqueueJobWrite(ops, prevRows, errPrefix) {
   writeQ = writeQ.then(async () => {
     try {
       let muts = 0;
-      for (const op of ops) {
-        await M.api(op.fn, op.args);
-        if (op.fn === "saveJob" || op.fn === "deleteJob") muts++;
+      const jobOps = ops.filter(o => o.fn === "saveJob" || o.fn === "deleteJob");
+      const otherOps = ops.filter(o => o.fn !== "saveJob" && o.fn !== "deleteJob");
+      if (canBatch && jobOps.length > 1) {
+        try {
+          await M.api("batchJobs", ["", jobOps.map(o => o.fn === "deleteJob" ? { fn: "delete", id: o.args[1] } : { fn: "save", job: o.args[1] })]);
+          muts += 1;
+        } catch (be) {
+          if (!/Unknown call: batchJobs/i.test(String(be && be.message || ""))) throw be;
+          canBatch = false;
+          for (const op of jobOps) { await M.api(op.fn, op.args); muts++; }
+        }
+      } else {
+        for (const op of jobOps) { await M.api(op.fn, op.args); muts++; }
       }
+      for (const op of otherOps) await M.api(op.fn, op.args);
       if (data.rev != null && typeof data.rev === "number") data.rev += muts;
       persistCache();
       if (pendingWrites === 1) {

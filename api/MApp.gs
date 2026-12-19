@@ -15,14 +15,14 @@ const SESSION_TTL = 21600;   // 6 hours, the longest CacheService keeps a value;
 
 // Reads need a signed-in person. Writes also need one; the studio PIN (first argument of each Code.gs write) is
 // filled in here, so people only ever type their own PIN.
-const API_READ = { getAll: getAll, getRev: getRev, getJob: getJob_, getShoots: getShoots, addFeedback: addFeedback, ask: ask_, aiStatus: aiStatus_,
+const API_READ = { getAll: getAll, boot: boot_, getRev: getRev, getJob: getJob_, getShoots: getShoots, addFeedback: addFeedback, ask: ask_, aiStatus: aiStatus_,
   people: people_, approve: approve_, reject: reject_, setRole: setRole_, removeMember: removeMember_, auditLog: auditLog_, setPinFor: setPinFor_ };
-const API_WRITE = { saveJob: saveJob, deleteJob: deleteJob, setTeam: setTeamGuarded_, setSetting: setSetting,
+const API_WRITE = { saveJob: saveJob, deleteJob: deleteJob, batchJobs: batchJobs_, setTeam: setTeamGuarded_, setSetting: setSetting,
   saveShoot: saveShoot, deleteShoot: deleteShoot };
 // Calls need_("member") before these writes. That only requires a signed-in person: roleOf_() returns
 // member or higher for everyone who can log in, so it does not grant or deny by role. setSetting is not listed.
 // Role permissions are a separate change.
-const WRITE_MIN = { saveJob: "member", deleteJob: "member", saveShoot: "member", deleteShoot: "member" };
+const WRITE_MIN = { saveJob: "member", deleteJob: "member", batchJobs: "member", saveShoot: "member", deleteShoot: "member" };
 // open without a session: who exists, signing in, first-time PIN, registering, and a PIN reset vouched for by an admin
 const API_OPEN = { team: teamStatus_, login: login_, setMyPin: setMyPin_, register: register_, resetPin: resetPin_ };
 // The IP below is whatever the browser sends. Apps Script cannot see the caller, so that IP is not trusted
@@ -39,7 +39,7 @@ const OPEN_LIMITS = {
   setMyPin: { ip: 40, all: 500 }
 };
 
-let REQ = { who: "", ip: "", dev: "" };   // ip is client-reported and not trusted (see the note above OPEN_WINDOW)
+let REQ = { who: "", ip: "", dev: "", team: null, shoots: null };   // ip is client-reported and not trusted (see the note above OPEN_WINDOW)
 function cacheErr_() {
   const err = new Error("Couldn't check the rate limit. Try again in a moment.");
   err.cache = true;
@@ -89,7 +89,7 @@ function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
     const args = Array.isArray(req.args) ? req.args : [];
-    REQ = { who: "", ip: String(req.ip || "").slice(0, 60), dev: String(req.dev || "").slice(0, 120) };
+    REQ = { who: "", ip: String(req.ip || "").slice(0, 60), dev: String(req.dev || "").slice(0, 120), team: null, shoots: null };
     if (API_OPEN[req.fn]) {
       if (req.fn === "team") {
         try {
@@ -144,7 +144,21 @@ function hash_(pin) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt_() + "|" + pin, Utilities.Charset.UTF_8);
   return bytes.map(b => ("0" + (b & 255).toString(16)).slice(-2)).join("");
 }
-const teamNames_ = () => sheet_(TEAM).getDataRange().getDisplayValues().slice(1).map(r => String(r[0] || "").trim()).filter(Boolean);
+function teamNames_() {
+  if (REQ.team) return REQ.team;
+  const k = "m:team:" + rev_();
+  try {
+    const raw = cache_().get(k);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) return (REQ.team = a); }
+  } catch (e) {}
+  const list = sheet_(TEAM).getDataRange().getDisplayValues().slice(1).map(r => String(r[0] || "").trim()).filter(Boolean);
+  try { cache_().put(k, JSON.stringify(list), 300); } catch (e) {}
+  return (REQ.team = list);
+}
+function clearTeamCache_() {
+  REQ.team = null;
+  try { cache_().remove("m:team:" + rev_()); } catch (e) {}
+}
 const pinOf_ = name => props_().getProperty("UPIN_" + name) || "";
 const jsonProp_ = (k, d) => { try { return JSON.parse(props_().getProperty(k) || "") || d; } catch (e) { return d; } };
 const setJsonProp_ = (k, v) => props_().setProperty(k, JSON.stringify(v));
@@ -242,7 +256,7 @@ function login_(pin, name) {
   const token = Utilities.getUuid();
   cache_().put("sess:" + token, who, SESSION_TTL);
   audit_("signed in", who, "", who);
-  return { name: who, token: token, role: roleOf_(who), upgrade: pin.length !== 6 };
+  return { name: who, token: token, role: roleOf_(who), upgrade: pin.length !== 6, rev: rev_() };
 }
 function sessionName_(token) {
   const n = token ? cache_().get("sess:" + String(token)) : null;
@@ -342,6 +356,7 @@ function approve_(id) {
     if (team.indexOf(p.name) < 0) team.push(p.name);
     bd[p.name] = p.birthday;
     setTeam(String(props_().getProperty("PIN") || ""), team, bd);
+    clearTeamCache_();
     props_().setProperty("UPIN_" + p.name, p.hash);
     const info = jsonProp_("PEOPLE", {}); info[p.name] = { gmail: p.gmail }; setJsonProp_("PEOPLE", info);
   } finally { lock.releaseLock(); }
@@ -377,6 +392,7 @@ function removeMember_(name) {
     else {
       const all = getAll(), team = (all.team || []).filter(n => n !== name), bd = Object.assign({}, all.birthdays || {}); delete bd[name];
       setTeam(String(props_().getProperty("PIN") || ""), team, bd);
+      clearTeamCache_();
       props_().deleteProperty("UPIN_" + name);
       const roles = jsonProp_("ROLES", {}); delete roles[name]; setJsonProp_("ROLES", roles);
     }
@@ -390,7 +406,9 @@ function setTeamGuarded_(pin, members, birthdays) {
   const added = next.filter(n => cur.indexOf(n) < 0), gone = cur.filter(n => next.indexOf(n) < 0);
   if (gone.length) throw new Error("Remove people from the Team page (needs admin or above)");
   if (added.length) { need_("admin"); audit_("added", added.join(", ")); }
-  return setTeam(pin, next, birthdays);
+  const out = setTeam(pin, next, birthdays);
+  clearTeamCache_();
+  return out;
 }
 // The log, newest first. Admins and above only; looking at it is logged too.
 function auditLog_(limit) {
@@ -415,8 +433,66 @@ function shootsSheet_() {
   return sh;
 }
 function getShoots() {
+  if (REQ.shoots) return REQ.shoots;
+  const k = "m:shoots:" + rev_();
+  try {
+    const raw = cache_().get(k);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) return (REQ.shoots = a); }
+  } catch (e) {}
   const vals = shootsSheet_().getDataRange().getDisplayValues(), head = vals.shift() || [];
-  return vals.filter(r => r[0]).map(r => { const o = {}; head.forEach((h, i) => { if (h && r[i] !== "") o[h] = r[i]; }); return o; });
+  const out = vals.filter(r => r[0]).map(r => { const o = {}; head.forEach((h, i) => { if (h && r[i] !== "") o[h] = r[i]; }); return o; });
+  try { const s = JSON.stringify(out); if (s.length < 90000) cache_().put(k, s, 300); } catch (e) {}
+  return (REQ.shoots = out);
+}
+function boot_() {
+  const all = getAll();
+  all.pinRequired = false;
+  all.me = { name: REQ.who, role: roleOf_(REQ.who) };
+  return { all: all, shoots: getShoots() };
+}
+function batchJobs_(pin, ops) {
+  checkPin_(pin);
+  if (!Array.isArray(ops) || !ops.length || ops.length > 20) throw new Error("Bad batch");
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i];
+    if (!op || typeof op !== "object") throw new Error("Bad batch op");
+    if (op.fn === "delete") {
+      if (!String(op.id || "").trim()) throw new Error("Missing id");
+    } else if (op.fn === "save") {
+      const job = op.job;
+      if (!job || typeof job !== "object" || Array.isArray(job)) throw new Error("Bad job");
+      const id = String(job.id || "").trim();
+      if (!id || id.length > 100) throw new Error("Missing id");
+      if (JSON.stringify(job).length > 45000) throw new Error("This job is too big to save (a Sheet cell holds 50,000 characters)");
+    } else {
+      throw new Error("Unknown batch op");
+    }
+  }
+  return withLock_(() => {
+    const sh = sheet_(JOBS);
+    let head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+    for (let i = 0; i < ops.length; i++) {
+      const op = ops[i];
+      if (op.fn === "delete") {
+        const at = rowOf_(sh, String(op.id).trim());
+        if (at > 0) sh.deleteRow(at);
+      } else {
+        const job = op.job;
+        const extra = Object.keys(job).filter(k => head.indexOf(k) < 0 && k !== "archived" && k !== "deleted");
+        if (extra.length) { sh.getRange(1, head.length + 1, 1, extra.length).setValues([extra]); head = head.concat(extra); }
+        const row = head.map(h => {
+          const v = job[h];
+          if (v == null || v === "") return "";
+          return typeof v === "object" ? JSON.stringify(v) : String(v);
+        });
+        const at = rowOf_(sh, job.id);
+        const range = sh.getRange(at > 0 ? at : sh.getLastRow() + 1, 1, 1, head.length);
+        range.setNumberFormat("@");
+        range.setValues([row]);
+      }
+    }
+    return true;
+  });
 }
 function saveShoot(pin, s) {
   checkPin_(pin);
