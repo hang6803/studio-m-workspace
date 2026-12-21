@@ -496,7 +496,7 @@ window.MCanvas = (function () {
     if (!ctx) throw new Error("no canvas");
     const P2 = s => getComputedStyle(s);   // live CSSStyleDeclaration objects: read each frame, no new lookups
     const hat = root.dataset.hat || "", hold = root.dataset.hold || "";
-    const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true,
+    const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true, inCele: !!root.closest("#cele"),
       hat, hold, rootCs: P2(root),
       list: P.concat(HAT_P[hat] || [], HOLD_P[hold] || []),
       cs: { t: P2(q(root, "m25t")), r: P2(q(root, "m25r")), all: P2(q(root, "cm-all")), body: P2(q(root, "cm-body")), tuft: P2(q(root, "cm-tuft")),
@@ -523,7 +523,8 @@ window.MCanvas = (function () {
       cs.blush.opacity, cs.brow.opacity, cs.sweat.opacity, cs.sweat.transform, cs.side.backgroundColor, cs.pupil.transform, cs.lid.transform, cs.heart.transform, cs.heart.display, bw, bh].join("|");
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
     it.sig = sig;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
+    // data-zoom: a 小M inside a scaled stage (the 2D festival scenes, cele2d.js) is drawn at the size he is shown, not his layout size
+    const dpr = Math.min(Math.min(window.devicePixelRatio || 1, 2) * (parseFloat(it.root.dataset.zoom) || 1), 4), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
     if (it.cv.width !== cw || it.cv.height !== ch) { it.cv.width = cw; it.cv.height = ch; }
     const k = bw / 260, d = 900 * k, Ox = bw / 2, Oy = .615 * bh, POx = bw / 2, POy = .3 * bh;
     const I = M(), mt = tf(cs.t) || I, mr = tf(cs.r) || I, ma = tf(cs.all) || I, mb = tf(cs.body) || I;
@@ -578,12 +579,14 @@ window.MCanvas = (function () {
   // go of his animations, so that is him standing still), then no frames at all until he is back. Frames where nothing moved
   // paint nothing; when nothing has moved for half a second (reduced motion, Settings → Animations) it checks 10 times a second.
   let raf = 0, idleT = 0, still = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
+  // while a celebration is open only the 小M inside it is drawn (the 2D scenes of cele2d.js); the ones behind it wait
+  const celeOpen = () => document.documentElement.classList.contains("cele-open");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || (celeOpen() && ![...live].some(it => it.inCele));
   function frame() {
     raf = 0; let moved = false;
     for (const it of live) {
       if (!it.root.isConnected) { unmount(it); continue; }
-      if (!it.seen) continue;
+      if (!it.seen || (it.inCele ? false : celeOpen())) continue;
       const before = it.sig;
       try { draw(it); } catch (e) { fail(it, e); continue; }
       if (it.sig !== before) moved = true;
@@ -616,5 +619,7 @@ window.MCanvas = (function () {
 
   // cost(n): ms per full redraw of the first 小M on screen, n times (for checking frame cost on a phone from the console)
   const cost = (n = 60) => { const it = [...live].find(x => x.w && x.h); if (!it) return null; const t = performance.now(); for (let i = 0; i < n; i++) { it.sig = ""; draw(it); } return +((performance.now() - t) / n).toFixed(3); };
-  return { html, supports, count: () => live.size, cost };
+  // redraw(root): paint this 小M now, in his pose of this moment (cele2d.js: so the one handing over is never a stale or blank frame)
+  const redraw = root => { const it = root && root._mc; if (!it) return false; it.sig = ""; try { draw(it); } catch (e) { fail(it, e); return false; } return true; };
+  return { html, supports, redraw, count: () => live.size, cost };
 })();

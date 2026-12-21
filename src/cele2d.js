@@ -1,0 +1,248 @@
+// 2D festival scenes (1.1). The Studio M Backup page draws its festival mini-theatres as flat layers (shapes, SVG and CSS 2D
+// moves on a 229×200 stage); the 1.0 scenes here were built from hundreds of CSS-3D slices. These are the Backup page's scenes
+// (studio-m-backup claude/index.html v3.2.06: same layers, same keyframes, same timing), with 小M in them drawn by the same
+// canvas renderer as the 小M on the button (m-canvas.js), so it is one 小M everywhere, not a second, different-looking one.
+//
+// The hand-off: when a scene opens, the 小M you were looking at (the 小M button, the PIN screen's, the avatar) does not vanish
+// and reappear. He leaves his spot at the same size, in the same pose and at the same point of his breathing and blinking,
+// and flies into the scene while the scene fades in round him (H ms, then the theatre starts). When it closes (time up or a
+// tap) he flies back from wherever he is and lands on his spot; the one on the button takes over in that same frame.
+// Only one 小M is ever on screen.
+//
+// API: Cele2D.pick(c) → { html } for a celebration this file draws, else null; open(stage, opt) after the html is in;
+// close() → ms the fly-back takes; done() when the scene is taken down. null when there is no canvas 小M (MCanvas).
+window.Cele2D = (function () {
+  "use strict";
+  const MC = window.MCanvas;
+  if (!MC || !MC.supports) return null;
+  const H = 900, BACK = 650;   // fly in (ms, before the theatre starts), fly back
+  const OUT = "cubic-bezier(.16, 1, .3, 1)", FALL = "cubic-bezier(.5, 0, .9, .4)";
+
+  const CSS = `
+#cele.c2d, #cele.c2d .cele-card, :root.ui1 #cele.c2d .cele-box { animation: none }
+#cele.c2d::before { animation: c2In .5s ease-out both }
+#cele.c2d.out { animation: none }
+#cele.c2d.out::before, #cele.c2d.out .c2-back, #cele.c2d.out .c2-front, #cele.c2d.out > .fest-particles, #cele.c2d.out .cele-t, #cele.c2d.out .cele-s,
+#cele.c2d.out .v1-ccue, #cele.c2d.out .cele-card::after { animation: c2Out ${BACK - 100}ms ease-in both }
+:root:root #cele.c2d.out.out :is(.cele-t, .cele-s, .v1-ccue) { animation-delay: 0s }
+@media (prefers-reduced-motion: no-preference) {
+  :root.ui1 #cele.c2d.theatre .cele-t { animation-delay: ${6.3 + H / 1000}s }
+  :root.ui1 #cele.c2d.theatre .cele-s { animation-delay: ${7.2 + H / 1000}s }
+}
+@keyframes c2In { from { opacity: 0 } }
+@keyframes c2Out { to { opacity: 0 } }
+.c2s { --h: ${H / 1000}s; position: absolute; left: 0; top: 0; width: 229px; height: 200px }
+.c2s .c2-back, .c2s .c2-front, .c2s .gr { position: absolute; left: 0; top: 0; width: 229px; height: 200px }
+.c2s .c2-back, .c2s .c2-front { animation: c2In .7s ease-out both }
+.c2s .ab { position: absolute }
+.c2s .ab > svg { width: 100%; display: block; overflow: visible }
+.c2-fly, .c2-sh { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0 }
+.c2-fly.c2-over { z-index: 7 }
+.c2m { position: absolute; left: 64px; top: 84px; width: 100px; height: 100px }
+.c2m .m25 { display: block; width: 100%; height: 100% }
+.c2s .fs-tw { width: 4px; height: 4px; border-radius: 50%; background: #fff; animation: twk 1.6s ease-in-out infinite }
+@keyframes twk { 50% { opacity: .15 } }
+.c2s .fs-steam { width: 10px; height: 16px; border-radius: 50%; background: #fff; filter: blur(3px); opacity: 0; animation: c2puff 2s ease-out infinite }
+@keyframes c2puff { 25% { opacity: .35 } 100% { transform: translateY(-40px) scaleX(2.4); opacity: 0 } }
+.c2s .fs-snow { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; animation: fsSnow var(--d) linear var(--dl) infinite; opacity: 0 }
+@keyframes fsSnow { 10% { opacity: .9 } 100% { transform: translate(8px, 210px); opacity: .4 } }
+.c2s .th-warm { left: 0; top: 0; width: 229px; height: 200px; z-index: 3; background: radial-gradient(ellipse at 50% 70%, rgba(244, 128, 32, .45), transparent 65%); animation: thWarm 8s ease-out var(--h) both }
+@keyframes thWarm { 0%, 74% { opacity: 0 } 80%, 100% { opacity: 1 } }
+
+/* 冬至「烫！」: fogged window wiped open -> blows on one -> eats it -> too hot, breath fogs the lens -> hands you the pink one */
+.c2s .dz-bg { left: 0; top: 0; width: 229px; height: 200px; background: radial-gradient(ellipse 60% 55% at 50% 40%, #c8784a 0%, #7a4030 45%, #3b2230 80%, #24161c 100%); box-shadow: 0 0 0 3000px #24161c }
+.c2s .dz-lamp { left: 150px; top: 10px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 150, .75), transparent 70%) }
+.c2s .dz-table { left: -3000px; right: -3000px; top: 176px; height: 24px; background: linear-gradient(#a8693f, #6a3e26 40%, #3e2417); border-top: 2px solid #c88a5c; box-shadow: 0 3000px 0 3000px #3e2417 }
+.c2s .dz-me { transform-origin: 50% 100%; animation: dzMe 8s ${OUT} var(--h) both }
+@keyframes dzMe { 0%, 28% { transform: none } 33%, 37% { transform: translateY(2px) scale(1.02, .95) } 40% { transform: none }
+  45% { transform: translateY(-20px) scale(.95, 1.06) } 48% { transform: translateY(2px) scale(1.07, .93) } 51% { transform: translateY(-13px) rotate(-5deg) } 54% { transform: translateY(1px) rotate(4deg) } 57% { transform: translateY(-5px) } 60%, 100% { transform: none } }
+.c2s .dz-blow { left: 120px; top: 126px; width: 12px; height: 8px; border-radius: 50%; background: #fff; filter: blur(1px); opacity: 0; animation: dzBlow 8s ${OUT} var(--h) both }
+@keyframes dzBlow { 0%, 29% { opacity: 0; transform: none } 31% { opacity: .85; transform: none } 38%, 100% { opacity: 0; transform: translate(-4px, 18px) scale(2.2, 1.4) } }
+.c2s .dz-ty { left: 106px; top: 150px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 18%, #ffb3c4 40%, #f08ca6); border: 1.5px solid #141414; opacity: 0; animation: dzTy 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
+@keyframes dzTy { 0%, 38% { opacity: 0; transform: none } 39% { opacity: 1; transform: none } 43% { opacity: 1; transform: translateY(-32px) scale(.7) } 44%, 100% { opacity: 0; transform: translateY(-32px) scale(.2) } }
+.c2s .dz-fx { opacity: 0; animation: dzFx 8s linear var(--h) both, shiver .2s linear calc(3.6s + var(--h)) 7 }
+@keyframes dzFx { 0%, 44% { opacity: 0 } 45%, 62% { opacity: 1 } 66%, 100% { opacity: 0 } }
+@keyframes shiver { 50% { translate: 1px 0 } }
+.c2s .dz-hot { left: 136px; top: 70px; font-weight: 900; font-size: 16px; color: #ff8aa6; text-shadow: 0 1.5px 0 #141414; white-space: nowrap; opacity: 0; animation: dzHot 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
+@keyframes dzHot { 0%, 44% { opacity: 0; transform: scale(.3) } 48% { opacity: 1; transform: scale(1.12) } 51%, 60% { opacity: 1; transform: none } 64%, 100% { opacity: 0; transform: translateY(-8px) } }
+.c2s .dz-breath { left: 0; top: 0; width: 229px; height: 200px; z-index: 4; opacity: 0; background: radial-gradient(closest-side at 50% 50%, rgba(255, 255, 255, .97), rgba(240, 240, 248, .86) 45%, rgba(232, 234, 246, 0) 100%); animation: dzBreath 8s ${OUT} var(--h) both }
+@keyframes dzBreath { 0%, 47% { opacity: 0 } 51% { opacity: .92 } 58% { opacity: .6 } 66%, 100% { opacity: 0 } }
+.c2s .dz-gift { left: 106px; top: 148px; width: 16px; height: 16px; z-index: 5; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 16%, #ffc2cf 38%, #f08ca6); border: 1.5px solid #141414; box-shadow: 0 0 12px 4px rgba(255, 179, 196, .55); animation: dzGift 8s ${OUT} var(--h) both }
+@keyframes dzGift { 0%, 64% { opacity: 0; transform: scale(.4) } 67% { opacity: 1; transform: scale(1) } 84%, 100% { opacity: 1; transform: translate(0, -58px) scale(3.6) } }
+.c2s .dz-fog { left: 114px; top: 110px; width: 310px; aspect-ratio: 1; border-radius: 50%; z-index: 6; transform: translate(-50%, -50%); box-shadow: 0 0 13px 3000px rgba(214, 224, 242, .92); opacity: 0; animation: dzFog 8s cubic-bezier(.2, .9, .2, 1) var(--h) both }
+@keyframes dzFog { 0%, 11% { width: 0; opacity: 1 } 17% { width: 55px; opacity: 1 } 19% { width: 50px; opacity: 1 } 27% { width: 165px; opacity: 1 } 34%, 100% { width: 310px; opacity: 0 } }
+
+/* 圣诞「卡住了」: hat peeks out of the chimney -> out, glances both ways -> dives in head first, stuck -> soot blows him out (snap + shake) -> gifts in slow motion, one with your name -> lands in the snow */
+.c2s .xm-shake { animation: xmShake 8s linear var(--h) both }
+@keyframes xmShake { 0%, 57% { transform: none } 58% { transform: translate(6px, -5px) } 59% { transform: translate(-6px, 4px) } 60% { transform: translate(4px, 3px) } 61% { transform: translate(-2px, -2px) } 62%, 100% { transform: none } }
+.c2s .xm-sky { left: 0; top: 0; width: 229px; height: 200px; background: linear-gradient(#070b18 0%, #111a33 55%, #1c2a48 100%); box-shadow: 0 0 0 3000px #070b18 }
+.c2s .xm-moon { left: 178px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: #fff6e0; box-shadow: 0 0 14px 4px rgba(255, 246, 224, .3) }
+.c2s .xm-roof { left: -3000px; right: -3000px; top: 176px; height: 24px; background: linear-gradient(#f3f3f5 0 5px, #d9dbe4 5px 6px, #5a2e24 6px, #3a1d17); box-shadow: 0 3000px 0 3000px #3a1d17 }
+.c2s .xm-roof.f { top: 180px; height: 20px; z-index: 2; background: linear-gradient(#4a2620, #2e1712); box-shadow: 0 3000px 0 3000px #2e1712 }
+.c2s .xm-me { left: 130px; top: 100px; width: 80px; height: 80px; transform-origin: 50% 100%; animation: xmMe 8s ${OUT} var(--h) both }
+@keyframes xmMe { 0%, 4% { transform: translate(-111px, 40px) } 9% { transform: translate(-111px, -14px) } 11% { transform: translate(-111px, -14px) rotate(-9deg) } 13% { transform: translate(-111px, -14px) rotate(9deg) } 15% { transform: translate(-111px, -14px) }
+  20% { transform: translate(-62px, -58px) rotate(10deg); animation-timing-function: ${FALL} } 25% { transform: translate(0, 2px) scale(1.08, .92) } 27%, 36% { transform: none }
+  41% { transform: translate(-62px, -110px) rotate(110deg); animation-timing-function: ${FALL} } 45% { transform: translate(-111px, -96px) rotate(180deg) }
+  47% { transform: translate(-111px, -94px) rotate(170deg) } 49% { transform: translate(-111px, -94px) rotate(190deg) } 51% { transform: translate(-111px, -94px) rotate(170deg) } 53% { transform: translate(-111px, -94px) rotate(190deg) } 55%, 57% { transform: translate(-111px, -96px) rotate(180deg) }
+  58% { transform: translate(-111px, -99px) rotate(180deg) scale(1.1, .9) } 64%, 79% { transform: translate(-92px, -400px) rotate(560deg) }
+  80% { transform: translate(0, -400px) rotate(720deg); animation-timing-function: ${FALL} } 88% { transform: translate(0, 14px) rotate(720deg) scale(1.12, .88) } 92%, 100% { transform: translate(0, 9px) rotate(720deg) } }
+/* the glance both ways is his own head turn (the canvas 小M turns in 2.5D), not the whole picture squashed */
+.c2s .xm-me .m25r { animation: xmLook 8s ${OUT} var(--h) both }
+@keyframes xmLook { 0%, 28% { transform: none } 30% { transform: rotateY(34deg) } 33% { transform: rotateY(-34deg) } 36%, 100% { transform: none } }
+.c2s .xm-chim { left: 16px; top: 110px; width: 86px; z-index: 1 }
+.c2s .xm-sack { left: 176px; top: 138px; width: 46px; z-index: 1; animation: xmSack 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
+@keyframes xmSack { 0%, 26% { opacity: 0; transform: translateY(-154px) } 31% { opacity: 1; transform: none } 38% { opacity: 1; transform: none } 44%, 100% { opacity: 0; transform: translate(-115px, -23px) scale(.3) rotate(-90deg) } }
+.c2s .xm-lump { left: 52px; top: 82px; width: 18px; height: 12px; z-index: 2; border-radius: 50% 50% 40% 40%; background: #fff; border: 1.5px solid #141414; opacity: 0; animation: xmLump 8s ${FALL} var(--h) both }
+@keyframes xmLump { 0%, 48% { opacity: 0; transform: translateY(-115px) } 49% { opacity: 1; transform: translateY(-115px) } 53% { opacity: 1; transform: none } 55% { opacity: 1; transform: scale(1.3, .6) } 57%, 100% { opacity: 0; transform: scale(1.3, .6) } }
+.c2s .xm-puff { left: 14px; top: 48px; width: 90px; height: 90px; z-index: 3; border-radius: 50%; background: radial-gradient(circle, #6a6a72 0 30%, #3a3a42 55%, transparent 70%); opacity: 0; animation: xmPuff 8s ${OUT} var(--h) both }
+@keyframes xmPuff { 0%, 57% { opacity: 0; transform: scale(.2) } 59% { opacity: 1; transform: scale(1.3) } 70%, 100% { opacity: 0; transform: translateY(-46px) scale(2.6) } }
+.c2s .xm-word { left: 78px; top: 36px; z-index: 4; font-weight: 900; font-size: 18px; color: #fff; text-shadow: 0 2px 0 #141414; white-space: nowrap; opacity: 0; animation: xmWord 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
+@keyframes xmWord { 0%, 57% { opacity: 0; transform: scale(.3) } 60% { opacity: 1; transform: scale(1.15) } 63%, 70% { opacity: 1; transform: none } 74%, 100% { opacity: 0 } }
+.c2s .xm-gift { top: 0; width: 22px; z-index: 3; opacity: 0; animation: xmGift 8s linear both; animation-delay: calc(var(--h) + var(--gd, 0s)) }
+@keyframes xmGift { 0%, 61% { opacity: 0; transform: translateY(-90px) rotate(0) } 63% { opacity: 1 } 86% { opacity: 1; transform: translate(var(--dx), 115px) rotate(var(--r)) scale(var(--sc)) } 90%, 100% { opacity: 0; transform: translate(var(--dx), 138px) rotate(var(--r)) scale(var(--sc)) } }
+.c2s .xm-mine { left: 96px; top: 70px; width: 40px; z-index: 5; animation: xmMine 8s ${OUT} var(--h) both }
+@keyframes xmMine { 0%, 63% { opacity: 0; transform: translateY(-240px) rotate(-30deg) } 66% { opacity: 1 } 84%, 100% { opacity: 1; transform: translate(0, -4px) scale(1.9) rotate(-6deg) } }
+.c2s .xm-tag { position: absolute; left: 50%; bottom: 100%; margin-bottom: 1px; transform: translateX(-50%) rotate(-8deg); padding: 1px 4px; background: #fff; border: 1.5px solid #141414; border-radius: 3px; color: #141414; font-weight: 900; font-size: 8px; line-height: 1.2; white-space: nowrap }
+.c2s .xm-drift { left: 110px; top: 160px; width: 120px; height: 40px; z-index: 2; border-radius: 50% 50% 0 0 / 70% 70% 0 0; background: radial-gradient(ellipse at 50% 20%, #fff, #e4e6ee); border-top: 1.5px solid #c8cad6; animation: xmDrift 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
+@keyframes xmDrift { 0%, 82% { opacity: 0; transform: translateY(24px) } 86%, 100% { opacity: 1; transform: none } }
+.c2s .xm-chim svg, .c2s .xm-sack svg, .c2s .xm-gift svg, .c2s .xm-mine svg { display: block; width: 100%; height: auto }
+@media (prefers-reduced-motion: reduce) { .c2s, .c2s * { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }
+`;
+  const st = document.createElement("style"); st.id = "cele2d-css"; st.textContent = CSS; document.head.appendChild(st);
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // the Backup page's own drawings (v3.2.06)
+  const CHIM = '<svg viewBox="0 0 70 70" aria-hidden="true"><rect x="8" y="12" width="54" height="58" fill="#7a3b1c" stroke="#141414" stroke-width="2"/><path d="M8 26 H62 M8 40 H62 M8 54 H62 M26 12 V26 M44 26 V40 M26 40 V54 M44 54 V70" stroke="#141414" stroke-width="1.2" opacity=".55"/><rect x="2" y="2" width="66" height="12" rx="2" fill="#fff" stroke="#141414" stroke-width="2"/></svg>';
+  const SNOW = n => { let s = ""; for (let i = 0; i < n; i++) s += `<i class="fs-snow" style="left:${(i * 23 + 7) % 220}px;--d:${2.4 + (i % 4) * .5}s;--dl:${(i * .31) % 1.6}s;--s:${3 + i % 3}px"></i>`; return s; };
+  const GIFT = (c, b) => `<svg viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="9" width="26" height="19" rx="2" fill="${c}" stroke="#141414" stroke-width="2"/><rect x="1" y="5" width="28" height="7" rx="2" fill="${c}" stroke="#141414" stroke-width="2"/><path d="M15 5 V28" stroke="${b}" stroke-width="4"/><path d="M15 5 C9 -2 4 3 15 5 C26 3 21 -2 15 5 Z" fill="${b}" stroke="#141414" stroke-width="1.4"/></svg>`;
+  const STARS = pts => pts.map(([x, y], i) => `<i class="ab fs-tw" style="left:${x}px;top:${y}px;animation-delay:${(i * .37).toFixed(2)}s"></i>`).join("");
+
+  // id → [hat, hold, fly on top of the scene while he comes in, scene]
+  const SCENES = {
+    dongzhi: ["", "bowl", true, me => ({
+      back: `<i class="ab dz-bg"></i><i class="ab dz-lamp"></i><i class="ab dz-table"></i>
+        <span class="ab" style="left:4px;top:132px;width:54px"><svg viewBox="0 0 54 44" width="54" height="44" aria-hidden="true"><path d="M4 12 H50 L46 40 Q45 43 41 43 H13 Q9 43 8 40 Z" fill="#3a3a42" stroke="#141414" stroke-width="2"/><rect x="2" y="8" width="50" height="6" rx="3" fill="#55555e" stroke="#141414" stroke-width="2"/><path d="M0 16 H4 M50 16 H54" stroke="#141414" stroke-width="3" stroke-linecap="round"/></svg></span>
+        ${[0, 1, 2].map(i => `<i class="ab fs-steam" style="left:${14 + i * 12}px;top:112px;animation-delay:${(i * .6).toFixed(1)}s"></i>`).join("")}`,
+      me: "dz-me",
+      front: `<i class="ab dz-blow"></i><i class="ab dz-ty"></i>
+        <span class="ab dz-fx" style="left:90px;top:117px;width:16px"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 1 V13 M8 1 V15 M13 1 V12" stroke="#3d5afe" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+        <span class="ab dz-fx" style="left:134px;top:122px;width:7px"><svg viewBox="0 0 8 12" width="7" height="10" aria-hidden="true"><path d="M4 0 Q8 6 4 11 Q0 6 4 0 Z" fill="#cfe8ff" stroke="#141414" stroke-width=".8"/></svg></span>
+        <span class="ab dz-hot">嘶哈！</span><i class="ab dz-breath"></i><i class="ab th-warm"></i><i class="ab dz-gift"></i><i class="ab dz-fog"></i>`
+    })],
+    christmas: ["santa", "", false, me => ({
+      shake: true,
+      back: `<i class="ab xm-sky"></i><i class="ab xm-moon"></i>${STARS([[20, 20], [60, 8], [96, 30], [140, 12], [30, 60], [120, 50]])}${SNOW(12)}<i class="ab xm-roof"></i>`,
+      me: "xm-me",
+      front: `<span class="ab xm-chim">${CHIM}</span><i class="ab xm-roof f"></i>
+        <span class="ab xm-sack"><svg viewBox="0 0 46 44" aria-hidden="true"><path d="M23 6 C8 6 2 22 4 34 Q6 43 23 43 Q40 43 42 34 C44 22 38 6 23 6 Z" fill="#8a5a2e" stroke="#141414" stroke-width="2"/><path d="M15 6 Q23 12 31 6" fill="none" stroke="#d2232a" stroke-width="3"/><path d="M14 24 Q23 30 32 24" fill="none" stroke="#141414" stroke-width="1.2" opacity=".5"/></svg></span>
+        <i class="ab xm-lump"></i><i class="ab xm-puff"></i><span class="ab xm-word">噗！</span>
+        ${[["#d2232a", "#ffd9a0", -70, 1.3, "200deg", 20], ["#2f7d4f", "#fff", 60, 1.45, "-160deg", 70], ["#ffd9a0", "#d2232a", -24, 1.55, "120deg", 120], ["#3d5afe", "#fff", 84, 1.2, "-220deg", 40], ["#d2232a", "#fff", 16, 1.35, "260deg", 150]].map(([c, b, dx, sc, r, x], i) => `<span class="ab xm-gift" style="left:${x}px;--dx:${dx}px;--sc:${sc};--r:${r};--gd:${(i * .12).toFixed(2)}s">${GIFT(c, b)}</span>`).join("")}
+        <span class="ab xm-mine">${GIFT("#d2232a", "#ffd9a0")}<b class="xm-tag">${esc(String(me || "you").toUpperCase())}</b></span>
+        <i class="ab xm-drift"></i><i class="ab th-warm"></i>`
+    })]
+  };
+  const has = id => !!SCENES[id] && MC.supports(SCENES[id][0], SCENES[id][1]);
+  function html(id, me) {
+    const [hat, hold, top, make] = SCENES[id], s = make(me), wrap = x => s.shake ? `<div class="gr xm-shake">${x}</div>` : x;
+    const m = `<div class="c2m ${s.me}">${MC.html(false, "M", hat, hold)}</div>`;
+    return `<div class="c2s c2s-${id}"><div class="c2-back">${wrap(s.back)}</div><div class="c2-fly${top ? " c2-over" : ""}">${s.shake ? `<div class="c2-sh xm-shake">${m}</div>` : m}</div><div class="c2-front">${wrap(s.front)}</div></div>`;
+  }
+  // a celebration this file draws: today's festival, when it has a 2D scene
+  function pick(c) {
+    if (!c || c.type !== "festival") return null;
+    const id = String(c.key || "").split(":").pop();
+    return has(id) ? { id, html: me => html(id, me) } : null;
+  }
+
+  // the 小M on screen right now, outside the scene: the biggest one you can see
+  function resident() {
+    let best = null, bw = 0;
+    document.querySelectorAll(".m25.mc").forEach(r => {
+      if (r.closest("#cele")) return;
+      const b = r.getBoundingClientRect();
+      if (b.width < 8 || b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth) return;
+      if (getComputedStyle(r).visibility === "hidden" || !r.offsetParent) return;
+      if (b.width > bw) { best = r; bw = b.width; }
+    });
+    return best;
+  }
+  // the same moment of his breathing, blinking and looking round: every CSS animation of one 小M's skeleton set to the other's
+  function sync(from, to) {
+    if (!from.getAnimations || !to.getAnimations) return;
+    const key = a => (a.effect && a.effect.target ? a.effect.target.className : "") + "|" + (a.animationName || "");
+    const t = new Map(); from.getAnimations({ subtree: true }).forEach(a => { if (a.animationName) t.set(key(a), a.currentTime); });
+    to.getAnimations({ subtree: true }).forEach(a => { const v = t.get(key(a)); if (a.animationName && v != null) try { a.currentTime = v; } catch (e) {} });
+  }
+  // where the box `el` (in stage px, at `at`) has to move and scale to sit exactly on the screen rect R
+  function onto(stage, at, R) {
+    const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, s = R.width / (at.w * k);
+    return { s, x: (R.left - S.left) / k - at.x * s, y: (R.top - S.top) / k - at.y * s };
+  }
+  const tr = d => `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px) scale(${d.s.toFixed(4)})`;
+
+  let cur = null;
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // opt.k: the stage's scale; opt.start(): called when the theatre starts (after the fly-in), e.g. its sound
+  function open(stage, opt) {
+    opt = opt || {};
+    const fly = stage.querySelector(".c2-fly"), inner = stage.querySelector(".c2m"), root = inner && inner.querySelector(".m25");
+    if (!fly || !root) return;
+    root.dataset.zoom = String(opt.k || 1);
+    const res = resident(), T = [];
+    cur = { stage, fly, inner, root, res, T };
+    if (res) sync(res, root);
+    let d = null;
+    if (!still()) {
+      const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, b = inner.getBoundingClientRect();
+      const at = { x: (b.left - S.left) / k, y: (b.top - S.top) / k, w: b.width / k };
+      // no 小M on screen (a page without him): he comes up from below the screen's bottom edge
+      const R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width };
+      d = onto(stage, at, R);
+      fly.style.transform = tr(d);
+    }
+    // the hand-over happens on the frame his canvas in the scene has his picture: one frame, not a blank and not two of him
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (cur && cur.root !== root) return;
+      MC.redraw(root);
+      if (res) res.style.visibility = "hidden";
+      fly.style.transform = "";
+      if (d) {
+        const chim = stage.querySelector(".c2s-christmas");   // into the chimney: up over the roof, then down into it
+        const kf = chim ? [{ transform: tr(d), easing: OUT }, { transform: `translate(${(d.x * .25).toFixed(1)}px, -84px)`, offset: .62, easing: FALL }, { transform: "none" }]
+          : [{ transform: tr(d), easing: OUT }, { transform: `translate(${(d.x * .4).toFixed(1)}px, ${(d.y * .4 - 22).toFixed(1)}px) scale(${((d.s + 1) / 2).toFixed(3)})`, offset: .55, easing: "cubic-bezier(.3, 0, .2, 1)" }, { transform: "none" }];
+        fly.animate(kf, { duration: H, fill: "backwards" });
+      }
+    }));
+    if (opt.start) T.push(setTimeout(opt.start, H));
+    // Dongzhi: he comes in over the fogged window; once it is wiped open round him he is back in the room, behind the breath and the gift
+    if (fly.classList.contains("c2-over")) T.push(setTimeout(() => fly.classList.remove("c2-over"), H + 2500));
+  }
+  // flies back to his spot from wherever the scene has him; returns how long that takes
+  function close() {
+    if (!cur) return 0;
+    const { stage, fly, inner, root, T } = cur; T.forEach(clearTimeout); T.length = 0;
+    if (still()) return 0;
+    const res = cur.res && cur.res.isConnected ? cur.res : resident();
+    cur.res = res;
+    const fromFly = getComputedStyle(fly).transform, fromMe = getComputedStyle(inner).transform, fromLook = (root.querySelector(".m25r") ? getComputedStyle(root.querySelector(".m25r")).transform : "none");
+    fly.getAnimations().forEach(a => a.cancel());
+    inner.style.animation = "none"; inner.style.transform = fromMe;
+    const r = root.querySelector(".m25r"); if (r) { r.style.animation = "none"; r.style.transform = fromLook; }
+    fly.classList.add("c2-over");
+    const at = { x: inner.offsetLeft, y: inner.offsetTop, w: inner.offsetWidth };
+    const R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - at.w, top: innerHeight + 24, width: inner.getBoundingClientRect().width };
+    const d = onto(stage, at, R);
+    const o = { duration: BACK, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" };
+    fly.animate([{ transform: fromFly === "none" ? "none" : fromFly }, { transform: `translate(${(d.x * .6).toFixed(1)}px, ${(d.y * .6 - 26).toFixed(1)}px) scale(${((d.s + 1) / 2).toFixed(3)})`, offset: .45 }, { transform: tr(d) }], o);
+    inner.animate([{ transform: fromMe }, { transform: "none" }], o);
+    if (r) r.animate([{ transform: fromLook }, { transform: "none" }], o);
+    return BACK;
+  }
+  // the scene is being taken down: the 小M on his spot is back, in the same frame
+  function done() {
+    if (!cur) return;
+    const { res, root, T } = cur; T.forEach(clearTimeout); cur = null;
+    if (res) { sync(root, res); res.style.visibility = ""; MC.redraw(res); }
+  }
+  return { pick, has, html, open, close, done, active: () => !!cur, H };
+})();
