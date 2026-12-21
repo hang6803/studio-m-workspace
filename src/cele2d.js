@@ -49,7 +49,7 @@ window.Cele2D = (function () {
 .c2s .th-warm { left: 0; top: 0; width: 229px; height: 200px; z-index: 3; background: radial-gradient(ellipse at 50% 70%, rgba(244, 128, 32, .45), transparent 65%); animation: thWarm 8s ease-out var(--h) both }
 @keyframes thWarm { 0%, 74% { opacity: 0 } 80%, 100% { opacity: 1 } }
 
-/* 冬至「烫！」: fogged window wiped open -> blows on one -> eats it -> too hot, breath fogs the lens -> hands you the pink one */
+/* Dongzhi, "HOT!": fogged window wiped open -> blows on one -> eats it -> too hot, breath fogs the lens -> hands you the pink one */
 .c2s .dz-bg { left: 0; top: 0; width: 229px; height: 200px; background: radial-gradient(ellipse 60% 55% at 50% 40%, #c8784a 0%, #7a4030 45%, #3b2230 80%, #24161c 100%); box-shadow: 0 0 0 3000px #24161c }
 .c2s .dz-lamp { left: 150px; top: 10px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 150, .75), transparent 70%) }
 .c2s .dz-table { left: -3000px; right: -3000px; top: 176px; height: 24px; background: linear-gradient(#a8693f, #6a3e26 40%, #3e2417); border-top: 2px solid #c88a5c; box-shadow: 0 3000px 0 3000px #3e2417 }
@@ -72,7 +72,7 @@ window.Cele2D = (function () {
 .c2s .dz-fog { left: 114px; top: 110px; width: 310px; aspect-ratio: 1; border-radius: 50%; z-index: 6; transform: translate(-50%, -50%); box-shadow: 0 0 13px 3000px rgba(214, 224, 242, .92); opacity: 0; animation: dzFog 8s cubic-bezier(.2, .9, .2, 1) var(--h) both }
 @keyframes dzFog { 0%, 11% { width: 0; opacity: 1 } 17% { width: 55px; opacity: 1 } 19% { width: 50px; opacity: 1 } 27% { width: 165px; opacity: 1 } 34%, 100% { width: 310px; opacity: 0 } }
 
-/* 圣诞「卡住了」: hat peeks out of the chimney -> out, glances both ways -> dives in head first, stuck -> soot blows him out (snap + shake) -> gifts in slow motion, one with your name -> lands in the snow */
+/* Christmas, "Stuck!": hat peeks out of the chimney -> out, glances both ways -> dives in head first, stuck -> soot blows him out (snap + shake) -> gifts in slow motion, one with your name -> lands in the snow */
 .c2s .xm-shake { animation: xmShake 8s linear var(--h) both }
 @keyframes xmShake { 0%, 57% { transform: none } 58% { transform: translate(6px, -5px) } 59% { transform: translate(-6px, 4px) } 60% { transform: translate(4px, 3px) } 61% { transform: translate(-2px, -2px) } 62%, 100% { transform: none } }
 .c2s .xm-sky { left: 0; top: 0; width: 229px; height: 200px; background: linear-gradient(#070b18 0%, #111a33 55%, #1c2a48 100%); box-shadow: 0 0 0 3000px #070b18 }
@@ -127,7 +127,7 @@ window.Cele2D = (function () {
       front: `<i class="ab dz-blow"></i><i class="ab dz-ty"></i>
         <span class="ab dz-fx" style="left:90px;top:117px;width:16px"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 1 V13 M8 1 V15 M13 1 V12" stroke="#3d5afe" stroke-width="2.2" stroke-linecap="round"/></svg></span>
         <span class="ab dz-fx" style="left:134px;top:122px;width:7px"><svg viewBox="0 0 8 12" width="7" height="10" aria-hidden="true"><path d="M4 0 Q8 6 4 11 Q0 6 4 0 Z" fill="#cfe8ff" stroke="#141414" stroke-width=".8"/></svg></span>
-        <span class="ab dz-hot">嘶哈！</span><i class="ab dz-breath"></i><i class="ab th-warm"></i><i class="ab dz-gift"></i><i class="ab dz-fog"></i>`
+        <span class="ab dz-hot">Hah! Hot!</span><i class="ab dz-breath"></i><i class="ab th-warm"></i><i class="ab dz-gift"></i><i class="ab dz-fog"></i>`
     })],
     christmas: ["santa", "", false, me => ({
       shake: true,
@@ -135,7 +135,7 @@ window.Cele2D = (function () {
       me: "xm-me",
       front: `<span class="ab xm-chim">${CHIM}</span><i class="ab xm-roof f"></i>
         <span class="ab xm-sack"><svg viewBox="0 0 46 44" aria-hidden="true"><path d="M23 6 C8 6 2 22 4 34 Q6 43 23 43 Q40 43 42 34 C44 22 38 6 23 6 Z" fill="#8a5a2e" stroke="#141414" stroke-width="2"/><path d="M15 6 Q23 12 31 6" fill="none" stroke="#d2232a" stroke-width="3"/><path d="M14 24 Q23 30 32 24" fill="none" stroke="#141414" stroke-width="1.2" opacity=".5"/></svg></span>
-        <i class="ab xm-lump"></i><i class="ab xm-puff"></i><span class="ab xm-word">噗！</span>
+        <i class="ab xm-lump"></i><i class="ab xm-puff"></i><span class="ab xm-word">POOF!</span>
         ${[["#d2232a", "#ffd9a0", -70, 1.3, "200deg", 20], ["#2f7d4f", "#fff", 60, 1.45, "-160deg", 70], ["#ffd9a0", "#d2232a", -24, 1.55, "120deg", 120], ["#3d5afe", "#fff", 84, 1.2, "-220deg", 40], ["#d2232a", "#fff", 16, 1.35, "260deg", 150]].map(([c, b, dx, sc, r, x], i) => `<span class="ab xm-gift" style="left:${x}px;--dx:${dx}px;--sc:${sc};--r:${r};--gd:${(i * .12).toFixed(2)}s">${GIFT(c, b)}</span>`).join("")}
         <span class="ab xm-mine">${GIFT("#d2232a", "#ffd9a0")}<b class="xm-tag">${esc(String(me || "you").toUpperCase())}</b></span>
         <i class="ab xm-drift"></i><i class="ab th-warm"></i>`

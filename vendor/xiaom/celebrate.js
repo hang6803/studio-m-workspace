@@ -57,7 +57,7 @@
       var names = others.map(function (b) { return b.name; });
       var who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
       // 别人生日也有祝福：播寿星的场景（有专属动画的人播自己的，其他人用他今年的生日场景），小M 替大家祝福
-      var first = others[0], fown = String(first.name).toLowerCase(), oTitle = 'Happy Birthday, ' + who + '! 🎂', oText = '小M 祝 ' + who + ' 生日快乐！Say happy birthday 🎉';
+      var first = others[0], fown = String(first.name).toLowerCase(), oTitle = 'Happy Birthday, ' + who + '! 🎂', oText = 'M wishes ' + who + ' a happy birthday! Say happy birthday 🎉';
       if (X && X.PEOPLE && X.PEOPLE.indexOf(fown) >= 0 && X.personAct) {
         return { key: status.date + ':others', type: 'others-birthday', title: oTitle, text: oText, html: X.personAct(fown, first.name), duration: 8500, sfx: 'person:' + fown };
       }

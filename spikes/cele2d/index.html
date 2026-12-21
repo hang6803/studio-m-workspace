@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh" class="ui1 motion-on" data-theme="dark">
+<html lang="en" class="ui1 motion-on" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小M 2D 庆祝动画样板</title>
+<title>M 2D festival scenes sample</title>
 <meta name="claude:search" content="A preview of M Workspace's 2D festival scenes. Tap Dongzhi or Christmas and the small orange camera mascot flies from its button into a flat illustrated scene, plays an eight second mini-theatre, then flies back. Dark phone-style screen with a header avatar and a round floating button.">
 <link rel="stylesheet" href="../../src/app.css">
 <style>
@@ -24,14 +24,14 @@
 </style>
 </head>
 <body>
-<div class="hd"><span class="av" id="av"></span><b>M</b><span>样板页（不连资料）</span></div>
+<div class="hd"><span class="av" id="av"></span><b>M</b><span>Sample page (no data)</span></div>
 <main>
-  <h1>2D 庆祝动画样板：冬至、圣诞</h1>
-  <p>点一个节日：小M 从右下角的按钮原地起飞，飞进场景演完 8 秒小剧场，再飞回原位。中途点屏幕任何地方会提前结束，他照样飞回去。</p>
-  <div class="row"><button type="button" data-f="dongzhi">播冬至</button><button type="button" data-f="christmas">播圣诞</button><button type="button" id="plain">脱下节日装</button></div>
-  <p class="note">点右下角的小M 会跳一下（看点击是否即时）。画面和动作照 Studio M Backup v3.2.06 的冬至、圣诞小剧场；小M 用同一个 canvas 画法。</p>
+  <h1>2D festival scenes: Dongzhi and Christmas</h1>
+  <p>Pick a festival. M takes off from the button at the bottom right, flies into the scene, plays the 8-second mini-theatre, then flies back to his spot. Tap anywhere during the scene to end it early, and he still flies back.</p>
+  <div class="row"><button type="button" data-f="dongzhi">Play Dongzhi</button><button type="button" data-f="christmas">Play Christmas</button><button type="button" id="plain">Take off outfit</button></div>
+  <p class="note">Tap M at the bottom right and he hops (to check taps respond at once). The scenes follow the Dongzhi and Christmas mini-theatres of Studio M Backup v3.2.06; M is drawn with the same canvas renderer everywhere.</p>
 </main>
-<button class="fab" type="button" id="fab" aria-label="小M"><span id="btn"></span></button>
+<button class="fab" type="button" id="fab" aria-label="M"><span id="btn"></span></button>
 <div class="cele" id="cele" hidden role="dialog" aria-label="Celebration"><i class="v1-cb t" aria-hidden="true"></i><i class="v1-cb b" aria-hidden="true"></i><div class="cele-card"><div class="cele-box"><div class="cele-stage" id="celeStage"></div></div><span class="v1-ccue" id="celeCue" aria-hidden="true"></span><p class="cele-t" id="celeT"></p><p class="cele-s" id="celeS"></p></div></div>
 <script src="../../vendor/xiaom/xiaom.js"></script>
 <script src="../../src/m-canvas.js"></script>
@@ -66,7 +66,7 @@
   $("plain").addEventListener("click", () => dress("", ""));
   $("cele").addEventListener("click", close);
   $("fab").addEventListener("click", () => { const m = $("btn").querySelector(".m25"); if (!m) return; m.classList.remove("hop"); void m.offsetWidth; m.classList.add("hop"); setTimeout(() => m.classList.remove("hop"), 1300); });
-  if (!C) document.querySelector("main p").textContent = "这个浏览器画不了 canvas 小M，样板播不了。";
+  if (!C) document.querySelector("main p").textContent = "This browser can't draw the canvas M, so the sample can't play.";
 }
 </script>
 </body>
