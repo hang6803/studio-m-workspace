@@ -4027,7 +4027,7 @@ function celebrate(c) {
   // screen flies into it and back out; the rest still play the 1.0 scenes
   if (window.Cele2D && Cele2D.active()) Cele2D.done();
   const two = window.Cele2D && Cele2D.pick(c);
-  if (two) c = Object.assign({}, c, { html: two.html(session && session.name), duration: 8800 + Cele2D.H });
+  if (two) c = Object.assign({}, c, { html: two.html(session && session.name), duration: two.theatre ? 8800 + Cele2D.H : c.duration });
   $("cele").classList.toggle("c2d", !!two);
   $("celeStage").innerHTML = c.html || "";
   if (!two) celeOptimize($("celeStage"));

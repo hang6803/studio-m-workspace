@@ -505,8 +505,10 @@ window.MCanvas = (function () {
     it.ro = new ResizeObserver(es => { const r = es[0].contentRect; it.w = r.width; it.h = r.height; it.sig = ""; wake(); });
     it.ro.observe(root);
     if (window.IntersectionObserver) { it.io = new IntersectionObserver(es => { it.seen = es[es.length - 1].isIntersecting; if (it.seen) { it.sig = ""; wake(); } }); it.io.observe(root); }
-    it.mo = new MutationObserver(wake);
-    it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    // data-hat / data-hold changed on a live 小M (cele2d.js: he changes into a scene's outfit as he lands): same 小M, new outfit
+    it.mo = new MutationObserver(ms => { if (ms.some(m => m.attributeName === "data-hat" || m.attributeName === "data-hold")) {
+      it.hat = root.dataset.hat || ""; it.hold = root.dataset.hold || ""; it.list = P.concat(HAT_P[it.hat] || [], HOLD_P[it.hold] || []); it.sig = ""; } wake(); });
+    it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style", "data-hat", "data-hold"] });
     if (root.parentElement) it.mo.observe(root.parentElement, { attributes: true, attributeFilter: ["class", "style"] });
     root._mc = it; live.add(it); wake();
   }

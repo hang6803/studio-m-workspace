@@ -106,6 +106,22 @@ window.Cele2D = (function () {
 .c2s .xm-drift { left: 110px; top: 160px; width: 120px; height: 40px; z-index: 2; border-radius: 50% 50% 0 0 / 70% 70% 0 0; background: radial-gradient(ellipse at 50% 20%, #fff, #e4e6ee); border-top: 1.5px solid #c8cad6; animation: xmDrift 8s cubic-bezier(.34, 1.56, .64, 1) var(--h) both }
 @keyframes xmDrift { 0%, 82% { opacity: 0; transform: translateY(24px) } 86%, 100% { opacity: 1; transform: none } }
 .c2s .xm-chim svg, .c2s .xm-sack svg, .c2s .xm-gift svg, .c2s .xm-mine svg { display: block; width: 100%; height: auto }
+/* the festivals the Backup page has no scene for (New Year, Wesak, Merdeka, Malaysia Day), in its style */
+#cele .c2-conf { position: absolute; left: 0; right: 0; top: 0; height: 70%; overflow: hidden; pointer-events: none; z-index: 1 }
+#cele.c2d.out .c2-conf { animation: c2Out ${BACK - 100}ms ease-in both }
+.c2s .c2-count { width: 100px; text-align: center; font: 800 64px/1 var(--font-display, system-ui); color: #fff; text-shadow: 0 3px 0 #141414; opacity: 0; animation: c2count .8s ease-out var(--dl) both }
+@keyframes c2count { 0% { opacity: 0; transform: scale(2) } 20% { opacity: 1; transform: none } 75% { opacity: 1 } 100% { opacity: 0; transform: scale(.6) } }
+.c2s .c2-fw { width: 0; height: 0 }
+.c2s .c2-fw i { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); opacity: 0; animation: c2fw 1.3s cubic-bezier(.16, 1, .3, 1) var(--dl) both }
+@keyframes c2fw { 0% { opacity: 0; transform: rotate(var(--a)) translateX(0) scale(.5) } 8% { opacity: 1 } 100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(1) } }
+.c2s .c2-pop { display: flex; justify-content: center; opacity: 0; animation: c2pop .5s cubic-bezier(.34, 1.56, .64, 1) var(--dl) both; z-index: 2 }
+.c2s .c2-pop .fs-gban { animation: none; font-size: 11px }
+@keyframes c2pop { from { opacity: 0; transform: scale(.3) } to { opacity: 1; transform: none } }
+.c2s .c2-glow { width: 8px; height: 8px; border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 10px 3px rgba(255, 200, 120, .6); opacity: 0; animation: c2glow 2.6s ease-out var(--dl) both }
+@keyframes c2glow { 0% { opacity: 0; transform: none } 15% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -120px) scale(.6) } }
+.c2s .c2-march { transform-origin: 50% 100%; animation: c2march 4s ease-out both }
+@keyframes c2march { 0% { transform: translateX(-190px) } 8% { transform: translate(-140px, -7px) } 16% { transform: translate(-90px, 0) } 24% { transform: translate(-40px, -7px) } 30% { transform: none }
+  40% { transform: translateY(-16px) scale(.96, 1.05) } 46% { transform: translateY(2px) scale(1.06, .94) } 52%, 100% { transform: none } }
 @media (prefers-reduced-motion: reduce) { .c2s, .c2s * { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }
 `;
   const st = document.createElement("style"); st.id = "cele2d-css"; st.textContent = CSS; document.head.appendChild(st);
@@ -141,17 +157,62 @@ window.Cele2D = (function () {
         <i class="ab xm-drift"></i><i class="ab th-warm"></i>`
     })]
   };
+  // ---------- every other scene: the Backup page's own (cele2d-backup.js, ported from it as it is) ----------
+  // Its 小M is the canvas one; the first 小M of a scene is the one that flies in from his spot and back.
+  const X = window.XiaoM, OUTFIT = (X && X.OUTFIT) || {};
+  const CAM = (hat, hold) => MC.html(false, "M", MC.supports(hat, "") ? hat : "", MC.supports("", hold) ? hold : "");
+  const B = window.Cele2DBackup ? window.Cele2DBackup(CAM, "") : null;
+  if (B) {
+    const st2 = document.createElement("style"); st2.id = "cele2d-backup-css"; st2.textContent = window.Cele2DBackup.CSS; document.head.insertBefore(st2, st);
+    Object.assign(B.FSHORT, { newyear: "New Year", chapgohmei: "Chap Goh Mei", aidilfitri: "Hari Raya", haji: "Hari Raya Haji", wesak: "Wesak Day", merdeka: "Merdeka", malaysiaday: "Malaysia Day" });
+  }
+  // the festivals the Backup page has no scene for: drawn here the same way (flat layers, its classes, its drawings)
+  const FW = (x, y, c, dl) => `<span class="ab c2-fw" style="left:${x}px;top:${y}px;--c:${c};--dl:${dl}s">${[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map(a => `<i style="--a:${a}deg"></i>`).join("")}</span>`;
+  const POP = (x, y, w, dl, text) => `<div class="ab c2-pop" style="left:${x}px;top:${y}px;width:${w}px;--dl:${dl}s"><div class="fs-gban">${esc(text)}</div></div>`;
+  const LOTUS = '<svg viewBox="0 0 32 24" aria-hidden="true"><path class="dl" d="M16 0 C13 5 13 8 16 9 C19 8 19 5 16 0 Z" fill="#f48020"/><path d="M16 22 C9 20 4 15 3 10 C8 11 12 14 16 22 Z M16 22 C23 20 28 15 29 10 C24 11 20 14 16 22 Z" fill="#ffd6e0" stroke="#141414" stroke-width="1.2" stroke-linejoin="round"/><path d="M16 22 C12 17 12 12 16 8 C20 12 20 17 16 22 Z" fill="#fff" stroke="#141414" stroke-width="1.2"/></svg>';
+  const OWN = {
+    newyear: () => `${["3", "2", "1"].map((n, i) => `<span class="ab c2-count" style="left:64px;top:24px;--dl:${(i * .8).toFixed(1)}s">${n}</span>`).join("")}
+      ${FW(40, 34, "#f48020", 2.4)}${FW(176, 24, "#fff", 2.7)}${FW(110, 6, "#ffd166", 3.0)}${FW(28, 80, "#fff", 3.3)}${FW(196, 70, "#f48020", 3.5)}
+      ${POP(14, 8, 200, 2.4, "HAPPY NEW YEAR")}<div class="c2m fs-bounce">${CAM("party", "")}</div>${B.BITS("bpL fs-burst", 112, 80)}`,
+    wesak: () => `${[[24, 168], [80, 176], [146, 172], [200, 166]].map(([x, y], i) => `<span class="ab fs-diya" style="left:${x - 14}px;top:${y}px;width:30px;animation-delay:${(.3 + i * .3).toFixed(1)}s">${LOTUS}</span>`).join("")}
+      ${[20, 62, 110, 160, 204].map((x, i) => `<i class="ab c2-glow" style="left:${x}px;top:150px;--dl:${(1 + i * .45).toFixed(2)}s"></i>`).join("")}
+      <div class="c2m fs-rise">${CAM("", "lotus")}</div><i class="ab fs-ring"></i>`,
+    merdeka: label => `<span class="ab" style="left:0;top:-2px;width:229px">${B.BUNT}</span>
+      ${FW(50, 40, "#cc0001", 2.2)}${FW(180, 30, "#ffcc00", 2.5)}${FW(110, 14, "#fff", 2.9)}${FW(20, 90, "#3d5afe", 3.2)}
+      ${POP(14, 34, 200, 1.6, label || "MERDEKA!")}<div class="c2m c2-march">${CAM("", "flag")}</div>`,
+  };
+  OWN.malaysiaday = () => OWN.merdeka("HARI MALAYSIA");
+  // which scene plays for each of the calendar's festivals (festivals.js ids)
+  const FEST = { cny: "cny", lantern: "cny", chapgohmei: "cny", raya: "raya", aidilfitri: "raya", haji: "raya", duanwu: "duanwu", midautumn: "midautumn", deepavali: "deepavali", halloween: "halloween" };
+  // the festival's 小M wears what the 小M on the button wears that day (festival-theme.js → XiaoM.OUTFIT), so he lands dressed
+  const dressed = id => { const o = OUTFIT[id] || ["", ""]; return () => CAM(o[0], o[1]); };
+  const genFest = id => OWN[id] ? (B && OWN[id]()) : B && FEST[id] ? window.Cele2DBackup(dressed(id), "").festAct(FEST[id]) : null;
+  const flyWrap = h => {   // the first 小M of a scene goes in a fly box of its own (at his group's corner), which carries him in and back
+    const t = document.createElement("template"); t.innerHTML = h;
+    const m = t.content.querySelector(".c2m"); if (m) { const f = document.createElement("div"); f.className = "c2-fly"; m.replaceWith(f); f.appendChild(m); }
+    return t.innerHTML;
+  };
+  const gen = (cls, h) => `<div class="c2s c2s-gen ${cls}">${flyWrap(h)}</div>`;
+
   const has = id => !!SCENES[id] && MC.supports(SCENES[id][0], SCENES[id][1]);
   function html(id, me) {
     const [hat, hold, top, make] = SCENES[id], s = make(me), wrap = x => s.shake ? `<div class="gr xm-shake">${x}</div>` : x;
     const m = `<div class="c2m ${s.me}">${MC.html(false, "M", hat, hold)}</div>`;
     return `<div class="c2s c2s-${id}"><div class="c2-back">${wrap(s.back)}</div><div class="c2-fly${top ? " c2-over" : ""}">${s.shake ? `<div class="c2-sh xm-shake">${m}</div>` : m}</div><div class="c2-front">${wrap(s.front)}</div></div>`;
   }
-  // a celebration this file draws: today's festival, when it has a 2D scene
+  // a celebration this file draws → { html(me), theatre }. c carries what celebrate.js picked: c.fest (festival id), c.act
+  // (birthday scene 01–12), c.person (someone with a scene of their own: still the 1.0 scene, not drawn here yet)
   function pick(c) {
-    if (!c || c.type !== "festival") return null;
-    const id = String(c.key || "").split(":").pop();
-    return has(id) ? { id, html: me => html(id, me) } : null;
+    if (!c || c.person) return null;
+    const id = c.fest || (c.type === "festival" ? String(c.key || "").split(":").pop() : "");
+    if (c.type === "festival") {
+      if (has(id)) return { theatre: true, html: me => html(id, me) };
+      const h = genFest(id); return h ? { html: () => gen("c2s-" + id, h) } : null;
+    }
+    if (!B) return null;
+    if (c.type === "birthday-festival" && id) return { html: () => gen("c2s-bdfest", B.bdFestAct(B.FSHORT[id] ? id : "cny", "party")) };
+    if ((c.type === "birthday" || c.type === "others-birthday") && c.act) return { html: () => gen("c2s-bd", B.BUNT + B.actHtml(c.act, "party")) };
+    return null;
   }
 
   // the 小M on screen right now, outside the scene: the biggest one you can see
@@ -180,17 +241,50 @@ window.Cele2D = (function () {
   }
   const tr = d => `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px) scale(${d.s.toFixed(4)})`;
 
+  // ---------- the hand-off in a Backup scene: his scene moves on while he flies, so he is steered to it frame by frame ----------
+  // Three still points in his group give its place, size and turn on screen right now (the group may itself be moving); each
+  // frame the fly box puts him at the point between his spot (p = 0) and where the scene has him (p = 1), at the size between.
+  function probes(par) {
+    return [[0, 0], [100, 0], [0, 100]].map(([x, y]) => { const i = document.createElement("i"); i.className = "c2-probe"; i.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0`; par.appendChild(i); return i; });
+  }
+  function place(c, p) {
+    const [a, b, d] = c.pr.map(i => i.getBoundingClientRect()), ax = (b.left - a.left) / 100, ay = (b.top - a.top) / 100, bx = (d.left - a.left) / 100, by = (d.top - a.top) / 100;
+    const det = ax * by - bx * ay || 1, toL = (X, Y) => { const dx = X - a.left, dy = Y - a.top; return [(dx * by - dy * bx) / det, (ax * dy - ay * dx) / det]; };
+    const sc = Math.hypot(ax, ay) || 1, f = c.f, r = c.inner.getBoundingClientRect(), [lx, ly] = toL(r.left + r.width / 2, r.top + r.height / 2);
+    // where the scene has him, with no fly, and how big: his box times the scene's own scale on him (a pop-up starts small)
+    let k = 1; try { const m = new DOMMatrix(getComputedStyle(c.inner).transform); k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1; } catch (e) {}
+    const cx = (lx - f.x) / f.s, cy = (ly - f.y) / f.s, wn = (c.inner.offsetWidth || 1) * k;
+    const R = c.R, [rx, ry] = toL(R.left + R.width / 2, R.top + R.height / 2), rw = R.width / sc;
+    const lift = c.lift * Math.sin(Math.PI * p), dx = rx + (cx - rx) * p, dy = ry + (cy - ry) * p - lift, s = (rw + (wn - rw) * p) / wn;
+    c.f = { s, x: dx - s * cx, y: dy - s * cy };
+    c.fly.style.transform = p >= 1 ? "" : tr(c.f);
+  }
+  const easeOut = t => 1 - Math.pow(1 - t, 3), easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function steer(c, ms, from, to, ease, then) {
+    const t0 = performance.now();
+    const step = now => { const t = Math.min(1, (now - t0) / ms); place(c, from + (to - from) * ease(t)); if (t < 1) c.raf = requestAnimationFrame(step); else { c.raf = 0; if (then) then(); } };
+    c.raf = requestAnimationFrame(step);
+  }
+  const outfitOf = r => r ? [r.dataset.hat || "", r.dataset.hold || ""] : ["", ""];
+  function confetti(host) {
+    const d = document.createElement("div"); d.className = "c2-conf"; d.setAttribute("aria-hidden", "true");
+    let h = ""; for (let i = 0; i < 14; i++) h += `<i class="c2-cf" style="left:${(i * 7.1 + 3) % 100}%;--w:${i % 2 ? 6 : 8}px;--h:${i % 2 ? 10 : 5}px;background:${i % 3 === 1 ? "#fff" : "#f48020"};--dx:${(i % 2 ? 1 : -1) * (4 + i % 4 * 4)}px;--fall:${Math.round(innerHeight * .6 + (i * 37) % 140)}px;--rot:${i % 2 ? 340 : -280}deg;--d:${2.4 + (i % 5) * .3}s;--dl:${(1 + (i * .23) % 1.6).toFixed(2)}s"></i>`;
+    d.innerHTML = h; host.appendChild(d); return d;
+  }
+
   let cur = null;
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // opt.k: the stage's scale; opt.start(): called when the theatre starts (after the fly-in), e.g. its sound
+  // opt.k: the stage's scale; opt.start(): called when the scene starts (after the fly-in for a theatre), e.g. its sound
   function open(stage, opt) {
     opt = opt || {};
-    const fly = stage.querySelector(".c2-fly"), inner = stage.querySelector(".c2m"), root = inner && inner.querySelector(".m25");
+    const fly = stage.querySelector(".c2-fly"), inner = fly && fly.querySelector(".c2m"), root = inner && inner.querySelector(".m25");
     if (!fly || !root) return;
     root.dataset.zoom = String(opt.k || 1);
-    const res = resident(), T = [];
-    cur = { stage, fly, inner, root, res, T };
+    const res = resident(), T = [], gen = !!stage.querySelector(".c2s-gen");
+    cur = { stage, fly, inner, root, res, T, gen };
     if (res) sync(res, root);
+    const cele = stage.closest("#cele"); if (gen && cele && !still()) cur.conf = confetti(cele);
+    if (gen) return openGen(cur, opt);
     let d = null;
     if (!still()) {
       const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, b = inner.getBoundingClientRect();
@@ -202,7 +296,7 @@ window.Cele2D = (function () {
     }
     // the hand-over happens on the frame his canvas in the scene has his picture: one frame, not a blank and not two of him
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (cur && cur.root !== root) return;
+      if (!cur || cur.root !== root) return;
       MC.redraw(root);
       if (res) res.style.visibility = "hidden";
       fly.style.transform = "";
@@ -217,13 +311,49 @@ window.Cele2D = (function () {
     // Dongzhi: he comes in over the fogged window; once it is wiped open round him he is back in the room, behind the breath and the gift
     if (fly.classList.contains("c2-over")) T.push(setTimeout(() => fly.classList.remove("c2-over"), H + 2500));
   }
+  function openGen(c, opt) {
+    const { fly, inner, root, res, T } = c;
+    // he arrives in what he wears on his spot, and changes into the scene's outfit as he lands (a little hop)
+    const want = outfitOf(root), had = outfitOf(res);
+    if (res && (want[0] !== had[0] || want[1] !== had[1])) { root.dataset.hat = had[0]; root.dataset.hold = had[1]; }
+    if (opt.start) opt.start();
+    if (still()) { requestAnimationFrame(() => requestAnimationFrame(() => { if (cur !== c) return; MC.redraw(root); if (res) res.style.visibility = "hidden"; root.dataset.hat = want[0]; root.dataset.hold = want[1]; })); return; }
+    c.pr = probes(fly.parentElement); c.f = { x: 0, y: 0, s: 1 }; c.lift = 26;
+    const b = inner.getBoundingClientRect();
+    c.R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
+    place(c, 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (cur !== c) return;
+      place(c, 0); MC.redraw(root);
+      if (res) res.style.visibility = "hidden";
+      steer(c, H, 0, 1, easeOut, () => {
+        if (root.dataset.hat !== want[0] || root.dataset.hold !== want[1]) {
+          root.dataset.hat = want[0]; root.dataset.hold = want[1];
+          root.classList.remove("hop"); void root.offsetWidth; root.classList.add("hop"); T.push(setTimeout(() => root.classList.remove("hop"), 800));
+        }
+      });
+    }));
+  }
   // flies back to his spot from wherever the scene has him; returns how long that takes
   function close() {
     if (!cur) return 0;
-    const { stage, fly, inner, root, T } = cur; T.forEach(clearTimeout); T.length = 0;
+    const c = cur, { stage, fly, inner, root, T } = c; T.forEach(clearTimeout); T.length = 0;
+    if (c.raf) { cancelAnimationFrame(c.raf); c.raf = 0; }
     if (still()) return 0;
-    const res = cur.res && cur.res.isConnected ? cur.res : resident();
-    cur.res = res;
+    const res = c.res && c.res.isConnected ? c.res : resident();
+    c.res = res;
+    if (c.gen) {
+      // the scene stops where it is (his breathing and blinking go on); he straightens up and flies home in his own outfit
+      stage.getAnimations({ subtree: true }).forEach(a => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest(".m25")) return; a.pause(); });
+      const from = getComputedStyle(inner).transform; inner.style.animation = "none"; inner.style.transform = from;
+      inner.animate([{ transform: from }, { transform: "none" }], { duration: BACK, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" });
+      const b = inner.getBoundingClientRect();
+      c.R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
+      if (!c.pr) { c.pr = probes(fly.parentElement); c.f = { x: 0, y: 0, s: 1 }; c.lift = 26; }
+      const back = outfitOf(res); if (res) { root.dataset.hat = back[0]; root.dataset.hold = back[1]; }
+      steer(c, BACK, 1, 0, easeInOut);
+      return BACK;
+    }
     const fromFly = getComputedStyle(fly).transform, fromMe = getComputedStyle(inner).transform, fromLook = (root.querySelector(".m25r") ? getComputedStyle(root.querySelector(".m25r")).transform : "none");
     fly.getAnimations().forEach(a => a.cancel());
     inner.style.animation = "none"; inner.style.transform = fromMe;
@@ -241,7 +371,8 @@ window.Cele2D = (function () {
   // the scene is being taken down: the 小M on his spot is back, in the same frame
   function done() {
     if (!cur) return;
-    const { res, root, T } = cur; T.forEach(clearTimeout); cur = null;
+    const { res, root, T, conf } = cur; T.forEach(clearTimeout); if (cur.raf) cancelAnimationFrame(cur.raf); cur = null;
+    if (conf) conf.remove();
     if (res) { sync(root, res); res.style.visibility = ""; MC.redraw(res); }
   }
   return { pick, has, html, open, close, done, active: () => !!cur, H };

@@ -39,18 +39,18 @@
       var title = 'Happy Birthday, ' + mine.name + '!';
       var own = String(mine.name).toLowerCase();
       if (X && X.PEOPLE && X.PEOPLE.indexOf(own) >= 0) {   // 这个人有专属生日动画（撞节日也用它）
-        return { key: status.date + ':bd', type: 'birthday', title: title, text: fest ? greet(fest.id) : '',
+        return { key: status.date + ':bd', type: 'birthday', title: title, text: fest ? greet(fest.id) : '', person: own,
           html: X.personAct(own, mine.name), duration: 8500, sfx: 'person:' + own };
       }
       if (fest && X && X.bdFestAct) {
-        return { key: status.date + ':bd-fest', type: 'birthday-festival', title: title, text: greet(fest.id),
+        return { key: status.date + ':bd-fest', type: 'birthday-festival', title: title, text: greet(fest.id), fest: fest.id,
           html: X.bdFestAct(fest.id, 'party', 'Happy Birthday ' + mine.name), sfx: 'bdfest:' + fest.id };
       }
-      return { key: status.date + ':bd', type: 'birthday', title: title, text: mine.age ? 'Level ' + mine.age + ' unlocked.' : '',
+      return { key: status.date + ':bd', type: 'birthday', title: title, text: mine.age ? 'Level ' + mine.age + ' unlocked.' : '', act: bdScene(mine.name, year),
         html: X && X.actHtml ? X.actHtml(bdScene(mine.name, year), 'party') : '', sfx: 'bd' };
     }
     if (fest) {
-      return { key: status.date + ':' + fest.id, type: 'festival', title: greet(fest.id), text: '',
+      return { key: status.date + ':' + fest.id, type: 'festival', title: greet(fest.id), text: '', fest: fest.id,
         html: hasScene(fest.id) && X.festAct ? X.festAct(fest.id) : '', sfx: 'fest:' + fest.id };
     }
     if (others.length) {
@@ -59,9 +59,9 @@
       // 别人生日也有祝福：播寿星的场景（有专属动画的人播自己的，其他人用他今年的生日场景），小M 替大家祝福
       var first = others[0], fown = String(first.name).toLowerCase(), oTitle = 'Happy Birthday, ' + who + '! 🎂', oText = 'M wishes ' + who + ' a happy birthday! Say happy birthday 🎉';
       if (X && X.PEOPLE && X.PEOPLE.indexOf(fown) >= 0 && X.personAct) {
-        return { key: status.date + ':others', type: 'others-birthday', title: oTitle, text: oText, html: X.personAct(fown, first.name), duration: 8500, sfx: 'person:' + fown };
+        return { key: status.date + ':others', type: 'others-birthday', title: oTitle, text: oText, person: fown, html: X.personAct(fown, first.name), duration: 8500, sfx: 'person:' + fown };
       }
-      return { key: status.date + ':others', type: 'others-birthday', title: oTitle, text: oText,
+      return { key: status.date + ':others', type: 'others-birthday', title: oTitle, text: oText, act: bdScene(first.name, year),
         html: X && X.actHtml ? X.actHtml(bdScene(first.name, year), 'party') : '', sfx: X && X.actHtml ? 'bd' : 'others' };
     }
     return null;
