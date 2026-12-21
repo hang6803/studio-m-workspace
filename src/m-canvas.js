@@ -9,8 +9,8 @@
 // html.away, reduced motion, Settings → Animations) keeps acting on those divs; each frame the canvas reads their computed
 // transform / opacity / colour and paints 小M in that pose. Nothing about his moves is copied here.
 //
-// Used for the always-there 小M (PIN screen, the 小M button, avatars) and all festival outfits. Full-screen celebration
-// scenes (#cele) still use xiaom.js' CSS-3D 小M. Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
+// Used for every 小M: the always-there one (PIN screen, the 小M button, avatars), all festival outfits, and the 小M in the
+// full-screen celebration scenes (#cele, cele2d.js). Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
 // window.MCanvas is null and the app uses xiaom.js as before; if a canvas can't be set up, that one 小M is swapped for the CSS one.
 window.MCanvas = (function () {
   "use strict";
