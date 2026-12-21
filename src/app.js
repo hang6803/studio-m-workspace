@@ -476,7 +476,8 @@ function mSVG(back) {
 // 小M is the 2.5D one from xiaom.js (the same file the Backup page uses); the flat drawing above is only the fallback
 const X = window.XiaoM;
 // the always-there 小M (PIN screen, the 小M button, avatars) is drawn into one canvas when it can be (m-canvas.js, 0.9.47): the CSS 3D
-// one kept WindowServer at ~90% in Safari and the Mac app. Outfits and the festival / birthday scenes stay CSS 3D.
+// one kept WindowServer at ~90% in Safari and the Mac app. Every festival outfit is drawn there too, and the celebration scenes'
+// 小M is the same canvas one (cele2d.js); the CSS 3D 小M is only the fallback when there is no canvas.
 const MC = window.MCanvas;
 const face = back => X ? (MC ? MC.html(back) : back ? X.camBackSVG("", "M") : X.camSVG("", "", "M")) : mSVG(back);
 // one move at a time on a 2.5D 小M (hop, cheer, shrug, squish, land…), taken off again when it is done
