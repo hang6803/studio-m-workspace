@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.2";
+const APP_VER = "1.0.3";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -722,7 +722,7 @@ function lock(msg) {
   session = null; entered = ""; clearTimeout(legacyT); preload = null; lastPin = "";
   $("shell").hidden = true; $("setup").hidden = true; $("lock").hidden = false;
   $("lockMsg").textContent = msg || ""; drawDots();
-  $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = "";
+  $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear();
   undockM(); closeM(true); MBTN.hidden = true; if (graph) graph.stop();
   closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob(true);
   ppl = null; logRows = null; pplAt = 0; editOpen = null; if (data) data.me = null; shownView = "";
@@ -3897,7 +3897,7 @@ function scenes(on, replay) {
   if (X && MC && MC.supports(hat, hold)) $("mpAv").innerHTML = hat || hold ? MC.html(false, "M", hat, hold) : face(false);
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
-  if (c && (replay || C.shouldPlay(c))) { C.markPlayed(c); celebrate(c); }
+  if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celebrate(c); }   // every open plays today's greeting once (1.0.3)
 }
 function celeOptimize(stage) {
   if (!stage) return;
@@ -4101,8 +4101,13 @@ function celeClose(now) {
 }
 $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });
-// birthdays arrive with the first refresh: run once more then (it only plays what hasn't played today)
+// birthdays arrive with the first refresh: run once more then (it only plays what hasn't played since this open)
+// 1.0.3: the greeting plays every time the app is opened that day, not once a day. "Opened" = a sign-in (launch or
+// unlock), or coming back to the app from the background (a phone keeps the web app in memory, so that is how you
+// open it again there; on the Mac, back from minimised, hidden or another desktop). celeSeen holds what has played
+// since then; a refresh that brings the same day doesn't replay it.
 let festKey = "";
+const celeSeen = new Set();
 const festKeyNow = () => JSON.stringify(birthdays || {}) + (simDate() || ymd(new Date()));   // real date in the key: a new day re-runs while unlocked
 function festAfterData() {
   const k = festKeyNow();
@@ -4121,6 +4126,12 @@ function drawFest(s) {
 $("simDate").addEventListener("change", e => { store.set("mSimDate", e.target.value || ""); festKey = festKeyNow(); scenes(true, true); });
 $("simClear").addEventListener("click", () => { store.set("mSimDate", ""); festKey = festKeyNow(); scenes(true); });
 $("festReplay").addEventListener("click", () => scenes(true, true));
+// a new day while the app stays open (left open past midnight): look at the date every minute, not only when data changes
+setInterval(() => { if (session && festKey && !document.hidden) festAfterData(); }, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !session || !festKey) return;
+  celeSeen.clear(); festKey = festKeyNow(); scenes(true);   // opened again from the background: play today's greeting
+});
 
 // ---------------------------------------------------------------- settings
 function drawFx() {
