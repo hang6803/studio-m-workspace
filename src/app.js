@@ -4091,10 +4091,11 @@ $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });
 // birthdays arrive with the first refresh: run once more then (it only plays what hasn't played since this open)
 // 1.0.3: the greeting plays every time the app is opened that day, not once a day. "Opened" = a sign-in (launch or
-// unlock), or coming back to the app after 5+ minutes away (a phone keeps the web app in memory, so that is how you
-// open it again there). celeSeen holds what has played since then; a refresh that brings the same day doesn't replay it.
-let festKey = "", festAwayAt = 0;
-const celeSeen = new Set(), FEST_REOPEN = 5 * 60 * 1000;
+// unlock), or coming back to the app from the background (a phone keeps the web app in memory, so that is how you
+// open it again there; on the Mac, back from minimised, hidden or another desktop). celeSeen holds what has played
+// since then; a refresh that brings the same day doesn't replay it.
+let festKey = "";
+const celeSeen = new Set();
 const festKeyNow = () => JSON.stringify(birthdays || {}) + (simDate() || ymd(new Date()));   // real date in the key: a new day re-runs while unlocked
 function festAfterData() {
   const k = festKeyNow();
@@ -4116,11 +4117,8 @@ $("festReplay").addEventListener("click", () => scenes(true, true));
 // a new day while the app stays open (left open past midnight): look at the date every minute, not only when data changes
 setInterval(() => { if (session && festKey && !document.hidden) festAfterData(); }, 60000);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { festAwayAt = Date.now(); return; }
-  const away = festAwayAt ? Date.now() - festAwayAt : 0; festAwayAt = 0;
-  if (!session || !festKey) return;
-  if (away >= FEST_REOPEN) { celeSeen.clear(); festKey = festKeyNow(); scenes(true); }   // opened again: play today's greeting
-  else festAfterData();   // back after a moment: only a new day plays
+  if (document.hidden || !session || !festKey) return;
+  celeSeen.clear(); festKey = festKeyNow(); scenes(true);   // opened again from the background: play today's greeting
 });
 
 // ---------------------------------------------------------------- settings
