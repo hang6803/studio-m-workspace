@@ -122,6 +122,23 @@ window.Cele2D = (function () {
 .c2s .c2-march { transform-origin: 50% 100%; animation: c2march 4s ease-out both }
 @keyframes c2march { 0% { transform: translateX(-190px) } 8% { transform: translate(-140px, -7px) } 16% { transform: translate(-90px, 0) } 24% { transform: translate(-40px, -7px) } 30% { transform: none }
   40% { transform: translateY(-16px) scale(.96, 1.05) } 46% { transform: translateY(2px) scale(1.06, .94) } 52%, 100% { transform: none } }
+/* the three people's own birthday scenes (Hang, Mun, Michael): xiaom.js' scenes and classes, drawn flat. Its world is 2.6x the
+   card, so it is scaled back down from the card's middle; depth is gone (each layer is drawn at the size the old 3D showed) */
+.c2pw { position: absolute; left: 114px; top: 146px; width: 0; height: 0; transform: scale(.384615); transform-origin: 0 0; z-index: 0 }
+.c2pw.c2pw div { transform-style: flat }
+.c2pw .c2pu { position: absolute; left: -130px; top: -159.9px; width: 100px; height: 100px; transform: scale(2.6); transform-origin: 0 0 }
+.c2pw .c2pu .c2m { left: 0; top: 0 }
+.c2pw .c2pb { width: 16px; height: 10px; border-radius: 2px; opacity: 0; animation: x5bpP 5.6s ease-out .5s both }
+/* Hang turns round on his boat: his back while the camera comes in, then caught, he turns to you (a canvas each way) */
+.c2pw .c2p-tf, .c2pw .c2p-tb { transform-origin: 50% 100% }
+.c2pw .c2p-tf { animation: c2pTf 8s ease-in-out both }
+.c2pw .c2p-tb { transform: scaleX(0); animation: c2pTb 8s ease-in-out both }
+#cele.c2d.out .c2p-tb { visibility: hidden }
+@keyframes c2pTf { 0%, 12.5% { transform: none } 14.5% { transform: translateY(-12px) scaleX(0) } 14.6%, 42% { transform: scaleX(0) } 46% { transform: translateY(-15px) scaleX(0) } 50% { transform: translateY(2px) scale(1.06, .94) } 54%, 100% { transform: none } }
+@keyframes c2pTb { 0%, 14.5% { transform: translateY(-12px) scaleX(0) } 17% { transform: translateY(2px) scale(1.06, .94) } 19%, 34% { transform: none } 37% { transform: rotate(-3deg) } 40% { transform: rotate(3deg) } 42% { transform: none } 46%, 100% { transform: translateY(-15px) scaleX(0) } }
+/* his cake flies at you (the old one came 1900 px towards the camera) */
+.c2pw .c2p-hcake { opacity: 0; animation: c2pHCake 8s cubic-bezier(.5, 0, .8, .4) both }
+@keyframes c2pHCake { 0%, 64% { opacity: 0; transform: scale(0) } 67% { opacity: 1; transform: scale(1.15) } 70% { opacity: 1; transform: translateY(-20px) } 73% { opacity: 1; transform: translateY(-60px) rotate(-8deg) scale(1.4) } 80% { opacity: 1; transform: translateY(-40px) rotate(14deg) scale(16) } 81%, 100% { opacity: 0; transform: translateY(-40px) scale(16) } }
 @media (prefers-reduced-motion: reduce) { .c2s, .c2s * { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }
 `;
   const st = document.createElement("style"); st.id = "cele2d-css"; st.textContent = CSS; document.head.appendChild(st);
@@ -194,6 +211,64 @@ window.Cele2D = (function () {
   };
   const gen = (cls, h) => `<div class="c2s c2s-gen ${cls}">${flyWrap(h)}</div>`;
 
+  // ---------- the people's own birthday scenes (cele2d-people.js: xiaom.js' PERSON code as it is) ----------
+  // Flat stand-ins for xiaom.js' helpers: the same world (2.6x the card, origin at the card's 114, 146), each layer placed in 2D
+  // where the old perspective showed it, at that size, and stacked by its depth; props are their front drawing; 小M is the canvas one.
+  const PPL = window.Cele2DPeople ? window.Cele2DPeople((() => {
+    const U = 2.6, X = sx => (sx - 114) * U, Y = sy => (sy - 146) * U, F = 44, OY = Y(118);
+    const proj = (x, y, z) => { const f = z ? 2184 / (2184 - z) : 1; return `translate(${(x * f).toFixed(1)}px, ${(OY + (y - OY) * f).toFixed(1)}px)` + (f !== 1 ? ` scale(${f.toFixed(4)})` : ""); };
+    const el = (cls, css, parent) => {
+      const d = document.createElement("div"); d.className = cls || ""; d.dataset.g = "1";
+      css = (css || "").replace(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*([-\d.]+)px\)/, (_, x, y, z) => { d.dataset.z = z; return proj(+x, +y, +z); })
+        .replace(/scale3d\(([-\d.]+),\s*([-\d.]+),\s*[-\d.]+\)/, "scale($1, $2)");
+      if (css) d.style.cssText = css;
+      if (d.dataset.z != null) d.style.zIndex = Math.round(+d.dataset.z);
+      parent.appendChild(d); return d;
+    };
+    const place = (parent, at, z) => {   // the outer box of a layer; on 小M (his face, his cake) no perspective, just above him
+      const o = document.createElement("div"); o.className = "abs";
+      o.style.transform = parent.closest(".c2p-act") ? `translate(${X(at[0])}px, ${Y(at[1])}px)` : proj(X(at[0]), Y(at[1]), z);
+      o.dataset.z = z; o.style.zIndex = Math.round(z); parent.appendChild(o); return o;
+    };
+    function flat(parent, { at, z = 0, cls = "", css = "", html = "" }) {
+      const w = at[2] * U, h = (at[3] || at[2]) * U;
+      const f = document.createElement("div"); f.className = "flat " + cls.replace(/\bh-cake\b/, "c2p-hcake");
+      f.style.cssText = `left:0;top:0;width:${w}px;height:${h}px;${css}`; f.innerHTML = html; place(parent, at, z).appendChild(f); return f;
+    }
+    function prop(parent, { mk, vb, at, z = 0, cls = "", o = [.5, .5], delay }) {
+      const w = at[2] * U, h = (at[3] || at[2] * vb[3] / vb[2]) * U;
+      const g = document.createElement("div"); g.className = "abs " + cls;
+      g.style.cssText = `transform-origin:${o[0] * w}px ${o[1] * h}px` + (delay != null ? `;animation-delay:${delay}s` : "");
+      g.innerHTML = `<svg width="${w}" height="${h}" viewBox="${vb.join(" ")}" style="position:absolute;left:0;top:0;overflow:visible" aria-hidden="true">${mk}</svg>`;
+      place(parent, at, z).appendChild(g); return g;
+    }
+    function M(parent, { hat = "", hold = "", left = 64, top = 84, size = 100, cls = "", delay }) {
+      const s = size / 100, cx = left + size * .5, cy = top + size * .615, turn = /\bh-turn\b/.test(cls);
+      const pos = document.createElement("div"); pos.className = "abs"; pos.dataset.z = 0; pos.style.cssText = `transform:translate(${X(cx)}px, ${Y(cy)}px) scale(${s});z-index:0`;
+      parent.appendChild(pos);
+      const act = document.createElement("div"); act.className = "abs c2p-act " + cls.replace(/\bh-turn\b/, "");
+      act.style.cssText = "transform-origin:0 99px" + (delay != null ? `;animation-delay:${delay}s` : ""); pos.appendChild(act);
+      const u = document.createElement("div"); u.className = "c2pu"; act.appendChild(u);
+      u.innerHTML = `<div class="c2m${turn ? " c2p-tf" : ""}">${CAM(hat, hold)}</div>` + (turn ? `<div class="c2m c2p-tb">${MC.html(true, "M, seen from behind", MC.supports(hat, "") ? hat : "", "")}</div>` : "");
+      return act;
+    }
+    const BITS = (parent, cls, l, t, z = F + 40) => [[-30, -28, "#f48020"], [28, -30, "#fff"], [-38, 4, "#f48020"], [38, 2, "#fff"], [-16, -40, "#f48020"], [18, -42, "#fff"], [-24, 24, "#f48020"], [26, 22, "#fff"]]
+      .forEach(([x, y, c]) => flat(parent, { at: [l, t, 6, 4], z, cls: "c2pb", css: `--bx:${x * U}px;--by:${y * U}px;background:${c}` }));
+    return { el, flat, prop, M, BITS, esc, X, Y, U, F };
+  })()) : null;
+  // a group is stacked by the nearest thing in it, as the old 3D had it
+  function zfix(n) {
+    let m = -Infinity;
+    for (const ch of n.children) { const z = ch.dataset.z != null ? +ch.dataset.z : ch.dataset.g ? zfix(ch) : 0; if (z > m) m = z; }
+    if (m === -Infinity) m = 0;
+    if (n.dataset.g && n.dataset.z == null) n.style.zIndex = Math.round(m);
+    return n.dataset.z != null ? +n.dataset.z : m;
+  }
+  function person(key, name) {
+    const { scene, light, ov } = PPL.make(key, name); zfix(scene);
+    return `<div class="c2pw m25s">${scene.outerHTML}</div><div class="m25-light${light ? " " + light : ""}"></div>` + (ov.length ? `<div class="m25s m25-ov">${ov.join("")}</div>` : "");
+  }
+
   const has = id => !!SCENES[id] && MC.supports(SCENES[id][0], SCENES[id][1]);
   function html(id, me) {
     const [hat, hold, top, make] = SCENES[id], s = make(me), wrap = x => s.shake ? `<div class="gr xm-shake">${x}</div>` : x;
@@ -201,9 +276,10 @@ window.Cele2D = (function () {
     return `<div class="c2s c2s-${id}"><div class="c2-back">${wrap(s.back)}</div><div class="c2-fly${top ? " c2-over" : ""}">${s.shake ? `<div class="c2-sh xm-shake">${m}</div>` : m}</div><div class="c2-front">${wrap(s.front)}</div></div>`;
   }
   // a celebration this file draws → { html(me), theatre }. c carries what celebrate.js picked: c.fest (festival id), c.act
-  // (birthday scene 01–12), c.person (someone with a scene of their own: still the 1.0 scene, not drawn here yet)
+  // (birthday scene 01–12), c.person / c.pname (someone with a scene of their own, and the name on it)
   function pick(c) {
-    if (!c || c.person) return null;
+    if (!c) return null;
+    if (c.person) return PPL && PPL.PEOPLE.indexOf(c.person) >= 0 ? { html: () => gen("c2s-p c2s-p-" + c.person, person(c.person, c.pname || c.person)) } : null;
     const id = c.fest || (c.type === "festival" ? String(c.key || "").split(":").pop() : "");
     if (c.type === "festival") {
       if (has(id)) return { theatre: true, html: me => html(id, me) };
@@ -239,7 +315,7 @@ window.Cele2D = (function () {
     const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, s = R.width / (at.w * k);
     return { s, x: (R.left - S.left) / k - at.x * s, y: (R.top - S.top) / k - at.y * s };
   }
-  const tr = d => `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px) scale(${d.s.toFixed(4)})`;
+  const tr = d => `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px)${d.r ? ` rotate(${d.r.toFixed(4)}rad)` : ""} scale(${d.s.toFixed(4)})`;
 
   // ---------- the hand-off in a Backup scene: his scene moves on while he flies, so he is steered to it frame by frame ----------
   // Three still points in his group give its place, size and turn on screen right now (the group may itself be moving); each
@@ -253,10 +329,13 @@ window.Cele2D = (function () {
     const sc = Math.hypot(ax, ay) || 1, f = c.f, r = c.inner.getBoundingClientRect(), [lx, ly] = toL(r.left + r.width / 2, r.top + r.height / 2);
     // where the scene has him, with no fly, and how big: his box times the scene's own scale on him (a pop-up starts small)
     let k = 1; try { const m = new DOMMatrix(getComputedStyle(c.inner).transform); k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1; } catch (e) {}
-    const cx = (lx - f.x) / f.s, cy = (ly - f.y) / f.s, wn = (c.inner.offsetWidth || 1) * k;
+    const r0 = f.r || 0, ux = (lx - f.x) / f.s, uy = (ly - f.y) / f.s, cx = Math.cos(r0) * ux + Math.sin(r0) * uy, cy = -Math.sin(r0) * ux + Math.cos(r0) * uy, wn = (c.inner.offsetWidth || 1) * k;
     const R = c.R, [rx, ry] = toL(R.left + R.width / 2, R.top + R.height / 2), rw = R.width / sc;
     const lift = c.lift * Math.sin(Math.PI * p), dx = rx + (cx - rx) * p, dy = ry + (cy - ry) * p - lift, s = (rw + (wn - rw) * p) / wn;
-    c.f = { s, x: dx - s * cx, y: dy - s * cy };
+    // his group may be turned (riding a diving dragon): he leaves his spot upright and takes on its turn as he arrives
+    let q = -Math.atan2(ay, ax) * (1 - p); q = Math.abs(q) < 1e-4 ? 0 : q;
+    const cs = Math.cos(q), sn = Math.sin(q);
+    c.f = { s, r: q, x: dx - s * (cs * cx - sn * cy), y: dy - s * (sn * cx + cs * cy) };
     c.fly.style.transform = p >= 1 ? "" : tr(c.f);
   }
   const easeOut = t => 1 - Math.pow(1 - t, 3), easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -283,7 +362,7 @@ window.Cele2D = (function () {
     const res = resident(), T = [], gen = !!stage.querySelector(".c2s-gen");
     cur = { stage, fly, inner, root, res, T, gen };
     if (res) sync(res, root);
-    const cele = stage.closest("#cele"); if (gen && cele && !still()) cur.conf = confetti(cele);
+    const cele = stage.closest("#cele"); if (gen && cele && !still() && !stage.querySelector(".c2s-p")) cur.conf = confetti(cele);
     if (gen) return openGen(cur, opt);
     let d = null;
     if (!still()) {
