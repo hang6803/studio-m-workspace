@@ -50,9 +50,9 @@ window.Cele2D = (function () {
 @keyframes thWarm { 0%, 74% { opacity: 0 } 80%, 100% { opacity: 1 } }
 
 /* Dongzhi, "HOT!": fogged window wiped open -> blows on one -> eats it -> too hot, breath fogs the lens -> hands you the pink one */
-.c2s .dz-bg { left: 0; top: 0; width: 229px; height: 200px; background: radial-gradient(ellipse 60% 55% at 50% 40%, #c8784a 0%, #7a4030 45%, #3b2230 80%, #24161c 100%); box-shadow: 0 0 0 3000px #24161c }
+.c2s .dz-bg { left: -400px; top: -300px; width: 1029px; height: 800px; background: radial-gradient(ellipse 137.4px 110px at 514.5px 380px, #c8784a 0%, #7a4030 45%, #3b2230 80%, #24161c 100%) #24161c }
 .c2s .dz-lamp { left: 150px; top: 10px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 150, .75), transparent 70%) }
-.c2s .dz-table { left: -3000px; right: -3000px; top: 176px; height: 24px; background: linear-gradient(#a8693f, #6a3e26 40%, #3e2417); border-top: 2px solid #c88a5c; box-shadow: 0 3000px 0 3000px #3e2417 }
+.c2s .dz-table { left: -400px; width: 1029px; top: 176px; height: 424px; background: linear-gradient(#a8693f, #6a3e26 9.6px, #3e2417 24px); border-top: 2px solid #c88a5c }
 .c2s .dz-me { transform-origin: 50% 100%; animation: dzMe 8s ${OUT} var(--h) both }
 @keyframes dzMe { 0%, 28% { transform: none } 33%, 37% { transform: translateY(2px) scale(1.02, .95) } 40% { transform: none }
   45% { transform: translateY(-20px) scale(.95, 1.06) } 48% { transform: translateY(2px) scale(1.07, .93) } 51% { transform: translateY(-13px) rotate(-5deg) } 54% { transform: translateY(1px) rotate(4deg) } 57% { transform: translateY(-5px) } 60%, 100% { transform: none } }
@@ -69,16 +69,17 @@ window.Cele2D = (function () {
 @keyframes dzBreath { 0%, 47% { opacity: 0 } 51% { opacity: .92 } 58% { opacity: .6 } 66%, 100% { opacity: 0 } }
 .c2s .dz-gift { left: 106px; top: 148px; width: 16px; height: 16px; z-index: 5; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 16%, #ffc2cf 38%, #f08ca6); border: 1.5px solid #141414; box-shadow: 0 0 12px 4px rgba(255, 179, 196, .55); animation: dzGift 8s ${OUT} var(--h) both }
 @keyframes dzGift { 0%, 64% { opacity: 0; transform: scale(.4) } 67% { opacity: 1; transform: scale(1) } 84%, 100% { opacity: 1; transform: translate(0, -58px) scale(3.6) } }
-.c2s .dz-fog { left: 114px; top: 110px; width: 310px; aspect-ratio: 1; border-radius: 50%; z-index: 6; transform: translate(-50%, -50%); box-shadow: 0 0 13px 3000px rgba(214, 224, 242, .92); opacity: 0; animation: dzFog 8s cubic-bezier(.2, .9, .2, 1) var(--h) both }
-@keyframes dzFog { 0%, 11% { width: 0; opacity: 1 } 17% { width: 55px; opacity: 1 } 19% { width: 50px; opacity: 1 } 27% { width: 165px; opacity: 1 } 34%, 100% { width: 310px; opacity: 0 } }
+@property --dzr { syntax: "<length>"; inherits: false; initial-value: 0px }
+.c2s .dz-fog { left: -400px; top: -300px; width: 1029px; height: 800px; z-index: 6; --dzr: 155px; background: radial-gradient(circle at 514px 410px, transparent calc(var(--dzr) - 6.5px), rgba(214, 224, 242, .92) calc(var(--dzr) + 6.5px)); opacity: 0; animation: dzFog 8s cubic-bezier(.2, .9, .2, 1) var(--h) both }
+@keyframes dzFog { 0%, 11% { --dzr: 0px; opacity: 1 } 17% { --dzr: 27.5px; opacity: 1 } 19% { --dzr: 25px; opacity: 1 } 27% { --dzr: 82.5px; opacity: 1 } 34%, 100% { --dzr: 155px; opacity: 0 } }
 
 /* Christmas, "Stuck!": hat peeks out of the chimney -> out, glances both ways -> dives in head first, stuck -> soot blows him out (snap + shake) -> gifts in slow motion, one with your name -> lands in the snow */
 .c2s .xm-shake { animation: xmShake 8s linear var(--h) both }
 @keyframes xmShake { 0%, 57% { transform: none } 58% { transform: translate(6px, -5px) } 59% { transform: translate(-6px, 4px) } 60% { transform: translate(4px, 3px) } 61% { transform: translate(-2px, -2px) } 62%, 100% { transform: none } }
-.c2s .xm-sky { left: 0; top: 0; width: 229px; height: 200px; background: linear-gradient(#070b18 0%, #111a33 55%, #1c2a48 100%); box-shadow: 0 0 0 3000px #070b18 }
+.c2s .xm-sky { left: -400px; top: -300px; width: 1029px; height: 800px; background: linear-gradient(#070b18 300px, #111a33 410px, #1c2a48 500px) }
 .c2s .xm-moon { left: 178px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: #fff6e0; box-shadow: 0 0 14px 4px rgba(255, 246, 224, .3) }
-.c2s .xm-roof { left: -3000px; right: -3000px; top: 176px; height: 24px; background: linear-gradient(#f3f3f5 0 5px, #d9dbe4 5px 6px, #5a2e24 6px, #3a1d17); box-shadow: 0 3000px 0 3000px #3a1d17 }
-.c2s .xm-roof.f { top: 180px; height: 20px; z-index: 2; background: linear-gradient(#4a2620, #2e1712); box-shadow: 0 3000px 0 3000px #2e1712 }
+.c2s .xm-roof { left: -400px; width: 1029px; top: 176px; height: 424px; background: linear-gradient(#f3f3f5 0 5px, #d9dbe4 5px 6px, #5a2e24 6px, #3a1d17 24px) }
+.c2s .xm-roof.f { top: 180px; height: 420px; z-index: 2; background: linear-gradient(#4a2620, #2e1712 20px) }
 .c2s .xm-me { left: 130px; top: 100px; width: 80px; height: 80px; transform-origin: 50% 100%; animation: xmMe 8s ${OUT} var(--h) both }
 @keyframes xmMe { 0%, 4% { transform: translate(-111px, 40px) } 9% { transform: translate(-111px, -14px) } 11% { transform: translate(-111px, -14px) rotate(-9deg) } 13% { transform: translate(-111px, -14px) rotate(9deg) } 15% { transform: translate(-111px, -14px) }
   20% { transform: translate(-62px, -58px) rotate(10deg); animation-timing-function: ${FALL} } 25% { transform: translate(0, 2px) scale(1.08, .92) } 27%, 36% { transform: none }
