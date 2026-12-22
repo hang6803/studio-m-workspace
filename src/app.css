@@ -1396,6 +1396,11 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
 .cele-box { position: absolute; inset: 0; width: auto; height: auto; margin: 0; --k: 1.7 }
 .cele-stage { position: absolute; left: 50%; top: 44%; width: 229px; height: 200px; margin: -100px 0 0 -114.5px; overflow: visible; border-radius: 0;
   transform: scale(var(--k)); transform-origin: 50% 50% }
+/* 1.0.11: in WebKit (the Mac app, Safari, iPhone) the scene is enlarged with zoom, not transform (cele2d.js sets cele-zoom):
+   WebKit painted each moving layer at the screen's density and then blew it up 2-3×, so the scene was blurry on a Mac. Zoomed,
+   it is laid out at the size it is shown and painted sharp. Same size and place: zoom scales its own margins too, so it stays
+   centred on the same point */
+:root.cele-zoom .cele-stage { transform: none; zoom: var(--k) }
 .cele-stage .m25-light { inset: -160px -260px; border-radius: 0 }
 /* Hang's cake hits the screen: the whole screen goes cream with it (the splat's own colour, shown and hidden with it),
    the splat a little bigger and its words bigger, readable on a phone */

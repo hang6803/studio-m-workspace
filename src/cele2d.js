@@ -17,6 +17,23 @@ window.Cele2D = (function () {
   if (!MC || !MC.supports) return null;
   const H = 900, BACK = 650;   // fly in (ms, before the theatre starts), fly back
   const OUT = "cubic-bezier(.16, 1, .3, 1)", FALL = "cubic-bezier(.5, 0, .9, .4)";
+  // 1.0.11: on a Mac (and Safari, iPhone: WebKit) the scene is enlarged with CSS zoom, not transform. WebKit paints every
+  // moving layer at the screen's own density and only then scales it up with its parent's transform (GraphicsLayerCA: the
+  // contents scale is device scale × page scale; a parent's transform is not counted), so a scene shown 2-3× its size came out
+  // blurry on the Mac. With zoom it is laid out at the size it is shown and every layer is painted sharp. Chrome (Android,
+  // Windows) already paints a transformed layer at the size it is shown, so it keeps transform, as before.
+  const UA = navigator.userAgent, ZOOM = /AppleWebKit/.test(UA) && !/Chrome\/|Chromium|Edg\//.test(UA) && window.CSS && window.CSS.supports("zoom", "2");
+  if (ZOOM) document.documentElement.classList.add("cele-zoom");
+  // a box in the zoomed scene, in screen px. Newer WebKit gives that from getBoundingClientRect, as Chrome does; older WebKit
+  // gives it divided by the zoom (the scene's own px), so that is multiplied back here (tested once, on a box of its own)
+  let legacy = null;
+  function rect(el) {
+    const r = el.getBoundingClientRect(), st = ZOOM && el.closest ? el.closest(".cele-stage") : null;
+    if (!st) return r;
+    if (legacy == null) { const t = document.createElement("div"); t.style.cssText = "position:fixed;left:0;top:0;width:10px;height:10px;zoom:2;visibility:hidden;pointer-events:none"; document.body.appendChild(t); legacy = t.getBoundingClientRect().width < 15; t.remove(); }
+    const f = legacy ? parseFloat(st.parentElement.style.getPropertyValue("--k") || getComputedStyle(st.parentElement).getPropertyValue("--k")) || 1 : 1;
+    return f === 1 ? r : { left: r.left * f, top: r.top * f, right: r.right * f, bottom: r.bottom * f, width: r.width * f, height: r.height * f };
+  }
 
   const CSS = `
 #cele.c2d, #cele.c2d .cele-card, :root.ui1 #cele.c2d .cele-box { animation: none }
@@ -360,7 +377,7 @@ window.Cele2D = (function () {
     let best = null, bw = 0;
     document.querySelectorAll(".m25.mc").forEach(r => {
       if (r.closest("#cele")) return;
-      const b = r.getBoundingClientRect();
+      const b = rect(r);
       if (b.width < 8 || b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth) return;
       if (getComputedStyle(r).visibility === "hidden" || !r.offsetParent) return;
       if (b.width > bw) { best = r; bw = b.width; }
@@ -376,7 +393,7 @@ window.Cele2D = (function () {
   }
   // where the box `el` (in stage px, at `at`) has to move and scale to sit exactly on the screen rect R
   function onto(stage, at, R) {
-    const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, s = R.width / (at.w * k);
+    const S = rect(stage), k = S.width / 229 || 1, s = R.width / (at.w * k);
     return { s, x: (R.left - S.left) / k - at.x * s, y: (R.top - S.top) / k - at.y * s };
   }
   const tr = d => `translate(${d.x.toFixed(2)}px, ${d.y.toFixed(2)}px)${d.r ? ` rotate(${d.r.toFixed(4)}rad)` : ""} scale(${d.s.toFixed(4)})`;
@@ -388,9 +405,9 @@ window.Cele2D = (function () {
     return [[0, 0], [100, 0], [0, 100]].map(([x, y]) => { const i = document.createElement("i"); i.className = "c2-probe"; i.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0`; par.appendChild(i); return i; });
   }
   function place(c, p) {
-    const [a, b, d] = c.pr.map(i => i.getBoundingClientRect()), ax = (b.left - a.left) / 100, ay = (b.top - a.top) / 100, bx = (d.left - a.left) / 100, by = (d.top - a.top) / 100;
+    const [a, b, d] = c.pr.map(i => rect(i)), ax = (b.left - a.left) / 100, ay = (b.top - a.top) / 100, bx = (d.left - a.left) / 100, by = (d.top - a.top) / 100;
     const det = ax * by - bx * ay || 1, toL = (X, Y) => { const dx = X - a.left, dy = Y - a.top; return [(dx * by - dy * bx) / det, (ax * dy - ay * dx) / det]; };
-    const sc = Math.hypot(ax, ay) || 1, f = c.f, r = c.inner.getBoundingClientRect(), [lx, ly] = toL(r.left + r.width / 2, r.top + r.height / 2);
+    const sc = Math.hypot(ax, ay) || 1, f = c.f, r = rect(c.inner), [lx, ly] = toL(r.left + r.width / 2, r.top + r.height / 2);
     // where the scene has him, with no fly, and how big: his box times the scene's own scale on him (a pop-up starts small)
     let k = 1; try { const m = new DOMMatrix(getComputedStyle(c.inner).transform); k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1; } catch (e) {}
     const r0 = f.r || 0, ux = (lx - f.x) / f.s, uy = (ly - f.y) / f.s, cx = Math.cos(r0) * ux + Math.sin(r0) * uy, cy = -Math.sin(r0) * ux + Math.cos(r0) * uy, wn = (c.inner.offsetWidth || 1) * k;
@@ -430,10 +447,10 @@ window.Cele2D = (function () {
     if (gen) return openGen(cur, opt);
     let d = null;
     if (!still()) {
-      const S = stage.getBoundingClientRect(), k = S.width / 229 || 1, b = inner.getBoundingClientRect();
+      const S = rect(stage), k = S.width / 229 || 1, b = rect(inner);
       const at = { x: (b.left - S.left) / k, y: (b.top - S.top) / k, w: b.width / k };
       // no 小M on screen (a page without him): he comes up from below the screen's bottom edge
-      const R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width };
+      const R = res ? rect(res) : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width };
       d = onto(stage, at, R);
       fly.style.transform = tr(d);
     }
@@ -462,8 +479,8 @@ window.Cele2D = (function () {
     if (opt.start) opt.start();
     if (still()) { requestAnimationFrame(() => requestAnimationFrame(() => { if (cur !== c) return; MC.redraw(root); if (res) res.style.visibility = "hidden"; root.dataset.hat = want[0]; root.dataset.hold = want[1]; })); return; }
     c.pr = probes(fly.parentElement); c.f = { x: 0, y: 0, s: 1 }; c.lift = 26;
-    const b = inner.getBoundingClientRect();
-    c.R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
+    const b = rect(inner);
+    c.R = res ? rect(res) : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
     place(c, 0);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (cur !== c) return;
@@ -490,8 +507,8 @@ window.Cele2D = (function () {
       stage.getAnimations({ subtree: true }).forEach(a => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest(".m25")) return; a.pause(); });
       const from = getComputedStyle(inner).transform; inner.style.animation = "none"; inner.style.transform = from;
       inner.animate([{ transform: from }, { transform: "none" }], { duration: BACK, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" });
-      const b = inner.getBoundingClientRect();
-      c.R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
+      const b = rect(inner);
+      c.R = res ? rect(res) : { left: innerWidth / 2 - b.width / 2, top: innerHeight + 24, width: b.width, height: b.height };
       if (!c.pr) { c.pr = probes(fly.parentElement); c.f = { x: 0, y: 0, s: 1 }; c.lift = 26; }
       const back = outfitOf(res); if (res) { root.dataset.hat = back[0]; root.dataset.hold = back[1]; }
       steer(c, BACK, 1, 0, easeInOut);
@@ -503,7 +520,7 @@ window.Cele2D = (function () {
     const r = root.querySelector(".m25r"); if (r) { r.style.animation = "none"; r.style.transform = fromLook; }
     fly.classList.add("c2-over");
     const at = { x: inner.offsetLeft, y: inner.offsetTop, w: inner.offsetWidth };
-    const R = res ? res.getBoundingClientRect() : { left: innerWidth / 2 - at.w, top: innerHeight + 24, width: inner.getBoundingClientRect().width };
+    const R = res ? rect(res) : { left: innerWidth / 2 - at.w, top: innerHeight + 24, width: rect(inner).width };
     const d = onto(stage, at, R);
     const o = { duration: BACK, easing: "cubic-bezier(.3, 0, .2, 1)", fill: "forwards" };
     fly.animate([{ transform: fromFly === "none" ? "none" : fromFly }, { transform: `translate(${(d.x * .6).toFixed(1)}px, ${(d.y * .6 - 26).toFixed(1)}px) scale(${((d.s + 1) / 2).toFixed(3)})`, offset: .45 }, { transform: tr(d) }], o);
@@ -518,5 +535,5 @@ window.Cele2D = (function () {
     if (conf) conf.remove();
     if (res) { sync(root, res); res.style.visibility = ""; MC.redraw(res); }
   }
-  return { pick, has, html, open, close, done, active: () => !!cur, H };
+  return { pick, has, html, open, close, done, active: () => !!cur, H, rect };
 })();

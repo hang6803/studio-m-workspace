@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.10";
+const APP_VER = "1.0.11";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -3844,7 +3844,10 @@ function startFestParticles(s, z, opt) {
   function size() {
     const b = cv.getBoundingClientRect();
     W = Math.max(1, Math.round(b.width)); H = Math.max(1, Math.round(b.height));
-    cv.width = W; cv.height = H;   // DPR=1: soft ambient particles, 4x fewer pixels than 2x Retina
+    // DPR=1: soft ambient particles, 4x fewer pixels than 2x Retina. 1.0.11: in a celebration on a computer they are drawn at
+    // the screen's density (up to 2×), so its small far flakes and sparks are sharp on a Mac's screen; a phone keeps 1×
+    const d = opt.host && !TOUCH ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d); if (d !== 1) g.setTransform(d, 0, 0, d, 0, 0);
     const area = (W * H) / (1280 * (down ? 416 : 800));
     let want = Math.round((BASE[kind] || 12) * [0, .45, .7, 1][lv] * Math.min(1.3, Math.max(.45, area)));
     if (t.kind === "quiet") want = Math.round((BASE[kind] || 8) * .5);
@@ -4102,8 +4105,9 @@ function celeTone() {
   const el = $("cele"), st = $("celeStage"); el.style.removeProperty("--cele-bg"); if (el.hidden || !st.firstChild) return;
   const W = innerWidth, H = innerHeight, cols = v => (v.match(/rgba?\([^)]+\)/g) || []).filter(c => !/,\s*0\)$/.test(c));
   let hi = null, lo = null;
+  const box = n => window.Cele2D && Cele2D.rect ? Cele2D.rect(n) : n.getBoundingClientRect();   // in screen px, zoomed scene or not (1.0.11)
   st.querySelectorAll(".flat").forEach(n => {
-    const r = n.getBoundingClientRect(); if (r.width < W * .8 || r.height < 8) return;
+    const r = box(n); if (r.width < W * .8 || r.height < 8) return;
     const cs = getComputedStyle(n), img = cs.backgroundImage, c = /linear-gradient/.test(img) ? cols(img) : cs.backgroundColor && !/rgba\(.*,\s*0\)|transparent/.test(cs.backgroundColor) ? [cs.backgroundColor] : [];
     if (!c.length) return;
     if (!hi || r.top < hi.y) hi = { y: r.top, c: c[0], n };
@@ -4118,7 +4122,7 @@ function celeTone() {
   // and that made Hang's boat scene stutter on the phone. A phone gets none at all: there the scene's sky and sea already
   // reach past the screen's sides, and its top and bottom meet the same colour
   const moving = n => n.closest(".m25") || (() => { for (let e = n; e && e !== st; e = e.parentElement) if (e.getAnimations().length) return true; return false; })();
-  st.querySelectorAll(".flat").forEach(n => { const r = n.getBoundingClientRect(), side = r.width > boxW * 1.02 && r.height > 8 && (r.left > 1 || r.right < W - 1), v = vert(n);
+  st.querySelectorAll(".flat").forEach(n => { const r = box(n), side = r.width > boxW * 1.02 && r.height > 8 && (r.left > 1 || r.right < W - 1), v = vert(n);
     if (TOUCH || (!side && !v) || !(n.style.background || n.style.backgroundImage || /background/.test(n.getAttribute("style") || "")) || moving(n)) return;
     const m = [side ? X : "", v].filter(Boolean);
     n.style.webkitMaskImage = n.style.maskImage = m.join(", ");

@@ -33,6 +33,7 @@ window.MCanvas = (function () {
 
   // ---------- matrices (DOMMatrix = CSS transform semantics) ----------
   const M = s => new DOMMatrix(s || undefined);
+  const FINE = !matchMedia("(pointer: coarse)").matches;
   const about = (m, ox, oy, oz) => M().translate(ox, oy, oz).multiply(m).translate(-ox, -oy, -oz);   // transform-origin
   const box = (left, top, w, h, tr) => M().translate(left, top).multiply(about(M(tr), w / 2, h / 2, 0));   // a CSS box, origin 50% 50%
 
@@ -532,7 +533,8 @@ window.MCanvas = (function () {
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
     it.sig = sig;
     // data-zoom: a 小M inside a scaled stage (the 2D festival scenes, cele2d.js) is drawn at the size he is shown, not his layout size
-    const dpr = Math.min(Math.min(window.devicePixelRatio || 1, 2) * (parseFloat(it.root.dataset.zoom) || 1), 4), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
+    // (1.0.11: up to 6× on a computer, where a Mac's 2× screen and a scene shown 2-3× its size need more than 4; a phone keeps 4)
+    const dpr = Math.min(Math.min(window.devicePixelRatio || 1, 2) * (parseFloat(it.root.dataset.zoom) || 1), FINE ? 6 : 4), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
     if (it.cv.width !== cw || it.cv.height !== ch) { it.cv.width = cw; it.cv.height = ch; }
     const k = bw / 260, d = 900 * k, Ox = bw / 2, Oy = .615 * bh, POx = bw / 2, POy = .3 * bh;
     const I = M(), mt = tf(cs.t) || I, mr = tf(cs.r) || I, ma = tf(cs.all) || I, mb = tf(cs.body) || I;
