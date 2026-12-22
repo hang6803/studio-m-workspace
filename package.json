@@ -1,7 +1,7 @@
 {
   "name": "studio-m-workspace",
   "private": true,
-  "version": "1.0.8",
+  "version": "1.0.10",
   "scripts": {
     "test": "node --test tools/test-build.mjs tools/test-apps-script-scope.mjs tools/test-brain.mjs tools/test-sched.mjs tools/test-cele.mjs",
     "build:web": "node tools/build.mjs",

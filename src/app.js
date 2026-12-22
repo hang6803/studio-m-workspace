@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.8";
+const APP_VER = "1.0.10";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -969,7 +969,8 @@ function paint() {
   if (v === "classic") loadBackup();
   if (v === "team") { if (shownView !== "team") { $("teamLog").hidden = true; loadPeople(true).then(loadLog); } drawTeam(); }
   shownView = v;
-  if (v === "settings") { drawTheme(); drawAI(); drawVoice(); drawFx(); drawFest(); drawLearn(); drawRemind(); drawBioSet(); drawMotion(); }
+  // each card on its own: one that fails no longer leaves every card after it undrawn (1.0.10)
+  if (v === "settings") [drawTheme, drawAI, drawVoice, drawFx, drawFest, drawLearn, drawRemind, drawBioSet, drawMotion].forEach(f => { try { const r = f(); if (r && r.catch) r.catch(e => console.error(e)); } catch (e) { console.error("[settings] " + f.name, e); if (f !== drawFest) { festErrOf("settings " + f.name, e); drawFest(); } } });
 }
 function markNav() {
   const key = route.name === "drive" || route.name === "editor" ? route.name + ":" + route.key : route.name === "job" ? "" : route.name === "classic" ? "backup" : route.name;
@@ -3281,7 +3282,7 @@ function awaySync(e) {
   const on = document.hidden ? true : back ? false : t === "pointerout" ? !e.relatedTarget && !document.hasFocus() : !document.hasFocus();
   if (on === AWAY.on) return; AWAY.on = on;
   document.documentElement.classList.toggle("away", on);
-  if (!on && celePending) { const c = celePending; celePending = null; celebrate(c); }   // a greeting that waited for you (1.0.4)
+  if (!on && celePending) { const c = celePending; celePending = null; celePlay(c); }   // a greeting that waited for you (1.0.4)
   if (!document.documentElement.classList.contains("cele-open")) {
     space.away(on);
     if (graph) { if (on) graph.stop(); else if (session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start(); }
@@ -3294,7 +3295,9 @@ document.addEventListener("pointerout", e => { if (!e.relatedTarget && !AWAY.on)
 // paused (html.away), so the scene sat on its first, invisible frame and closed by itself 8 s later: nobody saw it. That is
 // what happened after a fingerprint sign-in on Android: the phone's fingerprint sheet takes the page's focus, and the page
 // doesn't always get it back until the screen is touched. Now the greeting waits and starts the moment you're back.
-function celeShow(c) { if (AWAY.on) { celePending = c; return; } celePending = null; celebrate(c); }
+function celeShow(c) { if (AWAY.on) { celePending = c; return; } celePending = null; celePlay(c); }
+// a scene that fails to start must not leave a half-open, invisible overlay: close it and say why (Settings → Festivals card)
+function celePlay(c) { try { celebrate(c); } catch (e) { festErrOf("scene " + (c && c.key || ""), e); try { celeClose(true); } catch (x) {} if (route.name === "settings") drawFest(); } }
 // the finger (or face) just matched on this phone: the person is looking at the app, whatever focus the page was given back
 function bioBack() {
   const go = () => { if (!document.hidden) awaySync({ type: "pointerdown" }); };
@@ -3751,10 +3754,21 @@ const FX = { stop: () => {}, celeStop: () => {}, t: 0 };
 // date left on the device is ignored. Matched by name (Hang or JHang, any case), not by role: the boss is Michael.
 const isDev = () => !!session && /^j?hang$/i.test(String(session.name || "").trim());
 const simDate = () => { if (!isDev()) return ""; const v = store.get("mSimDate", ""); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ""; };
+// 1.0.10: an error here used to stop everything after it without a word (on the Mac app: no greeting, "Play today again" did
+// nothing and Settings stopped at the Festivals card). Now it is caught, kept in festErr and shown on that card, and the
+// festivals still work without the birthdays if those are what failed.
+let festErr = "";
+const festErrOf = (where, e) => { festErr = where + ": " + (e && (e.name ? e.name + ": " : "") + (e && e.message || e) || "unknown error"); try { console.error("[festivals] " + where, e); } catch (x) {} };
 function festStatus() {
   const F = window.XiaoMFestivals; if (!F || !session) return null;
-  const people = Object.entries(birthdays || {}).map(([name, birthday]) => ({ name, birthday }));
-  return F.status(simDate() || new Date(), { people, me: session.name });
+  const when = simDate() || new Date();
+  try {
+    const people = Object.entries(birthdays || {}).map(([name, birthday]) => ({ name, birthday }));
+    return F.status(when, { people, me: session.name });
+  } catch (e) {
+    festErrOf("festival dates", e);
+    try { return F.status(when, { people: [], me: session.name }); } catch (e2) { festErrOf("festival dates (no birthdays)", e2); return null; }
+  }
 }
 function startFestParticles(s, z, opt) {
   opt = opt || {};
@@ -3897,6 +3911,10 @@ function startFestParticles(s, z, opt) {
   }
 }
 function scenes(on, replay) {
+  try { scenesRun(on, replay); }
+  catch (e) { festErrOf(on ? "greeting" : "greeting off", e); if (route.name === "settings") drawFest(); if (replay) toast("Couldn't play it: " + festErr); }
+}
+function scenesRun(on, replay) {
   clearTimeout(FX.wait); FX.stop(); FX.stop = () => {}; clearTimeout(FX.t);
   const T = window.XiaoMFestTheme;
   if (!on) { if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) { Pet.wear(face(false)); $("mpAv").innerHTML = face(false); } return; }
@@ -4140,9 +4158,15 @@ function festAfterData() {
   FX.wait = setTimeout(() => (window.requestIdleCallback || (g => g()))(() => { if (session && festKey === k) scenes(true); }, { timeout: 2500 }), 1800);
 }
 function drawFest(s) {
-  s = s || festStatus(); const t = s && s.theme, el = $("festNow"); if (!el) return;
-  el.textContent = (simDate() ? "Pretending today is " + (isoToDmyPad(s.date) || s.date) + ". " : "") + (!t ? "No festival coming up in the next 14 days." : t.daysLeft ? t.en + " in " + t.daysLeft + " day" + (t.daysLeft > 1 ? "s" : "") + "." : "Today: " + t.en + "!");
-  $("simDate").value = simDate(); syncDmy($("simDate")); $("simBox").hidden = $("simClear").hidden = !isDev();
+  const el = $("festNow"); if (!el) return;
+  try {
+    s = s || festStatus(); const t = s && s.theme;
+    el.textContent = (simDate() && s ? "Pretending today is " + (isoToDmyPad(s.date) || s.date) + ". " : "") + (!t ? "No festival coming up in the next 14 days." : t.daysLeft ? t.en + " in " + t.daysLeft + " day" + (t.daysLeft > 1 ? "s" : "") + "." : "Today: " + t.en + "!");
+    $("simBox").hidden = $("simClear").hidden = !isDev();
+    $("simDate").value = simDate(); syncDmy($("simDate"));
+  } catch (e) { festErrOf("festival card", e); }
+  // what went wrong, in words (a screenshot of this card is all it takes to find the cause)
+  if (festErr) el.textContent = (el.textContent ? el.textContent + " " : "") + "Problem: " + festErr;
 }
 $("simDate").addEventListener("change", e => { store.set("mSimDate", e.target.value || ""); festKey = festKeyNow(); scenes(true, true); });
 $("simClear").addEventListener("click", () => { store.set("mSimDate", ""); festKey = festKeyNow(); scenes(true); });
