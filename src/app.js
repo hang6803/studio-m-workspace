@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.4";
+const APP_VER = "1.0.5";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
