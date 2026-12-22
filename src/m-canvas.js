@@ -497,7 +497,7 @@ window.MCanvas = (function () {
     const P2 = s => getComputedStyle(s);   // live CSSStyleDeclaration objects: read each frame, no new lookups
     const hat = root.dataset.hat || "", hold = root.dataset.hold || "";
     const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true, inCele: !!root.closest("#cele"),
-      hat, hold, rootCs: P2(root),
+      hat, hold, rootCs: P2(root), hostCs: root.parentElement ? getComputedStyle(root.parentElement) : null,
       list: P.concat(HAT_P[hat] || [], HOLD_P[hold] || []),
       cs: { t: P2(q(root, "m25t")), r: P2(q(root, "m25r")), all: P2(q(root, "cm-all")), body: P2(q(root, "cm-body")), tuft: P2(q(root, "cm-tuft")),
         burst: P2(q(root, "cm-burst")), blush: P2(q(root, "cm-blush")), brow: P2(q(root, "cm-brow")), sweat: P2(q(root, "cm-sweat")),
@@ -521,6 +521,10 @@ window.MCanvas = (function () {
   function draw(it) {
     const { cs, ctx, w: bw, h: bh } = it;
     if (!bw || !bh || it.rootCs.visibility === "hidden") return;
+    // 1.0.8: a 小M whose holder is squashed flat or faded out can't be seen (Hang's birthday has two, his front and his back,
+    // and only one shows at a time): not drawn, so a phone draws one 小M a frame there, not two; drawn again the frame he shows
+    if (it.hostCs) { const ht = it.hostCs.transform, hm = ht && ht !== "none" ? ht.match(/^matrix\(([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+)/) : null;
+      if (it.hostCs.opacity === "0" || (hm && ((+hm[1] === 0 && +hm[2] === 0) || (+hm[3] === 0 && +hm[4] === 0)))) { it.sig = ""; return; } }
     const sig = [cs.t.transform, cs.r.transform, cs.all.transform, cs.all.transformOrigin, cs.body.transform, cs.tuft.transform, cs.burst.transform, cs.burst.opacity,
       cs.blush.opacity, cs.brow.opacity, cs.sweat.opacity, cs.sweat.transform, cs.side.backgroundColor, cs.pupil.transform, cs.lid.transform, cs.heart.transform, cs.heart.display, bw, bh].join("|");
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
