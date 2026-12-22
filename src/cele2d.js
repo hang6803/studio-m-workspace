@@ -205,7 +205,7 @@ window.Cele2D = (function () {
   const dressed = id => { const o = OUTFIT[id] || ["", ""]; return () => CAM(o[0], o[1]); };
   // every festival is a mini-theatre (cele2d-theatre.js): a little 8 s story, then the greeting
   const TH = window.Cele2DTheatre && window.Cele2DPeople && window.Cele2DPeople.P
-    ? window.Cele2DTheatre({ cam: id => dressed(id)(), P: window.Cele2DPeople.P, FW, esc }) : null;
+    ? window.Cele2DTheatre({ cam: id => dressed(id)(), camHH: CAM, P: window.Cele2DPeople.P, FW, esc }) : null;
   if (TH) { const st3 = document.createElement("style"); st3.id = "cele2d-theatre-css"; st3.textContent = TH.CSS; document.head.appendChild(st3); }
   const genFest = id => OWN[id] ? (B && OWN[id]()) : B && FEST[id] ? window.Cele2DBackup(dressed(id), "").festAct(FEST[id]) : null;
   const flyWrap = h => {   // the first 小M of a scene goes in a fly box of its own (at his group's corner), which carries him in and back
@@ -291,6 +291,8 @@ window.Cele2D = (function () {
       const h = genFest(id); return h ? { html: () => gen("c2s-" + id, h) } : null;
     }
     if (!B) return null;
+    if (TH && c.type === "birthday-festival" && id) { const k = FEST[id] || "cny"; return { dur: 8500, html: () => gen("c2t c2t-bdfest", TH.html("bdfest", k, B.FSHORT[id] || B.FSHORT[k] || "", id)) }; }
+    if (TH && (c.type === "birthday" || c.type === "others-birthday") && c.act && TH.has("bd" + c.act)) return { dur: 8500, html: () => gen("c2t c2t-bd" + c.act, TH.html("bd" + c.act)) };
     if (c.type === "birthday-festival" && id) return { html: () => gen("c2s-bdfest", B.bdFestAct(B.FSHORT[id] ? id : "cny", "party")) };
     if ((c.type === "birthday" || c.type === "others-birthday") && c.act) return { html: () => gen("c2s-bd", B.BUNT + B.actHtml(c.act, "party")) };
     return null;

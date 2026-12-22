@@ -5,15 +5,15 @@
 // lib: { cam(hat, hold) → canvas 小M html, P (xiaom.js prop drawings), FW(x, y, colour, delay) fireworks, esc }
 window.Cele2DTheatre = function (lib) {
   "use strict";
-  const { cam, P, FW, esc } = lib;
+  const { cam, camHH, P, FW, esc } = lib;
   const svg = (p, extra = "") => `<svg viewBox="${p.vb.join(" ")}" aria-hidden="true">${p.mk}${extra}</svg>`;
   const ab = (cls, st, h = "") => `<span class="ab ${cls}" style="${st}">${h}</span>`;
   const bg = css => `<i class="bg" style="background:${css}"></i>`;
   const gnd = (top, css) => `<i class="gnd" style="top:${top}px;background:${css}"></i>`;
   const W = (text, x, y, dl, more = "") => `<span class="w" style="left:${x}px;top:${y}px;--dl:${dl}s;${more}">${esc(text)}</span>`;
   const BAN = (text, dl) => `<div class="ban" style="--dl:${dl}s"><div class="fs-gban">${esc(text)}</div></div>`;
-  const FL = (dl, more = "") => `<i class="fl" style="--dl:${dl}s;${more}"></i>`;
-  const SP = (x, y, dl, n = 10, r = 40, cols = ["#f48020", "#fff", "#ffd166"], up = 0) => `<span class="sp" style="left:${x}px;top:${y}px">${Array.from({ length: n }, (_, i) => {
+  const FL = (dl, more = "") => `<i class="flx" style="--dl:${dl}s;${more}"></i>`;
+  const SP = (x, y, dl, n = 10, r = 40, cols = ["#f48020", "#fff", "#ffd166"], up = 0) => `<span class="spr" style="left:${x}px;top:${y}px">${Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + .3, k = .6 + (i % 3) * .2;
     return `<i style="--c:${cols[i % cols.length]};--x:${(Math.cos(a) * r * k).toFixed(1)}px;--y:${(Math.sin(a) * r * k - up).toFixed(1)}px;--dl:${dl}s;--rt:${i % 2 ? 300 : -260}deg"></i>`;
   }).join("")}</span>`;
@@ -109,7 +109,7 @@ window.Cele2DTheatre = function (lib) {
   50% { opacity: 1; transform: translate(92px, 24px) } 56% { transform: translate(40px, -80px) rotate(-300deg) } 62% { opacity: 1; transform: translate(10px, -44px) rotate(-520deg) } 66% { transform: translate(-30px, -70px) rotate(-640deg) } 72% { opacity: 1; transform: translate(-60px, 40px) rotate(-760deg) } 73%, 100% { opacity: 0; transform: translate(-60px, 40px) } }
 .c2t .cg-spl { width: 30px; height: 8px; margin-left: -15px; border: 2px solid #cfe8ff; border-radius: 50%; opacity: 0; animation: cgSpl 1.2s ease-out 2.6s both }
 .c2t .cg-spl.b { animation-delay: 2.85s }
-@keyframes cgSpl { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(2.4) } }
+@keyframes cgSpl { 0% { opacity: 0; transform: scale(.3) } 5% { opacity: 1 } 100% { opacity: 0; transform: scale(2.4) } }
 .c2t .cg-fish { opacity: 0; animation: cgFish 8s ease-in-out both }
 @keyframes cgFish { 0%, 44% { opacity: 0; transform: translateY(10px) } 46% { opacity: 1; transform: translateY(-24px) rotate(-30deg) } 50% { opacity: 1; transform: translate(-6px, -30px) rotate(20deg) } 54% { opacity: 1; transform: translateY(4px) rotate(60deg) } 56%, 100% { opacity: 0; transform: translateY(10px) } }
 .c2t .cg-bang { animation: dcOn 8s linear both; --a: 46%; --b: 52% }
@@ -290,7 +290,7 @@ window.Cele2DTheatre = function (lib) {
 .c2t .mk-q { animation: dcOn 8s linear both; --a: 36%; --b: 49% }
 `);
 
-  CSS.push(`
+  const COMMON = (`
 .c2t .bg { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px }
 .c2t .gnd { position: absolute; left: -400px; width: 1029px; height: 400px }
 .c2t .m { transform-origin: 50% 100% }
@@ -300,11 +300,11 @@ window.Cele2DTheatre = function (lib) {
 .c2t .ban { position: absolute; left: 0; top: 4px; width: 229px; display: flex; justify-content: center; opacity: 0; z-index: 8; animation: c2tBan .6s cubic-bezier(.34, 1.56, .64, 1) var(--dl) both }
 .c2t .ban .fs-gban { animation: none; font-size: 11px }
 @keyframes c2tBan { from { opacity: 0; transform: translateY(-30px) scale(.4) } to { opacity: 1; transform: none } }
-.c2t .fl { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; background: #fff; opacity: 0; z-index: 7; pointer-events: none; animation: c2tFl var(--d, .5s) ease-out var(--dl) both }
+.c2t .flx { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; background: #fff; opacity: 0; z-index: 7; pointer-events: none; animation: c2tFl var(--d, .5s) ease-out var(--dl) both }
 @keyframes c2tFl { 0% { opacity: 0 } 15% { opacity: var(--o, .9) } 100% { opacity: 0 } }
-.c2t .sp { position: absolute; width: 0; height: 0; z-index: 6 }
-.c2t .sp i { position: absolute; left: -3px; top: -2px; width: 6px; height: 4px; border-radius: 1px; background: var(--c); opacity: 0; animation: c2tSp var(--d, 1s) cubic-bezier(.2, .7, .3, 1) var(--dl) both }
-@keyframes c2tSp { 0% { opacity: 1; transform: none } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rt, 300deg)) } }
+.c2t .spr { position: absolute; width: 0; height: 0; z-index: 6 }
+.c2t .spr i { position: absolute; left: -3px; top: -2px; width: 6px; height: 4px; border-radius: 1px; background: var(--c); opacity: 0; animation: c2tSp var(--d, 1s) cubic-bezier(.2, .7, .3, 1) var(--dl) both }
+@keyframes c2tSp { 0% { opacity: 0; transform: none } 3% { opacity: 1 } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rt, 300deg)) } }
 .c2t .dc { opacity: 0; z-index: 2 }
 .c2t .dc svg { display: block; width: 100%; height: auto }
 /* a decal on 小M shows from --a to --b of the 8 s */
@@ -313,11 +313,289 @@ window.Cele2DTheatre = function (lib) {
 `);
   // dcOn can't read --a/--b inside @keyframes in every browser, so each decal gets its own keyframes from its --a/--b
   const DC = { "ny-q": [48, 57], "ny-soot": [63, 101], "cy-bang": [29, 33], "cg-bang": [46, 52], "ry-sw": [44, 61], "ma-bang": [56, 63], "ma-sw": [60, 72], "dv-q": [44, 54], "mk-q": [36, 49] };
-  Object.entries(DC).forEach(([k, [a, b]]) => CSS.push(`.c2t .${k} { animation: dc_${k.replace("-", "_")} 8s linear both }
-@keyframes dc_${k.replace("-", "_")} { 0%, ${a - .5}% { opacity: 0; transform: scale(.4) } ${a}% { opacity: 1; transform: scale(1.2) } ${a + 1.5}%, ${Math.min(b - .5, 99.5)}% { opacity: 1; transform: none } ${Math.min(b, 100)}%, 100% { opacity: ${b > 100 ? 1 : 0} } }`));
+  const dcRule = (k, a, b) => CSS.push(`.c2t .${k} { animation: dc_${k.replace(/-/g, "_")} 8s linear both }
+@keyframes dc_${k.replace(/-/g, "_")} { 0%, ${a - .5}% { opacity: 0; transform: scale(.4) } ${a}% { opacity: 1; transform: scale(1.2) } ${a + 1.5}%, ${Math.min(b - .5, 99.5)}% { opacity: 1; transform: none } ${Math.min(b, 100)}%, 100% { opacity: ${b > 100 ? 1 : 0} } }`);
+  Object.entries(DC).forEach(([k, [a, b]]) => dcRule(k, a, b));
   CSS.push(`.c2t .cg-h { animation: dcHeart 1.4s ease-out both }
 @keyframes dcHeart { 0% { opacity: 0; transform: scale(.3) } 25% { opacity: 1; transform: scale(1.2) } 100% { opacity: 0; transform: translateY(-30px) } }`);
 
-  const common = CSS.splice(CSS.length - (Object.keys(DC).length + 2), 1);   // the shared block goes first, so a scene's own rules win
-  return { has: id => !!S[id], html: id => S[id](id), CSS: common.concat(CSS).join("\n") };
+  // ---------- birthdays: the Backup page's 12 birthday gags, each grown into an 8 s story (same props), and birthday-on-a-festival
+  const ROOM = `${bg("linear-gradient(#2a1a33 300px,#3d2548 430px,#4a2c4a 500px)")}<span class="ab" style="left:0;top:-2px;width:229px">${P.BUNT}</span>${gnd(180, "#24162a")}`;
+  const SKY = `${bg("linear-gradient(#4fa3e0 300px,#9fd0f2 440px,#d8eef8 500px)")}<i class="ab mk-cl" style="left:10px;top:30px"></i><i class="ab mk-cl b" style="left:140px;top:70px"></i>`;
+  const bm = (cls, hold = "", extra = "") => `<div class="c2m m ${cls}">${camHH("party", hold)}${extra}</div>`;
+  const BD = "HAPPY BIRTHDAY";
+  const CAKE = (cls, st) => `<span class="ab ${cls}" style="${st}"><svg viewBox="0 -6 112 72" aria-hidden="true"><rect x="4" y="32" width="104" height="34" rx="4" fill="#fff" stroke="#141414" stroke-width="1.5"/><path d="M4 36 Q4 32 8 32 H104 Q108 32 108 36 Q100 42 92 36 Q84 42 76 36 Q68 42 60 36 Q52 42 44 36 Q36 42 28 36 Q20 42 12 36 Q8 40 4 36 Z" fill="#f48020" stroke="#141414" stroke-width="1.2"/><rect x="22" y="14" width="68" height="20" rx="4" fill="#fff" stroke="#141414" stroke-width="1.5"/><path d="M22 18 Q22 14 26 14 H86 Q90 14 90 18 Q84 23 78 18 Q72 23 66 18 Q60 23 54 18 Q48 23 42 18 Q36 23 30 18 Q26 21 22 18 Z" fill="#f48020" stroke="#141414" stroke-width="1.2"/><rect x="38" y="4" width="4" height="10" rx="1" fill="#fff" stroke="#141414" stroke-width="1"/><rect x="54" y="4" width="4" height="10" rx="1" fill="#fff" stroke="#141414" stroke-width="1"/><rect x="70" y="4" width="4" height="10" rx="1" fill="#fff" stroke="#141414" stroke-width="1"/><g class="flm"><path d="M40 -4 C37 0 37 2.5 40 4 C43 2.5 43 0 40 -4 Z M56 -4 C53 0 53 2.5 56 4 C59 2.5 59 0 56 -4 Z M72 -4 C69 0 69 2.5 72 4 C75 2.5 75 0 72 -4 Z" fill="#f48020"/></g></svg></span>`;
+  CSS.push(`
+.c2t .flm { transform-box: fill-box; transform-origin: 50% 100% }
+.c2t .bdc { z-index: 3 }
+`);
+
+  // 01 the little plane: it sputters, dips, he pats it, it loops the loop, the banner flies.
+  S.bd01 = () => `${SKY}${gnd(186, "#6aa860")}
+    <div class="ab b1g" style="left:0;top:0;width:229px;height:200px">
+      <div class="ab" style="left:-36px;top:160px;width:80px;height:22px;background:#f48020;border:1.5px solid #141414;border-radius:2px;display:grid;place-items:center;font-size:8px;font-weight:800;color:#141414;letter-spacing:.05em">HAPPY B-DAY</div><div class="ab" style="left:44px;top:170px;width:6px;height:2px;background:#a3a3a3"></div>
+      ${bm("b1-me", "", D.bang("b1-bang"))}
+      <span class="ab" style="left:40px;top:156px;width:150px"><svg viewBox="0 0 150 40" aria-hidden="true"><path d="M6 6 L22 20 L6 26 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="76" cy="25" rx="64" ry="11" fill="#fff" stroke="#141414" stroke-width="1.5"/><path d="M60 27 L94 27 L80 39 L56 39 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><circle cx="112" cy="23" r="3" fill="#262626"/><circle cx="122" cy="23" r="3" fill="#262626"/><rect class="b1-prop" x="140" y="11" width="4" height="28" rx="2" fill="#a3a3a3"/></svg></span>
+      ${[0, 1, 2].map(i => `<i class="ab b1-puff" style="left:196px;top:166px;animation-delay:${(2.5 + i * .35).toFixed(2)}s"></i>`).join("")}
+    </div>
+    ${W("putt putt", 150, 120, 2.5, "font-size:11px;--d:1.2s")}${W("WHEEE!", 80, 30, 4.6, "font-size:18px")}
+    ${SP(114, 90, 5.9, 14, 60)}${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b1g { transform-origin: 114px 150px; animation: b1g 8s ease-in-out both }
+@keyframes b1g { 0%, 12% { transform: translateY(-50px) } 20% { transform: translateY(-58px) } 28% { transform: translateY(-48px) } 32% { transform: translateY(-50px) }
+  36% { transform: translate(6px, -36px) rotate(10deg) } 42% { transform: translate(10px, -20px) rotate(16deg) } 46%, 50% { transform: translate(8px, -24px) rotate(8deg) } 54% { transform: translateY(-46px) }
+  58% { transform: translateY(-80px) rotate(-120deg) } 63% { transform: translateY(-96px) rotate(-240deg) } 68% { transform: translateY(-60px) rotate(-360deg) } 72%, 100% { transform: translateY(-50px) rotate(-360deg) } }
+.c2t .b1-prop { transform-box: fill-box; transform-origin: center; animation: b1p .1s linear infinite }
+@keyframes b1p { 50% { transform: scaleY(.2) } }
+.c2t .b1-puff { width: 14px; height: 14px; border-radius: 50%; background: #666; opacity: 0; animation: b1puff .9s ease-out both }
+@keyframes b1puff { 0% { opacity: 0; transform: scale(.4) } 5% { opacity: .9 } 100% { opacity: 0; transform: translate(30px, -10px) scale(2) } }
+.c2t .b1-me { animation: b1me 8s ease-in-out both }
+@keyframes b1me { 0%, 44% { transform: none } 46% { transform: translateY(-4px) rotate(10deg) } 48% { transform: rotate(-4deg) } 50% { transform: translateY(-4px) rotate(10deg) } 52%, 100% { transform: none } }
+`);
+  dcRule("b1-bang", 36, 46);
+
+  // 02 surfing: cruising, a huge wave rises behind him, WIPEOUT, he shoots out of the water — POP!
+  S.bd02 = () => `${bg("linear-gradient(#5fb2e6 300px,#a6daf4 440px,#e2f4fa 500px)")}
+    <i class="ab b2-big" style="left:-40px;top:212px"></i>
+    <div class="ab b2g" style="left:0;top:0;width:229px;height:200px">
+      <span class="ab" style="left:72px;top:174px;width:86px"><svg viewBox="0 0 86 14" aria-hidden="true"><path d="M2 8 Q10 2 43 2 Q76 2 84 8 Q76 13 43 13 Q10 13 2 8 Z" fill="#f48020" stroke="#141414" stroke-width="1.5"/><path d="M12 8 H74" stroke="#fff" stroke-width="2"/></svg></span>
+      ${bm("b2-me", "", D.bang("b2-bang"))}
+    </div>
+    <i class="ab b2-sea" style="left:-400px;top:184px"></i>
+    <i class="ab b2-spl" style="left:114px;top:166px"></i>
+    ${W("WIPEOUT!", 40, 70, 4.1, "font-size:20px")}${W("POP!", 120, 40, 5.0, "font-size:24px;--r:8deg")}${SP(114, 120, 5.0, 14, 60, ["#fff", "#f48020", "#cfe8ff"])}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b2-sea { width: 1029px; height: 330px; background: linear-gradient(#2f7fb0, #1e5a86 60px); border-top: 3px solid #cfe8ff; z-index: 3; animation: b2sea 1.6s ease-in-out infinite alternate }
+@keyframes b2sea { to { transform: translate(-20px, 4px) } }
+.c2t .b2g { transform: translateY(-6px); animation: b2g 8s ease-in-out both }
+@keyframes b2g { 0%, 12% { transform: none } 18% { transform: translate(-8px, -4px) rotate(-3deg) } 24% { transform: translate(8px, 2px) rotate(3deg) } 30% { transform: translate(-6px, -3px) rotate(-2deg) } 36%, 44% { transform: none } 48% { transform: translate(10px, -30px) rotate(20deg) }
+  52%, 61% { transform: translate(20px, 70px) rotate(60deg) } 66% { transform: translate(0, -60px) rotate(-10deg) } 72% { transform: none } 75% { transform: translateY(4px) scale(1.04, .96) } 78%, 100% { transform: none } }
+.c2t .b2-big { width: 310px; height: 140px; border-radius: 60% 60% 0 0 / 100% 100% 0 0; background: linear-gradient(#3a8fc4, #2f7fb0); border-top: 6px solid #fff; z-index: 2; animation: b2big 8s ease-in both }
+@keyframes b2big { 0%, 34% { transform: none } 46% { transform: translateY(-130px) } 52% { transform: translate(40px, -100px) skewX(-20deg) } 60%, 100% { transform: translateY(0) } }
+.c2t .b2-spl { width: 0; height: 0; z-index: 4 }
+.c2t .b2-spl::before, .c2t .b2-spl::after { content: ""; position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 4px solid #fff; opacity: 0; animation: b2spl 1s ease-out 4.1s both }
+.c2t .b2-spl::after { animation-delay: 4.3s }
+@keyframes b2spl { 0% { opacity: 0; transform: scale(.2) } 5% { opacity: 1 } 100% { opacity: 0; transform: scale(1.8, .7) } }
+.c2t .b2-me { animation: b2me 8s ease-in-out both }
+@keyframes b2me { 0%, 40% { transform: none } 43% { transform: rotate(-12deg) } 46%, 100% { transform: none } }
+`);
+  dcRule("b2-bang", 41, 50);
+
+  // 03 the portrait: 3-2-1 FLASH — ACHOO, a ruined photo. Again, with the cake: CLICK, perfect.
+  S.bd03 = () => `${ROOM}
+    <span class="ab" style="left:12px;top:6px;width:26px"><svg viewBox="0 0 26 22" aria-hidden="true"><path d="M2 20 L13 3 L24 20" fill="none" stroke="#a3a3a3" stroke-width="1.5"/><circle cx="13" cy="3" r="2.5" fill="#a3a3a3"/></svg></span>
+    <div class="ab" style="left:52px;top:60px;width:124px;height:126px;box-sizing:border-box;border:6px solid #fff;border-radius:2px;background:#262626;box-shadow:inset 0 0 0 2px #f48020"></div>
+    ${bm("b3-me", "cake", D.sweat("b3-sw"))}
+    <span class="ab b3-cam" style="left:186px;top:120px;width:36px"><svg viewBox="0 0 36 64" aria-hidden="true"><path d="M18 30 L6 64 M18 30 L30 64 M18 30 V64" stroke="#a3a3a3" stroke-width="2"/><rect x="2" y="6" width="32" height="24" rx="3" fill="#262626" stroke="#141414" stroke-width="1.5"/><circle cx="18" cy="18" r="7" fill="#3d5afe" stroke="#fff" stroke-width="1.5"/><rect x="22" y="2" width="8" height="5" fill="#fff"/></svg></span>
+    ${["3", "2", "1"].map((n, i) => W(n, 196, 92, 1.0 + i * .45, "font-size:14px;--d:.4s")).join("")}
+    ${FL(2.4, "--o:.95")}${W("ACHOO!", 60, 44, 2.45, "font-size:20px;--r:-8deg")}
+    ${W("again…", 160, 92, 3.4, "font-size:12px")}${["3", "2", "1"].map((n, i) => W(n, 196, 92, 3.9 + i * .4, "font-size:14px;--d:.4s")).join("")}
+    ${FL(5.2, "--o:.95")}${W("CLICK!", 150, 70, 5.25, "font-size:18px;--r:6deg")}${SP(114, 90, 5.3, 12, 60)}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b3-me { animation: b3me 8s ease-in-out both }
+@keyframes b3me { 0%, 12% { transform: none } 15%, 27% { transform: scale(1.04) translateY(-2px) } 29% { transform: translate(-6px, 6px) rotate(-14deg) scale(1.1, .9) } 31% { transform: translate(4px, -10px) rotate(10deg) } 35%, 46% { transform: rotate(-4deg) }
+  50%, 64% { transform: translateY(-6px) scale(1.05) } 66% { transform: translateY(-14px) } 70%, 100% { transform: none } }
+`);
+  dcRule("b3-sw", 32, 46);
+
+  // 04 the hot-air balloon: up he goes; a bird lands on top and pecks… he flaps it away; confetti rains down on you.
+  S.bd04 = () => `${SKY}
+    <div class="ab b4g" style="left:0;top:0;width:229px;height:200px">
+      <span class="ab" style="left:64px;top:-2px;width:100px"><svg viewBox="0 0 100 76" aria-hidden="true"><path d="M50 74 C16 56 4 30 10 18 C18 2 82 2 90 18 C96 30 84 56 50 74 Z" fill="#f48020" stroke="#141414" stroke-width="1.5"/><path d="M50 4 C38 20 38 54 50 74 C62 54 62 20 50 4 Z" fill="#fff" stroke="#141414" stroke-width="1"/></svg></span>
+      <span class="ab" style="left:0;top:0;width:229px"><svg viewBox="0 0 229 200" aria-hidden="true"><path d="M96 66 L80 160 M132 66 L148 160" stroke="#a3a3a3" stroke-width="1.5"/></svg></span>
+      ${bm("b4-me", "", D.bang("b4-bang"))}
+      <div class="ab" style="left:76px;top:156px;width:76px;height:28px;box-sizing:border-box;background:#f48020;border:2px solid #141414;border-radius:3px 3px 8px 8px;background-image:repeating-linear-gradient(90deg,transparent 0 10px,rgba(20,20,20,.35) 10px 12px)"></div>
+      <span class="ab b4-bird" style="left:104px;top:-30px;width:20px"><svg viewBox="0 0 20 14" aria-hidden="true"><ellipse cx="10" cy="9" rx="7" ry="5" fill="#fff" stroke="#141414" stroke-width="1"/><path d="M16 8 L20 7 L16 10 Z" fill="#f48020"/><circle cx="13" cy="7" r="1" fill="#141414"/><path class="b4-wing" d="M6 8 Q2 2 9 4 Z" fill="#ddd" stroke="#141414" stroke-width=".8"/></svg></span>
+    </div>
+    ${W("peck peck", 130, 10, 3.6, "font-size:11px;--d:1s")}${W("SHOO!", 30, 60, 4.5, "font-size:18px")}
+    ${[20, 60, 100, 140, 180, 210].map((x, i) => `<span class="ab b4-cf" style="left:${x}px;top:-20px;background:${i % 2 ? "#fff" : "#f48020"};animation-delay:${(5.4 + i * .12).toFixed(2)}s"></span>`).join("")}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b4g { animation: b4g 8s ease-out both }
+@keyframes b4g { 0%, 12% { transform: translateY(20px) } 40% { transform: translateY(0) } 50% { transform: translateY(-4px) } 60%, 100% { transform: translateY(0) } }
+.c2t .b4-bird { opacity: 0; animation: b4bird 8s ease-in-out both }
+@keyframes b4bird { 0%, 36% { opacity: 0; transform: translate(80px, -40px) } 40% { opacity: 1; transform: translate(0, 28px) } 44% { transform: translate(0, 28px) rotate(20deg) } 46% { transform: translate(0, 28px) } 48% { transform: translate(0, 28px) rotate(20deg) } 50%, 56% { transform: translate(0, 28px) }
+  62% { opacity: 1; transform: translate(-120px, -60px) } 63%, 100% { opacity: 0; transform: translate(-130px, -70px) } }
+.c2t .b4-wing { transform-box: fill-box; transform-origin: 100% 100%; animation: b4w .15s linear infinite alternate }
+@keyframes b4w { to { transform: rotate(-40deg) } }
+.c2t .b4-me { animation: b4me 8s ease-in-out both }
+@keyframes b4me { 0%, 44% { transform: none } 46% { transform: rotate(-8deg) } 56% { transform: translateY(-8px) rotate(8deg) } 58% { transform: translateY(-8px) rotate(-8deg) } 60% { transform: translateY(-8px) rotate(8deg) } 62%, 66% { transform: none } 70% { transform: translateY(-8px) } 74%, 100% { transform: none } }
+.c2t .b4-cf { width: 6px; height: 4px; border-radius: 1px; opacity: 0; animation: b4cf 2.2s linear both }
+@keyframes b4cf { 0% { opacity: 0; transform: none } 2% { opacity: 1 } 100% { opacity: 1; transform: translate(10px, 240px) rotate(720deg) } }
+`);
+  dcRule("b4-bang", 46, 62);
+
+  // 05 the bike: wobble, a wheelie, BUMP — he flies off the seat… and lands right back on it, cake safe.
+  S.bd05 = () => `${ROOM}<i class="ab b5-road" style="left:-400px;top:184px"></i>
+    <div class="ab b5g" style="left:0;top:0;width:229px;height:200px">
+      ${bm("b5-me", "cake", D.bang("b5-bang"))}
+      <span class="ab" style="left:50px;top:168px;width:130px"><svg viewBox="0 0 130 46" aria-hidden="true"><g class="b5w"><circle cx="22" cy="30" r="14" fill="none" stroke="#fff" stroke-width="3"/><path d="M22 16 V44 M8 30 H36" stroke="#fff" stroke-width="1.2" opacity=".6"/></g><g class="b5w"><circle cx="108" cy="30" r="14" fill="none" stroke="#fff" stroke-width="3"/><path d="M108 16 V44 M94 30 H122" stroke="#fff" stroke-width="1.2" opacity=".6"/></g><path d="M22 30 L50 14 L80 30 L108 30 L102 6 L112 4" fill="none" stroke="#f48020" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </div>
+    <i class="ab b5-bump" style="left:150px;top:180px"></i>
+    ${W("wobble", 30, 70, 1.8, "font-size:12px;--d:1.2s")}${W("BUMP!", 120, 120, 4.4, "font-size:18px")}${W("PHEW", 140, 60, 5.4, "font-size:14px")}
+    ${SP(114, 100, 5.5, 12, 60)}${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b5-road { width: 1029px; height: 4px; background: repeating-linear-gradient(90deg, #fff 0 20px, transparent 20px 40px); opacity: .5; animation: b5road .5s linear infinite }
+@keyframes b5road { to { transform: translateX(-40px) } }
+.c2t .b5w { transform-box: fill-box; transform-origin: center; animation: b5w .4s linear infinite }
+@keyframes b5w { to { transform: rotate(360deg) } }
+.c2t .b5g { transform-origin: 72px 198px; animation: b5g 8s ease-in-out both }
+@keyframes b5g { 0%, 14% { transform: none } 20% { transform: rotate(-4deg) } 25% { transform: rotate(4deg) } 30% { transform: rotate(-3deg) } 34%, 38% { transform: none } 44%, 50% { transform: rotate(-18deg) } 54%, 100% { transform: none } }
+.c2t .b5-bump { width: 20px; height: 6px; border-radius: 6px 6px 0 0; background: #8a6436; animation: b5bump 8s linear both }
+@keyframes b5bump { 0%, 40% { transform: translateX(120px) } 56%, 100% { transform: translateX(-220px) } }
+.c2t .b5-me { animation: b5me 8s ease-in-out both }
+@keyframes b5me { 0%, 54% { transform: none } 58% { transform: translateY(-70px) rotate(-30deg) } 62% { transform: translateY(-80px) rotate(-200deg) } 66% { transform: translateY(-30px) rotate(-360deg) } 68% { transform: translateY(4px) rotate(-360deg) scale(1.08, .92) } 72%, 100% { transform: rotate(-360deg) } }
+`);
+  dcRule("b5-bang", 55, 62);
+
+  // 06 the present: he hops into the box, the lid shuts, the box wiggles… POP, out he springs. SURPRISE!
+  S.bd06 = () => `${ROOM}
+    ${bm("b6-me")}
+    <div class="ab" style="left:58px;top:118px;width:112px;height:82px;box-sizing:border-box;background:#fff;border:2px solid #141414;border-bottom:0;z-index:3"><div class="ab" style="left:48px;top:0;width:14px;height:82px;background:#f48020"></div></div>
+    <div class="ab b6-lid" style="left:52px;top:104px;width:124px;height:16px;box-sizing:border-box;background:#fff;border:2px solid #141414;border-radius:3px;z-index:4"><div class="ab" style="left:53px;top:0;width:14px;height:12px;background:#f48020"></div><span class="ab" style="left:42px;top:-14px;width:36px"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="M18 14 C10 2 2 4 4 10 C6 14 14 14 18 14 C22 14 30 14 32 10 C34 4 26 2 18 14 Z" fill="#f48020" stroke="#141414" stroke-width="1.2"/></svg></span></div>
+    ${W("knock knock?", 150, 110, 2.6, "font-size:11px;--d:1.4s")}${W("SURPRISE!", 50, 34, 4.6, "font-size:22px;--d:1.2s")}${SP(114, 120, 4.5, 16, 80)}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b6-me { animation: b6me 8s ease-in-out both }
+@keyframes b6me { 0%, 12% { transform: none } 16% { transform: translate(0, -60px) } 20%, 54% { transform: translateY(16px) scale(.74) } 58% { transform: translateY(-120px) rotate(-10deg) scale(1.08) } 63% { transform: translateY(-70px) rotate(6deg) } 67%, 100% { transform: translateY(-66px) } }
+.c2t .b6-lid { transform-origin: 50% 100%; animation: b6lid 8s ease-in-out both }
+@keyframes b6lid { 0%, 12% { transform: translateY(-120px) rotate(-30deg); opacity: 0 } 18% { opacity: 1 } 21%, 30% { transform: none } 32% { transform: translateY(-6px) rotate(4deg) } 34% { transform: none } 40% { transform: translateY(-8px) rotate(-5deg) } 42%, 46% { transform: none } 48% { transform: translateY(-10px) rotate(6deg) } 50%, 54% { transform: none }
+  58% { transform: translate(60px, -120px) rotate(160deg) } 66%, 100% { opacity: 0; transform: translate(120px, -200px) rotate(300deg) } }
+`);
+
+  // 07 three balloons lift him up. POP — he drops. POP — he drops more. The last one sets him down softly, cake and all.
+  S.bd07 = () => `${SKY}${gnd(186, "#6aa860")}
+    <div class="ab b7g" style="left:0;top:0;width:229px;height:200px">
+      <span class="ab" style="left:0;top:0;width:229px"><svg viewBox="0 0 229 200" aria-hidden="true"><path class="b7a" d="M96 36 Q104 70 114 98" fill="none" stroke="#a3a3a3" stroke-width="1.2"/><path d="M116 28 Q112 64 114 98" fill="none" stroke="#a3a3a3" stroke-width="1.2"/><path class="b7b" d="M134 40 Q124 70 114 98" fill="none" stroke="#a3a3a3" stroke-width="1.2"/><ellipse class="b7a" cx="96" cy="20" rx="14" ry="17" fill="#f48020" stroke="#141414" stroke-width="1.5"/><ellipse class="b7b" cx="134" cy="24" rx="14" ry="17" fill="#f48020" stroke="#141414" stroke-width="1.5"/><ellipse cx="116" cy="12" rx="14" ry="17" fill="#fff" stroke="#141414" stroke-width="1.5"/></svg></span>
+      ${bm("b7-me", "cake", D.bang("b7-bang"))}
+    </div>
+    ${W("POP!", 70, 0, 3.4, "font-size:16px")}${W("POP!", 140, 6, 4.4, "font-size:16px")}${SP(96, 30, 3.4, 8, 30)}${SP(134, 34, 4.4, 8, 30)}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b7g { animation: b7g 8s ease-in-out both }
+@keyframes b7g { 0%, 12% { transform: none } 38%, 42% { transform: translateY(-70px) } 46% { transform: translateY(-40px) } 48%, 54% { transform: translateY(-46px) } 58% { transform: translateY(-14px) } 60%, 62% { transform: translateY(-20px) } 74% { transform: translateY(0) } 76% { transform: translateY(3px) } 78%, 100% { transform: none } }
+.c2t .b7a { animation: b7pop 8s step-end both } .c2t .b7b { animation: b7pop2 8s step-end both }
+@keyframes b7pop { 0%, 42% { opacity: 1 } 43%, 100% { opacity: 0 } }
+@keyframes b7pop2 { 0%, 54% { opacity: 1 } 55%, 100% { opacity: 0 } }
+.c2t .b7-me { animation: b7me 8s ease-in-out both }
+@keyframes b7me { 0%, 42% { transform: none } 44% { transform: rotate(-12deg) } 48% { transform: rotate(8deg) } 52% { transform: none } 56% { transform: rotate(12deg) } 60% { transform: rotate(-8deg) } 64%, 100% { transform: none } }
+`);
+  dcRule("b7-bang", 43, 62);
+
+  // 08 the parachute: he falls… pulls the cord: nothing. Falls faster. It opens with a jerk; he floats down — and it drapes over him.
+  S.bd08 = () => `${SKY}${gnd(186, "#6aa860")}
+    <div class="ab b8g" style="left:0;top:0;width:229px;height:200px">
+      <span class="ab b8-can" style="left:54px;top:0;width:120px"><svg viewBox="54 4 120 100" aria-hidden="true"><path d="M56 40 L96 104 M172 40 L132 104 M114 40 L114 96" stroke="#a3a3a3" stroke-width="1.2"/><path d="M54 40 C54 4 174 4 174 40 Q159 32 144 40 Q129 32 114 40 Q99 32 84 40 Q69 32 54 40 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><path d="M99 37 C99 12 129 12 129 37 Q114 30 99 37 Z" fill="#fff" stroke="#141414" stroke-width="1"/></svg></span>
+      ${bm("b8-me", "", D.bang("b8-bang") + D.q("b8-q"))}
+    </div>
+    ${W("tug", 150, 90, 2.4, "font-size:12px;--d:.6s")}${W("tug!", 156, 100, 2.9, "font-size:14px;--d:.6s")}${W("FWOOMP", 40, 20, 3.4, "font-size:18px")}
+    ${SP(114, 150, 6.6, 12, 50)}${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b8g { animation: b8g 8s cubic-bezier(.4,0,.6,1) both }
+@keyframes b8g { 0%, 13% { transform: translateY(-60px) } 28% { transform: translateY(-40px) } 40% { transform: translateY(-10px) } 43% { transform: translateY(-34px) } 46% { transform: translateY(-26px) } 74% { transform: translateY(0) } 100% { transform: none } }
+.c2t .b8-can { transform-origin: 50% 100%; animation: b8can 8s ease-out both }
+@keyframes b8can { 0%, 41% { transform: translateY(50px) scale(.15, .3); opacity: 0 } 42% { opacity: 1 } 46% { transform: scale(1.1, .9) } 48%, 74% { transform: none } 80% { transform: translateY(64px) scale(1, .6) } 86% { transform: translateY(70px) scale(.9, .5) } 90%, 100% { transform: translate(40px, 70px) scale(.8, .4) rotate(20deg); opacity: 1 } }
+.c2t .b8-me { animation: b8me 8s ease-in-out both }
+@keyframes b8me { 0%, 14% { transform: none } 18% { transform: rotate(10deg) } 24% { transform: rotate(-10deg) } 28% { transform: rotate(12deg) } 32% { transform: translateY(-4px) } 34% { transform: rotate(-12deg) } 38% { transform: rotate(14deg) } 42% { transform: translateY(8px) scale(1.06, .9) } 46%, 74% { transform: none } 76% { transform: scale(1.06, .94) } 80%, 86% { transform: none } 90% { transform: translateY(-12px) } 94%, 100% { transform: none } }
+`);
+  dcRule("b8-q", 15, 28); dcRule("b8-bang", 30, 42);
+
+  // 09 the rocket: 3-2-1… pfft. He kicks it. BLAST OFF — gone. Fireworks. He comes back down holding the cake.
+  S.bd09 = () => `${bg("linear-gradient(#0a0f2a 300px,#1b2350 440px,#2a2c5a 500px)")}${STARS([[20, 20], [70, 40], [120, 8], [180, 30], [200, 70]])}${gnd(186, "#141a33")}
+    <div class="ab b9g" style="left:0;top:0;width:229px;height:200px">
+      ${bm("b9-me", "", D.q("b9-q"))}
+      <span class="ab" style="left:30px;top:158px;width:160px"><svg viewBox="0 0 160 36" aria-hidden="true"><path class="b9-fl" d="M30 10 C16 11 4 16 0 18 C4 20 16 25 30 26 Z" fill="#f48020"/><path class="b9-fl" d="M30 13 C22 14 14 17 12 18 C14 19 22 22 30 23 Z" fill="#fff"/><path d="M40 6 L28 0 L52 6 Z M40 30 L28 36 L52 30 Z" fill="#f48020" stroke="#141414" stroke-width="1.2" stroke-linejoin="round"/><path d="M30 6 H128 C144 6 156 14 158 18 C156 22 144 30 128 30 H30 Z" fill="#fff" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><path d="M128 6 C144 6 156 14 158 18 C156 22 144 30 128 30 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><circle cx="112" cy="18" r="5" fill="#262626" stroke="#141414" stroke-width="1.2"/></svg></span>
+    </div>
+    ${["3", "2", "1"].map((n, i) => `<span class="ab c2-count" style="left:64px;top:16px;--dl:${(1.0 + i * .6).toFixed(1)}s">${n}</span>`).join("")}
+    ${W("pfft", 20, 150, 2.9, "font-size:12px;--d:.6s")}${W("BLAST OFF!", 40, 100, 3.7, "font-size:20px")}
+    ${FW(40, 30, "#f48020", 4.4)}${FW(180, 26, "#fff", 4.6)}${FW(110, 8, "#ffd166", 4.8)}${FW(60, 70, "#3d5afe", 5.0)}
+    <div class="c2m m b9-cake" style="left:64px;top:-160px">${camHH("party", "cake")}</div>
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b9g { animation: b9g 8s ease-in both }
+@keyframes b9g { 0%, 38% { transform: none } 40% { transform: translateY(4px) } 42% { transform: translate(-2px, 2px) } 44% { transform: translate(2px, 4px) } 46% { transform: translateY(-30px) rotate(-30deg) } 52%, 100% { transform: translate(120px, -400px) rotate(-30deg) } }
+.c2t .b9-fl { transform-box: fill-box; transform-origin: 100% 50%; opacity: 0; animation: b9fl 8s linear both }
+@keyframes b9fl { 0%, 35% { opacity: 0 } 36% { opacity: .6; transform: scaleX(.3) } 38% { opacity: 0 } 45%, 100% { opacity: 1; transform: scaleX(1.6) } }
+.c2t .b9-me { animation: b9me 8s ease-in-out both }
+@keyframes b9me { 0%, 37% { transform: none } 39% { transform: rotate(-10deg) } 41% { transform: rotate(14deg) translateY(-6px) } 43%, 100% { transform: none } }
+.c2t .b9-cake { opacity: 0; animation: b9cake 8s cubic-bezier(.5,0,.8,.6) both }
+@keyframes b9cake { 0%, 64% { opacity: 0; transform: none } 65% { opacity: 1 } 74% { transform: translateY(240px) } 77% { transform: translateY(240px) scale(1.1, .88) } 81%, 100% { opacity: 1; transform: translateY(244px) } }
+`);
+  dcRule("b9-q", 36, 42);
+
+  // 10 the skateboard: a kickflip — he lands wobbly. A 360 — NAILED IT.
+  S.bd10 = () => `${ROOM}
+    <div class="ab b10g" style="left:0;top:0;width:229px;height:200px">
+      ${bm("b10-me", "", D.sweat("b10-sw"))}
+      <span class="ab b10-bd" style="left:60px;top:176px;width:108px"><svg viewBox="0 0 108 20" aria-hidden="true"><path d="M4 4 H104 Q108 4 106 8 Q104 11 98 11 H10 Q4 11 2 8 Q0 4 4 4 Z" fill="#f48020" stroke="#141414" stroke-width="1.5"/><circle cx="24" cy="15" r="4" fill="#fff" stroke="#141414" stroke-width="1.2"/><circle cx="84" cy="15" r="4" fill="#fff" stroke="#141414" stroke-width="1.2"/></svg></span>
+    </div>
+    ${W("NAILED IT!", 40, 40, 5.0, "font-size:20px;--d:1.2s")}${SP(114, 120, 5.0, 14, 60)}
+    ${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b10g { animation: b10g 8s ease-in-out both }
+@keyframes b10g { 0%, 12% { transform: none } 20% { transform: translateX(-30px) } 30% { transform: translateX(30px) } 36%, 100% { transform: none } }
+.c2t .b10-bd { transform-origin: 50% 50%; animation: b10bd 8s ease-in-out both }
+@keyframes b10bd { 0%, 36% { transform: none } 39% { transform: translateY(-40px) rotateX(0) } 42% { transform: translateY(-50px) scaleY(-1) rotate(10deg) } 45% { transform: translateY(-20px) } 47%, 55% { transform: none } 58% { transform: translateY(-60px) rotate(-20deg) } 64% { transform: translateY(-40px) rotate(-340deg) } 67%, 100% { transform: rotate(-360deg) } }
+.c2t .b10-me { animation: b10me 8s ease-in-out both }
+@keyframes b10me { 0%, 36% { transform: none } 40% { transform: translateY(-60px) } 45% { transform: translateY(-20px) } 47% { transform: translateY(2px) rotate(-14deg) } 49% { transform: rotate(12deg) } 51% { transform: rotate(-8deg) } 53%, 55% { transform: none }
+  58% { transform: translateY(-80px) } 62% { transform: translateY(-90px) rotate(-200deg) } 66% { transform: translateY(-20px) rotate(-360deg) } 68% { transform: translateY(3px) rotate(-360deg) scale(1.08, .92) } 72%, 100% { transform: rotate(-360deg) } }
+`);
+  dcRule("b10-sw", 48, 56);
+
+  // 11 the big cake: he blows the candles out… they light again (trick candles). Again. A huge breath — ACHOO! Out, and icing everywhere.
+  S.bd11 = () => `${ROOM}
+    ${bm("b11-me", "", D.bang("b11-bang") + `<span class="ab dc b11-ic" style="left:16px;top:24px;width:70px;height:60px"><svg viewBox="0 0 70 60"><g fill="#fff" stroke="#141414" stroke-width=".8"><circle cx="14" cy="14" r="7"/><circle cx="52" cy="10" r="6"/><circle cx="60" cy="40" r="5"/><circle cx="10" cy="44" r="6"/><circle cx="34" cy="4" r="4"/></g></svg></span>`)}
+    ${CAKE("bdc b11-cake", "left:58px;top:132px;width:112px")}
+    ${W("WHOOSH", 150, 100, 1.8, "font-size:13px;--d:.7s")}${W("?!", 70, 70, 2.6, "font-size:18px;--d:.7s")}${W("WHOOSH!!", 140, 96, 3.3, "font-size:15px;--d:.7s")}${W("ACHOO!", 120, 70, 4.9, "font-size:24px")}
+    ${SP(114, 130, 4.9, 16, 70, ["#fff", "#f48020"])}${BAN(BD, 6.0)}`;
+  CSS.push(`
+.c2t .b11-me { animation: b11me 8s ease-in-out both }
+@keyframes b11me { 0%, 12% { transform: none } 18% { transform: translateY(-4px) scale(1.08) } 22%, 25% { transform: translateY(6px) rotate(8deg) scale(.96) } 28%, 34% { transform: none } 38% { transform: translateY(-6px) scale(1.12) } 41%, 44% { transform: translateY(6px) rotate(10deg) scale(.94) } 47%, 52% { transform: none }
+  56%, 60% { transform: translateY(-10px) scale(1.2) rotate(-6deg) } 62% { transform: translateY(8px) rotate(14deg) scale(.9) } 66%, 70% { transform: none } 74% { transform: translateY(-10px) } 78%, 100% { transform: none } }
+.c2t .b11-cake .flm { animation: b11fl 8s linear both }
+@keyframes b11fl { 0%, 22% { opacity: 1; transform: none } 23% { opacity: 1; transform: skewX(30deg) scaleY(.6) } 24%, 31% { opacity: 0 } 32%, 41% { opacity: 1; transform: none } 42% { transform: skewX(40deg) scaleY(.5) } 43%, 49% { opacity: 0 } 50%, 61% { opacity: 1; transform: none } 62%, 100% { opacity: 0 } }
+`);
+  dcRule("b11-bang", 50, 56); dcRule("b11-ic", 62, 101);
+
+  // 12 the film shoot: TAKE 1 — he trips. CUT! TAKE 2 — a spin and a bow. THAT'S A WRAP!
+  const CLAP = (cls, st) => `<span class="ab ${cls}" style="${st}"><svg viewBox="0 0 108 92" aria-hidden="true"><rect x="2" y="30" width="100" height="60" rx="4" fill="#262626" stroke="#fff" stroke-width="1.5"/><text class="b12-t1" x="52" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Century Gothic, system-ui, sans-serif">TAKE 1</text><text class="b12-t2" x="52" y="66" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Century Gothic, system-ui, sans-serif">TAKE 2</text><rect x="2" y="20" width="100" height="10" fill="#fff" stroke="#141414" stroke-width="1"/><path d="M12 20 H24 L18 30 H6 Z M36 20 H48 L42 30 H30 Z M60 20 H72 L66 30 H54 Z M84 20 H96 L90 30 H78 Z" fill="#141414"/><g class="b12-arm"><rect x="2" y="8" width="100" height="10" fill="#fff" stroke="#141414" stroke-width="1"/><path d="M6 18 H18 L24 8 H12 Z M30 18 H42 L48 8 H36 Z M54 18 H66 L72 8 H60 Z M78 18 H90 L96 8 H84 Z" fill="#141414"/></g></svg></span>`;
+  S.bd12 = () => `${ROOM}
+    ${bm("b12-me", "cake", D.sweat("b12-sw"))}
+    ${CLAP("b12-clap", "left:8px;top:100px;width:52px")}
+    ${W("CLAP", 20, 84, 1.3, "font-size:11px;--d:.5s")}${W("CUT!", 150, 70, 2.9, "font-size:22px")}${W("CLAP", 20, 84, 3.6, "font-size:11px;--d:.5s")}${W("THAT'S A WRAP!", 30, 40, 5.4, "font-size:18px;--d:1.4s")}
+    ${FL(5.4, "--o:.7")}${SP(114, 100, 5.5, 14, 60)}${BAN(BD, 6.2)}`;
+  CSS.push(`
+.c2t .b12-arm { transform-box: fill-box; transform-origin: 2% 100%; animation: b12arm 8s ease-in both }
+@keyframes b12arm { 0%, 12% { transform: rotate(-24deg) } 16% { transform: none } 20%, 40% { transform: rotate(-24deg) } 45% { transform: none } 50%, 64% { transform: rotate(-24deg) } 68%, 100% { transform: none } }
+.c2t .b12-t2 { opacity: 0; animation: b12t 8s step-end both } .c2t .b12-t1 { animation: b12t1 8s step-end both }
+@keyframes b12t { 0%, 40% { opacity: 0 } 41%, 100% { opacity: 1 } } @keyframes b12t1 { 0%, 40% { opacity: 1 } 41%, 100% { opacity: 0 } }
+.c2t .b12-me { animation: b12me 8s ease-in-out both }
+@keyframes b12me { 0%, 17% { transform: none } 22% { transform: translateX(20px) translateY(-6px) } 26% { transform: translateX(34px) } 29% { transform: translate(44px, 6px) rotate(70deg) } 33%, 38% { transform: translate(44px, 10px) rotate(90deg) } 42% { transform: none }
+  47% { transform: translateY(-20px) } 52% { transform: translateY(-24px) rotate(360deg) } 55% { transform: rotate(360deg) scale(1.06, .94) } 58%, 62% { transform: rotate(380deg) translateY(4px) } 65%, 100% { transform: rotate(360deg) } }
+`);
+  dcRule("b12-sw", 33, 42);
+
+  // birthday on a festival day: he carries the cake in, in the festival's outfit; it wobbles, he trips, the cake flies — and lands back in his paws.
+  const FESTBG = { cny: "linear-gradient(#3a0d10 300px,#6e1a1a 430px,#8a2a1a 500px)", raya: "linear-gradient(#1a1240 300px,#5b2d5e 420px,#c76b4a 500px)", deepavali: "linear-gradient(#120818 300px,#2a1030 440px,#3a1630 500px)", midautumn: "linear-gradient(#071028 300px,#16224a 440px,#22305a 500px)", duanwu: "linear-gradient(#6fb6e8 300px,#a8d8f0 450px,#d6eef6 500px)", halloween: "linear-gradient(#0a0a14 300px,#1a1428 440px,#24182e 500px)" };
+  const FESTPROP = { cny: P.LANT, raya: P.KETU, deepavali: P.DIYA, midautumn: P.LANT, duanwu: P.LANT, halloween: null };
+  S.bdfest = (_, fest, label, rid) => `${bg(FESTBG[fest] || FESTBG.cny)}${gnd(180, "rgba(0,0,0,.35)")}
+    ${FESTPROP[fest] ? [[20, 0], [190, .3]].map(([x, d]) => ab("cy-lant", `left:${x}px;top:-6px;width:20px;animation-delay:${d}s`, svg(FESTPROP[fest]))).join("") : ""}
+    <div class="c2m m bf-me">${cam(rid || fest)}${D.bang("bf-bang")}</div>
+    ${CAKE("bdc bf-cake", "left:88px;top:146px;width:52px")}
+    ${W("wobble", 150, 100, 1.6, "font-size:12px;--d:1.4s")}${W("WHOA!", 140, 60, 3.2, "font-size:18px")}${W("PHEW", 150, 70, 4.6, "font-size:14px")}
+    ${SP(114, 100, 5.0, 14, 60)}${BAN(BD, 5.6)}
+    <div class="ab c2-pop" style="left:14px;top:30px;width:200px;--dl:6.4s"><div class="fs-gban">${esc(String(label || "").toUpperCase())}</div></div>`;
+  CSS.push(`
+.c2t .bf-me { animation: bfme 8s ease-in-out both }
+@keyframes bfme { 0%, 12% { transform: none } 18% { transform: rotate(-6deg) } 24% { transform: rotate(6deg) } 30% { transform: rotate(-8deg) } 36% { transform: translateX(6px) rotate(14deg) } 40% { transform: translate(10px, 4px) rotate(24deg) } 46% { transform: rotate(-6deg) } 52%, 54% { transform: translateY(-6px) } 58%, 100% { transform: none } }
+.c2t .bf-cake { animation: bfcake 8s ease-in-out both }
+@keyframes bfcake { 0%, 12% { opacity: 0; transform: scale(.3) } 15% { opacity: 1; transform: none } 18% { transform: translateX(-4px) rotate(-6deg) } 24% { transform: translateX(4px) rotate(6deg) } 30% { transform: rotate(-8deg) } 36% { transform: translateX(10px) rotate(14deg) }
+  40% { transform: translate(30px, -60px) rotate(120deg) } 48% { transform: translate(10px, -90px) rotate(300deg) } 56% { transform: translate(0, -6px) rotate(360deg) } 58% { transform: translateY(2px) rotate(360deg) scale(1.08, .9) } 62%, 100% { transform: rotate(360deg) } }
+`);
+  dcRule("bf-bang", 40, 52);
+
+  // the shared block goes first, so a scene's own rules win
+  return { has: id => !!S[id], html: (id, ...a) => S[id](id, ...a), CSS: [COMMON].concat(CSS).join("\n") };
 };
