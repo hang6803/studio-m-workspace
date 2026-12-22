@@ -287,12 +287,12 @@ window.Cele2D = (function () {
     const id = c.fest || (c.type === "festival" ? String(c.key || "").split(":").pop() : "");
     if (c.type === "festival") {
       if (has(id)) return { theatre: true, html: me => html(id, me) };
-      if (TH && TH.has(id)) return { dur: 8500, html: () => gen("c2t c2t-" + id, TH.html(id)) };
+      if (TH && TH.has(id)) return { dur: 8500, sfx: "th:" + id, html: () => gen("c2t c2t-" + id, TH.html(id)) };
       const h = genFest(id); return h ? { html: () => gen("c2s-" + id, h) } : null;
     }
     if (!B) return null;
-    if (TH && c.type === "birthday-festival" && id) { const k = FEST[id] || "cny"; return { dur: 8500, html: () => gen("c2t c2t-bdfest", TH.html("bdfest", k, B.FSHORT[id] || B.FSHORT[k] || "", id)) }; }
-    if (TH && (c.type === "birthday" || c.type === "others-birthday") && c.act && TH.has("bd" + c.act)) return { dur: 8500, html: () => gen("c2t c2t-bd" + c.act, TH.html("bd" + c.act)) };
+    if (TH && c.type === "birthday-festival" && id) { const k = FEST[id] || "cny"; return { dur: 8500, sfx: "th:bdfest", html: () => gen("c2t c2t-bdfest", TH.html("bdfest", k, B.FSHORT[id] || B.FSHORT[k] || "", id)) }; }
+    if (TH && (c.type === "birthday" || c.type === "others-birthday") && c.act && TH.has("bd" + c.act)) return { dur: 8500, sfx: "th:bd" + c.act, html: () => gen("c2t c2t-bd" + c.act, TH.html("bd" + c.act)) };
     if (c.type === "birthday-festival" && id) return { html: () => gen("c2s-bdfest", B.bdFestAct(B.FSHORT[id] ? id : "cny", "party")) };
     if ((c.type === "birthday" || c.type === "others-birthday") && c.act) return { html: () => gen("c2s-bd", B.BUNT + B.actHtml(c.act, "party")) };
     return null;

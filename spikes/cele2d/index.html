@@ -43,6 +43,7 @@
 <button class="fab" type="button" id="fab" aria-label="M"><span id="btn"></span></button>
 <div class="cele" id="cele" hidden role="dialog" aria-label="Celebration"><i class="v1-cb t" aria-hidden="true"></i><i class="v1-cb b" aria-hidden="true"></i><div class="cele-card"><div class="cele-box"><div class="cele-stage" id="celeStage"></div></div><span class="v1-ccue" id="celeCue" aria-hidden="true"></span><p class="cele-t" id="celeT"></p><p class="cele-s" id="celeS"></p></div></div>
 <script src="../../vendor/xiaom/xiaom.js"></script>
+<script src="../../vendor/xiaom/sfx.js"></script>
 <script src="../../src/m-canvas.js"></script>
 <script src="../../src/cele2d-backup.js"></script>
 <script src="../../src/cele2d-people.js"></script>
@@ -61,7 +62,7 @@
   let t = 0, out = 0;
   function close() {
     const el = $("cele"); if (el.hidden || el.classList.contains("out")) return; clearTimeout(t);
-    const back = C.close() || 350; el.classList.add("out");
+    const back = C.close() || 350; if (window.XiaoMSfx) XiaoMSfx.stop(); el.classList.add("out");
     out = setTimeout(() => { C.done(); el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; document.documentElement.classList.remove("cele-open"); }, back);
   }
   function play(c, title, cue, outfit) {
@@ -74,7 +75,7 @@
       el.classList.add("c2d"); el.classList.toggle("theatre", !!two.theatre); $("celeT").textContent = title; $("celeS").textContent = ""; $("celeCue").textContent = cue;
       const k = Math.min(innerWidth / 229, innerHeight * .62 / 200); $("celeStage").parentElement.style.setProperty("--k", k.toFixed(3));
       document.documentElement.classList.add("cele-open"); el.hidden = false;
-      C.open($("celeStage"), { k });
+      C.open($("celeStage"), { k, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(two.sfx || c.sfx || (c.person ? "person:" + c.person : c.fest ? "fest:" + c.fest : "bd")); } });
       t = setTimeout(close, two.theatre ? 8800 + C.H : two.dur || 6500);
     }));
   }
