@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.7";
+const APP_VER = "1.0.8";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -4044,7 +4044,7 @@ function celebrate(c) {
   $("cele").classList.toggle("c2d", !!two);
   $("celeStage").innerHTML = c.html || "";
   if (!two) celeOptimize($("celeStage"));
-  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; $("celeT").style.setProperty("--n", [...String(c.title || "")].length || 1); celeSize();
+  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; $("celeT").style.setProperty("--n", [...String(c.title || "")].length || 1); celeSize(true);
   // 1.0 mini-theatres (Dongzhi, Christmas): an 8 s short, so the greeting types on in the last beat; the Christmas gift
   // carries the name of whoever is signed in
   const theatre = c.type === "festival" && !!$("celeStage").querySelector(".dz-me, .xm-me");
@@ -4065,14 +4065,17 @@ function celebrate(c) {
     FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
   if (two) Cele2D.open($("celeStage"), { k: parseFloat(getComputedStyle($("celeStage").parentElement).getPropertyValue("--k")) || 1, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(c.sfx); } });
   else if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
+  celeTone();
   if (!c.html) mood("happy");
   FX.t = setTimeout(() => celeClose(), c.duration || (theatre ? 8800 : c.html ? 6500 : 4000));
 }
 // the scene's size on this screen: the full width of a phone, most of the height of a computer
-function celeSize() {
+function celeSize(opening) {
   const k = Math.min(innerWidth / 229, innerHeight * .62 / 200);
   $("celeStage").parentElement.style.setProperty("--k", k.toFixed(3));
-  requestAnimationFrame(() => requestAnimationFrame(celeTone));
+  // 1.0.8: when a scene opens, celebrate() reads its colours itself, before the first frame (the scene is laid out then
+  // anyway), not two frames in, where the read landed in the middle of 小M's flight in and he stuttered (Hang's birthday)
+  if (!opening) requestAnimationFrame(() => requestAnimationFrame(celeTone));
 }
 // Past the edges of the scene's own picture, the screen takes the picture's own colours: the sky's above, the ground's or
 // the sea's below, so the scene's top and bottom edges meet the same colour and don't show. Read from the scene itself

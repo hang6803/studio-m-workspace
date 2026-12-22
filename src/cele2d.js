@@ -472,7 +472,7 @@ window.Cele2D = (function () {
       steer(c, H, 0, 1, easeOut, () => {
         if (root.dataset.hat !== want[0] || root.dataset.hold !== want[1]) {
           root.dataset.hat = want[0]; root.dataset.hold = want[1];
-          root.classList.remove("hop"); void root.offsetWidth; root.classList.add("hop"); T.push(setTimeout(() => root.classList.remove("hop"), 800));
+          root.classList.remove("hop"); requestAnimationFrame(() => { if (cur === c) root.classList.add("hop"); }); T.push(setTimeout(() => root.classList.remove("hop"), 800));   // restarted a frame later, not by forcing a layout mid-flight
         }
       });
     }));
