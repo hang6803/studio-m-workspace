@@ -524,7 +524,9 @@ window.MCanvas = (function () {
     // 1.0.8: a 小M whose holder is squashed flat or faded out can't be seen (Hang's birthday has two, his front and his back,
     // and only one shows at a time): not drawn, so a phone draws one 小M a frame there, not two; drawn again the frame he shows
     if (it.hostCs) { const ht = it.hostCs.transform, hm = ht && ht !== "none" ? ht.match(/^matrix\(([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+)/) : null;
-      if (it.hostCs.opacity === "0" || (hm && ((+hm[1] === 0 && +hm[2] === 0) || (+hm[3] === 0 && +hm[4] === 0)))) { it.sig = ""; return; } }
+      // it is still drawn every 4th frame, so the frame it shows again never finds an empty or long-stale picture (on a slow
+      // phone the scene's animation can run a frame ahead of this drawing): no flash as he turns
+      if (it.hostCs.opacity === "0" || (hm && ((+hm[1] === 0 && +hm[2] === 0) || (+hm[3] === 0 && +hm[4] === 0)))) { if ((it.skip = (it.skip || 0) + 1) % 4) { it.sig = ""; return; } } else it.skip = 0; }
     const sig = [cs.t.transform, cs.r.transform, cs.all.transform, cs.all.transformOrigin, cs.body.transform, cs.tuft.transform, cs.burst.transform, cs.burst.opacity,
       cs.blush.opacity, cs.brow.opacity, cs.sweat.opacity, cs.sweat.transform, cs.side.backgroundColor, cs.pupil.transform, cs.lid.transform, cs.heart.transform, cs.heart.display, bw, bh].join("|");
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
