@@ -338,6 +338,7 @@ window.Cele2D = (function () {
   // (birthday scene 01–12), c.person / c.pname (someone with a scene of their own, and the name on it)
   function pick(c) {
     if (!c) return null;
+    if (c.person === "michael" && TH && TH.has("michael")) return { dur: 10500, sfx: "th:michael", html: () => gen("c2t c2t-michael", TH.html("michael")) };   // the boss: his own premiere
     if (c.person) return PPL && PPL.PEOPLE.indexOf(c.person) >= 0 ? { dur: 8500, html: () => gen("c2s-p c2s-p-" + c.person, person(c.person, c.pname || c.person)) } : null;
     const id = c.fest || (c.type === "festival" ? String(c.key || "").split(":").pop() : "");
     if (c.type === "festival") {

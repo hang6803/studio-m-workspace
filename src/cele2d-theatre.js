@@ -321,6 +321,93 @@ window.Cele2DTheatre = function (lib) {
   CSS.push(`.c2t .cg-h { animation: dcHeart 1.4s ease-out both }
 @keyframes dcHeart { 0% { opacity: 0; transform: scale(.3) } 25% { opacity: 1; transform: scale(1.2) } 100% { opacity: 0; transform: translateY(-30px) } }`);
 
+  // ---------- Michael's birthday (he's the boss: the grandest one, 10 s): the premiere of MICHAEL: THE MOVIE.
+  // Searchlights sweep the sky, 小M walks up the red carpet through the paparazzi's flashes, the marquee lights chase, the
+  // curtains open on the big screen: a film countdown 3-2-1, then the title in gold. A trophy, BOSS OF THE YEAR, comes down
+  // in a beam of light; gold confetti, fireworks over the theatre, HAPPY BIRTHDAY MICHAEL.
+  const PZ = (x, flip, d) => `<span class="ab mi-pz" style="left:${x}px;top:138px;width:56px;${flip ? "transform:scaleX(-1)" : ""}"><svg viewBox="0 0 46 60" aria-hidden="true"><g fill="#0b0816"><circle cx="18" cy="14" r="8"/><path d="M4 60 C4 36 10 26 18 26 C26 26 32 34 34 44 L40 40 L46 46 L36 56 L32 60 Z"/><rect x="26" y="8" width="16" height="12" rx="2"/><rect x="40" y="10" width="5" height="8" rx="1"/></g><circle cx="34" cy="14" r="3.4" fill="#1c1830" stroke="#3a3458" stroke-width="1"/></svg>${d.map(t => `<i class="ab mi-fl" style="left:${flip ? 4 : 34}px;top:6px;--dl:${t}s"></i>`).join("")}</span>`;
+  const POST = (x, y, h) => `<span class="ab mi-post" style="left:${x}px;top:${y}px;width:${h * .28}px;height:${h}px"></span>`;
+  const TROPHY = `<svg viewBox="0 0 60 84" aria-hidden="true"><defs><linearGradient id="miG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a4741a"/><stop offset=".35" stop-color="#ffe9a3"/><stop offset=".55" stop-color="#f2c14e"/><stop offset="1" stop-color="#8a5f12"/></linearGradient><linearGradient id="miB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2236"/><stop offset="1" stop-color="#120e1a"/></linearGradient></defs>
+    <path d="M14 6 H46 V22 C46 36 38 44 30 44 C22 44 14 36 14 22 Z" fill="url(#miG)" stroke="#6b4a10" stroke-width="1.2"/>
+    <path d="M14 10 C4 10 4 26 16 30 M46 10 C56 10 56 26 44 30" fill="none" stroke="url(#miG)" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M27 44 H33 L34 54 H26 Z" fill="url(#miG)" stroke="#6b4a10" stroke-width="1"/><rect x="20" y="54" width="20" height="5" rx="1.5" fill="url(#miG)" stroke="#6b4a10" stroke-width="1"/>
+    <rect x="8" y="59" width="44" height="24" rx="2.5" fill="url(#miB)" stroke="#f2c14e" stroke-width="1.2"/>
+    <text x="30" y="68.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".4">BOSS OF</text><text x="30" y="77.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".4">THE YEAR</text>
+    <path d="M30 12 L32 18 L38 18 L33 22 L35 28 L30 24 L25 28 L27 22 L22 18 L28 18 Z" fill="#fff6d6" opacity=".9"/><path d="M19 10 C19 24 22 34 27 40" fill="none" stroke="#fff" stroke-width="1.6" opacity=".55" stroke-linecap="round"/></svg>`;
+  S.michael = id => `${bg("radial-gradient(ellipse 60% 40% at 50% 46%, #3a2350 0, #1c1230 45%, #0a0714 100%)")}
+    <i class="ab mi-beam l" style="left:-20px;top:200px"></i><i class="ab mi-beam r" style="left:249px;top:200px"></i>
+    ${STARS([[10, 10], [216, 14], [30, 40], [200, 48]])}
+    <span class="ab" style="left:14px;top:-6px;width:201px;height:110px;border-radius:4px;background:linear-gradient(#2a1838,#1a0f26);box-shadow:0 0 0 2px #5a3a1a, 0 10px 30px rgba(0,0,0,.6)"></span>
+    <span class="ab mi-marq" style="left:40px;top:-2px;width:149px;height:16px"><b>STUDIO M PREMIERE</b>${Array.from({ length: 22 }, (_, i) => `<i style="left:${2 + i * 6.7}px;top:1px;animation-delay:${(i % 3) * .2}s"></i><i style="left:${2 + i * 6.7}px;top:13px;animation-delay:${((i + 1) % 3) * .2}s"></i>`).join("")}</span>
+    <span class="ab mi-scr" style="left:40px;top:18px;width:149px;height:78px">
+      <span class="ab mi-lead"><i class="mi-sweep"></i><i class="mi-x"></i>${["3", "2", "1"].map((n, i) => `<b style="animation-delay:${(4.5 + i * .5).toFixed(1)}s">${n}</b>`).join("")}</span>
+      <span class="ab mi-title"><small>STUDIO M PRESENTS</small><strong>MICHAEL</strong><em>THE MOVIE</em><small class="st">STARRING MICHAEL</small><i class="mi-shine"></i></span>
+      <i class="ab mi-grain"></i>
+    </span>
+    <span class="ab mi-cur l" style="left:36px;top:14px;width:79px;height:86px"></span><span class="ab mi-cur r" style="left:114px;top:14px;width:79px;height:86px"></span>
+    <span class="ab" style="left:28px;top:96px;width:173px;height:8px;border-radius:2px;background:linear-gradient(#f2c14e,#8a5f12);box-shadow:0 2px 6px rgba(0,0,0,.6)"></span>
+    ${gnd(150, "linear-gradient(#120c1c, #0a0712)")}
+    <span class="ab" style="left:-60px;top:104px;width:349px;height:110px"><svg viewBox="0 0 349 110" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="miC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a0f1e"/><stop offset="1" stop-color="#c81c34"/></linearGradient></defs><path d="M156 0 H194 L300 110 H50 Z" fill="url(#miC)"/><path d="M156 0 L50 110 M194 0 L300 110" stroke="#f2c14e" stroke-width="2.2"/><path d="M165 0 L110 110 M185 0 L240 110" stroke="#000" stroke-width=".8" opacity=".18"/></svg></span>
+    ${POST(80, 120, 26)}${POST(64, 140, 36)}${POST(44, 164, 46)}${POST(142, 120, 26)}${POST(154, 140, 36)}${POST(170, 164, 46)}
+    <span class="ab" style="left:0;top:0;width:229px;height:200px"><svg viewBox="0 0 229 200" aria-hidden="true"><path d="M84 124 Q76 136 68 144 M68 146 Q58 160 50 168 M146 124 Q154 136 160 144 M160 146 Q170 160 176 168" fill="none" stroke="#8a0f22" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+    ${bm("mi-me")}
+    <span class="ab mi-tro" style="left:150px;top:104px;width:40px">${TROPHY}</span><i class="ab mi-tbeam" style="left:136px;top:-10px"></i>
+    ${PZ(-14, false, [1.0, 1.7, 2.4, 3.1, 6.2, 7.7])}${PZ(197, true, [1.3, 2.0, 2.8, 6.4, 7.8, 8.4])}
+    ${W("WOW!", 22, 110, 6.1, "font-size:16px;--r:-10deg")}${W("BOSS OF THE YEAR", 50, 176, 7.6, "font-size:15px;--d:.65s;--r:-3deg;color:#ffe9a3")}
+    ${FL(7.55, "--o:.6;background:#fff3c8")}${FL(6.0, "--o:.35")}
+    ${FW(30, 20, "#f2c14e", 8.1)}${FW(200, 14, "#fff", 8.4)}${FW(114, -10, "#ff6a8a", 8.7)}${FW(16, 70, "#ffd166", 9.0)}${FW(214, 60, "#f2c14e", 9.2)}
+    ${Array.from({ length: 22 }, (_, i) => `<i class="ab mi-cf" style="left:${(i * 10.7) % 229}px;top:-24px;--dl:${(8.0 + (i % 7) * .12).toFixed(2)}s;--sw:${i % 2 ? 12 : -12}px;background:${["#f2c14e", "#fff3c8", "#e8a33d", "#fff"][i % 4]}"></i>`).join("")}
+    ${BAN("HAPPY BIRTHDAY MICHAEL", 8.2)}`;
+  CSS.push(`
+.c2t-michael .mi-beam { width: 90px; height: 420px; margin-left: -45px; transform-origin: 50% 100%; top: -220px !important; background: linear-gradient(to top, rgba(255,240,200,.55), rgba(255,240,200,0)); clip-path: polygon(40% 100%, 60% 100%, 100% 0, 0 0); filter: blur(2px); mix-blend-mode: screen; z-index: 0 }
+.c2t-michael .mi-beam.l { animation: miBeamL 10s ease-in-out both } .c2t-michael .mi-beam.r { animation: miBeamR 10s ease-in-out both }
+@keyframes miBeamL { 0% { transform: rotate(-30deg) } 15% { transform: rotate(10deg) } 30% { transform: rotate(-20deg) } 45% { transform: rotate(15deg) } 60%, 75% { transform: rotate(26deg) } 85% { transform: rotate(-10deg) } 100% { transform: rotate(14deg) } }
+@keyframes miBeamR { 0% { transform: rotate(30deg) } 15% { transform: rotate(-10deg) } 30% { transform: rotate(20deg) } 45% { transform: rotate(-15deg) } 60%, 75% { transform: rotate(-26deg) } 85% { transform: rotate(10deg) } 100% { transform: rotate(-14deg) } }
+.c2t-michael .mi-marq { z-index: 2; border-radius: 3px; background: linear-gradient(#3a1a08, #1a0a04); box-shadow: 0 0 0 1.5px #f2c14e, 0 0 12px rgba(242,193,78,.5) }
+.c2t-michael .mi-marq b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 7px/1 Georgia, 'Times New Roman', serif; letter-spacing: .14em; color: #ffe9a3; text-shadow: 0 0 4px #f2c14e }
+.c2t-michael .mi-marq i { position: absolute; width: 2.4px; height: 2.4px; border-radius: 50%; background: #fff6d6; box-shadow: 0 0 3px #ffd166; animation: miBulb .6s steps(1) infinite }
+@keyframes miBulb { 50% { opacity: .25 } }
+.c2t-michael .mi-scr { overflow: hidden; border-radius: 2px; background: #0b0b0e; box-shadow: inset 0 0 18px rgba(0,0,0,.9), 0 0 0 2px #2a2020; z-index: 1 }
+.c2t-michael .mi-lead { inset: 0; opacity: 0; background: radial-gradient(circle, #7a7a7a 0 30%, #4a4a4a 31% 60%, #2a2a2a 61%); animation: miLead 10s linear both }
+@keyframes miLead { 0%, 44% { opacity: 0 } 45%, 59% { opacity: 1 } 60%, 100% { opacity: 0 } }
+.c2t-michael .mi-sweep { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: conic-gradient(rgba(255,255,255,.35) 0 60deg, transparent 60deg); animation: miSweep .5s linear infinite }
+@keyframes miSweep { to { transform: rotate(360deg) } }
+.c2t-michael .mi-x { position: absolute; inset: 0; background: linear-gradient(transparent calc(50% - .5px), rgba(0,0,0,.6) 50%, transparent calc(50% + .5px)), linear-gradient(90deg, transparent calc(50% - .5px), rgba(0,0,0,.6) 50%, transparent calc(50% + .5px)) }
+.c2t-michael .mi-lead b { position: absolute; inset: 0; display: grid; place-items: center; font: 900 40px/1 Georgia, serif; color: #fff; text-shadow: 0 0 6px #000; opacity: 0; animation: miNum .5s steps(1) none }
+@keyframes miNum { 0%, 99% { opacity: 1 } 100% { opacity: 0 } }
+.c2t-michael .mi-title { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; opacity: 0; background: radial-gradient(ellipse at 50% 40%, #1c1410, #050403 75%); animation: miTitle 10s ease-out both }
+@keyframes miTitle { 0%, 59% { opacity: 0; transform: scale(1.15) } 63%, 100% { opacity: 1; transform: none } }
+.c2t-michael .mi-title small { font: 700 5px/1 Georgia, serif; letter-spacing: .3em; color: #b99a62 }
+.c2t-michael .mi-title strong { font: 900 26px/1 Georgia, 'Times New Roman', serif; letter-spacing: .06em; background: linear-gradient(#fff6d0, #f2c14e 50%, #a4741a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px rgba(242,193,78,.6)) }
+.c2t-michael .mi-title em { font: italic 700 9px/1 Georgia, serif; letter-spacing: .4em; color: #ffe9a3 }
+.c2t-michael .mi-title .st { margin-top: 4px; opacity: 0; animation: miSt 10s ease-out both }
+@keyframes miSt { 0%, 68% { opacity: 0 } 72%, 100% { opacity: 1 } }
+.c2t-michael .mi-shine { position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255,246,208,.35), transparent); animation: miShine 10s ease-in-out both }
+@keyframes miShine { 0%, 64% { transform: translateX(0) } 74%, 100% { transform: translateX(560px) } }
+.c2t-michael .mi-grain { inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px); animation: miGrain .12s steps(2) infinite }
+@keyframes miGrain { 50% { transform: translateY(1px); opacity: .6 } }
+.c2t-michael .mi-cur { z-index: 2; background: repeating-linear-gradient(90deg, #6a0a18 0 6px, #a3172c 6px 10px, #8a1022 10px 14px); box-shadow: inset 0 -8px 10px rgba(0,0,0,.4), 0 4px 12px rgba(0,0,0,.6) }
+.c2t-michael .mi-cur.l { transform-origin: 0 0; animation: miCurL 10s cubic-bezier(.6,0,.3,1) both } .c2t-michael .mi-cur.r { transform-origin: 100% 0; animation: miCurR 10s cubic-bezier(.6,0,.3,1) both }
+@keyframes miCurL { 0%, 34% { transform: none } 44%, 100% { transform: scaleX(.14) } }
+@keyframes miCurR { 0%, 34% { transform: none } 44%, 100% { transform: scaleX(.14) } }
+.c2t-michael .mi-post { z-index: 3; border-radius: 40% 40% 2px 2px / 12% 12% 2px 2px; background: linear-gradient(90deg, #8a5f12, #ffe9a3 40%, #c99a2e 60%, #6b4a10); box-shadow: 0 2px 3px rgba(0,0,0,.5) }
+.c2t-michael .mi-me { z-index: 4; animation: miMe 10s ease-in-out both }
+@keyframes miMe { 0%, 10% { transform: none } 12% { transform: translateY(-6px) scale(.95) rotate(-4deg) } 14% { transform: translateY(-6px) scale(.91) } 16% { transform: translateY(-12px) scale(.86) rotate(4deg) } 18% { transform: translateY(-12px) scale(.82) } 20% { transform: translateY(-18px) scale(.77) rotate(-4deg) } 22% { transform: translateY(-18px) scale(.73) }
+  25%, 30% { transform: translateY(-20px) scale(.7) } 31.5% { transform: translateY(-20px) scale(.7) rotate(-8deg) } 33%, 58% { transform: translateY(-20px) scale(.7) } 60% { transform: translateY(-24px) scale(.7) } 62%, 74% { transform: translateY(-20px) scale(.7) }
+  77% { transform: translate(-8px, -34px) scale(.74) } 80% { transform: translate(-8px, -18px) scale(.76, .64) } 83%, 100% { transform: translate(-8px, -20px) scale(.7) } }
+.c2t-michael .mi-tro { z-index: 5; opacity: 0; filter: drop-shadow(0 0 8px rgba(255,214,102,.8)); animation: miTro 10s cubic-bezier(.2,.8,.3,1) both }
+@keyframes miTro { 0%, 70% { opacity: 0; transform: translateY(-150px) rotate(-10deg) } 71% { opacity: 1 } 76% { opacity: 1; transform: translateY(6px) rotate(4deg) } 78% { transform: translateY(-3px) } 80%, 100% { opacity: 1; transform: none } }
+.c2t-michael .mi-tbeam { width: 68px; height: 176px; z-index: 4; clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); background: linear-gradient(rgba(255,240,190,0), rgba(255,240,190,.55) 70%, rgba(255,240,190,.2)); filter: blur(1.5px); mix-blend-mode: screen; opacity: 0; animation: miTbeam 10s ease-out both }
+@keyframes miTbeam { 0%, 68% { opacity: 0 } 72%, 78% { opacity: 1 } 88%, 100% { opacity: 0 } }
+.c2t-michael .mi-pz { z-index: 6 }
+.c2t-michael .mi-fl { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 20%, rgba(255,255,255,.6) 35%, transparent 70%); animation: miFl .35s ease-out var(--dl) both }
+.c2t-michael .mi-fl::after { content: ""; position: absolute; left: -16px; right: -16px; top: 8px; height: 2px; background: linear-gradient(90deg, transparent, #fff, transparent) }
+@keyframes miFl { 0% { opacity: 0; transform: scale(.3) } 20% { opacity: 1; transform: scale(1.6) } 100% { opacity: 0; transform: scale(2.2) } }
+.c2t-michael .mi-cf { z-index: 7; width: 5px; height: 8px; border-radius: 1px; opacity: 0; animation: miCf 2.6s cubic-bezier(.3,.1,.6,1) var(--dl) both }
+@keyframes miCf { 0% { opacity: 0; transform: none } 5% { opacity: 1 } 50% { transform: translate(var(--sw), 120px) rotate(300deg) rotateY(180deg) } 100% { opacity: 1; transform: translate(calc(var(--sw) * -1), 250px) rotate(620deg) rotateY(360deg) } }
+.c2t-michael .ban { top: 178px }
+`);
+
   // ---------- birthdays: the Backup page's 12 birthday gags, each grown into an 8 s story (same props), and birthday-on-a-festival
   const ROOM = `${bg("linear-gradient(#2a1a33 300px,#3d2548 430px,#4a2c4a 500px)")}<span class="ab" style="left:0;top:-2px;width:229px">${P.BUNT}</span>${gnd(180, "#24162a")}`;
   const SKY = `${bg("linear-gradient(#4fa3e0 300px,#9fd0f2 440px,#d8eef8 500px)")}<i class="ab mk-cl" style="left:10px;top:30px"></i><i class="ab mk-cl b" style="left:140px;top:70px"></i>`;

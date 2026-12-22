@@ -99,7 +99,9 @@
     tweet: function (c, o, t) { [0, 0.14].forEach(function (d) { tone(c, o, t + d, { f: 2400, to: 3600, dur: 0.09, g: 0.12 }); }); },
     putt: function (c, o, t) { for (var i = 0; i < 4; i++) { tone(c, o, t + i * 0.18, { f: 70, to: 50, dur: 0.1, g: 0.4, type: 'square' }); noise(c, o, t + i * 0.18, { f: 400, dur: 0.08, g: 0.2 }); } },
     clap: function (c, o, t) { noise(c, o, t, { filter: 'bandpass', f: 1500, q: 1, dur: 0.08, g: 0.7 }); tone(c, o, t, { f: 300, to: 150, dur: 0.06, g: 0.3, type: 'triangle' }); },
-    achoo: function (c, o, t) { tone(c, o, t, { f: 300, to: 520, slide: 0.35, dur: 0.4, g: 0.15, type: 'triangle', a: 0.2 }); noise(c, o, t + 0.4, { filter: 'bandpass', f: 1200, to: 400, q: 0.7, dur: 0.35, g: 0.6 }); }
+    shutter: function (c, o, t) { noise(c, o, t, { filter: 'highpass', f: 2500, dur: 0.025, g: 0.5 }); noise(c, o, t + 0.06, { filter: 'highpass', f: 2000, dur: 0.03, g: 0.35 }); },
+    cheer: function (c, o, t) { for (var i = 0; i < 4; i++) noise(c, o, t + i * 0.05, { filter: 'bandpass', f: 900 + i * 300, q: 0.8, a: 0.25, dur: 1.6, g: 0.12 }); },
+        achoo: function (c, o, t) { tone(c, o, t, { f: 300, to: 520, slide: 0.35, dur: 0.4, g: 0.15, type: 'triangle', a: 0.2 }); noise(c, o, t + 0.4, { filter: 'bandpass', f: 1200, to: 400, q: 0.7, dur: 0.35, g: 0.6 }); }
   };
 
   /* ---------- 每段动画的音效时间表（秒），和 xiaom.js 的动画对齐 ---------- */
@@ -150,7 +152,8 @@
     bd10: [['whoosh', 3.1], ['thud', 3.75], ['awkward', 3.9], ['whoosh', 4.6], ['thud', 5.4], ['sparkle', 5.0], ['fanfare', 6.0]],
     bd11: [['whoosh', 1.8], ['boing', 2.6], ['whoosh', 3.3], ['pop', 3.95], ['awkward', 4.0], ['achoo', 4.6], ['splat', 5.0], ['fanfare', 6.0]],
     bd12: [['clap', 1.3], ['thud', 2.4], ['sting', 2.9], ['clap', 3.6], ['whoosh', 4.0], ['clap', 5.4], ['sparkle', 5.5], ['fanfare', 6.2]],
-    bdfest: [['awkward', 1.6], ['whoosh', 3.2], ['boing', 4.4], ['thud', 4.5], ['sparkle', 5.0], ['fanfare', 5.6], ['chime', 6.4]]
+    michael: [['sparkle', 0.4], ['shutter', 1.0], ['shutter', 1.3], ['shutter', 1.7], ['shutter', 2.0], ['shutter', 2.4], ['shutter', 2.8], ['shutter', 3.1], ['chime', 2.6], ['whoosh', 3.5], ['beep', 4.5], ['beep', 5.0], ['beepHi', 5.5], ['gong', 6.0], ['fanfare', 6.05], ['cheer', 6.1], ['shutter', 6.2], ['shutter', 6.4], ['chime', 7.0], ['thud', 7.6], ['sparkle', 7.6], ['shutter', 7.7], ['shutter', 7.8], ['cheer', 8.0], FW(8.1), FW(8.4), FW(8.7), FW(9.0), ['fanfare', 8.2], ['shutter', 8.4]],
+        bdfest: [['awkward', 1.6], ['whoosh', 3.2], ['boing', 4.4], ['thud', 4.5], ['sparkle', 5.0], ['fanfare', 5.6], ['chime', 6.4]]
   };
   THEATRE.aidilfitri = THEATRE.raya; THEATRE.malaysiaday = THEATRE.merdeka;
   function cues(key) {
