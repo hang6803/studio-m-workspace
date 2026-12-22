@@ -82,7 +82,7 @@
   FESTS.forEach(([id, label, greet]) => btn("fests", label, () => play({ type: "festival", key: "x:" + id, fest: id }, greet, "CUE · " + label.toUpperCase(), OUT[id] || ["", ""])));
   for (let i = 1; i <= 12; i++) { const n = String(i).padStart(2, "0"); btn("bds", n, () => play({ type: "birthday", key: "x:bd", act: n }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", null)); }
   [["hang", "Hang"], ["mun", "Mun"], ["michael", "Michael"]].forEach(([k, n]) => btn("ppl", n, () => play({ type: "birthday", key: "x:bd", person: k, pname: n }, "Happy Birthday, " + n + "!", "CUE · HAPPY BIRTHDAY", null)));
-  ["raya", "cny", "deepavali", "halloween"].forEach(id => btn("bdf", FESTS.find(f => f[0] === id)[1], () => play({ type: "birthday-festival", key: "x:bdf", fest: id }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", OUT[id] || ["", ""])));
+  ["raya", "cny", "deepavali", "halloween"].forEach(id => btn("bdf", (FESTS.find(f => f[0] === id) || [id, "Halloween"])[1], () => play({ type: "birthday-festival", key: "x:bdf", fest: id }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", OUT[id] || ["", ""])));
   $("plain").addEventListener("click", () => dress("", ""));
   $("cele").addEventListener("click", close);
   $("fab").addEventListener("click", () => { const m = $("btn").querySelector(".m25"); if (!m) return; m.classList.remove("hop"); void m.offsetWidth; m.classList.add("hop"); setTimeout(() => m.classList.remove("hop"), 1300); });
