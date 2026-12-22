@@ -17,7 +17,7 @@ window.Cele2DPeople = function (lib) {
       const mid=el('abs h-mid','transform-origin:'+X(114)+'px '+Y(140)+'px 0',scene);
       flat(mid,{at:[-110,92,450,60],z:-170,html:'<svg viewBox="0 0 450 60" width="100%" height="100%" preserveAspectRatio="none"><path d="M0 60 L0 34 L50 10 L90 30 L130 4 L175 34 L215 20 L250 40 L300 8 L345 36 L390 18 L450 38 L450 60 Z" fill="#232338"/></svg>'});
       const cam=el('abs h-cam','transform-origin:'+X(114)+'px '+Y(150)+'px 0',scene);
-      flat(cam,{at:[-260,150,750,160],z:-40,cls:'h-sea',css:'background:repeating-linear-gradient(90deg,#16233a 0 60px,#1b2a44 60px 120px);border-top:3px solid #f6b26b'});
+      flat(cam,{at:[-700,150,1650,700],z:-40,cls:'h-sea',css:'background:repeating-linear-gradient(90deg,#16233a 0 60px,#1b2a44 60px 120px);border-top:3px solid #f6b26b'});
       const boat=el('abs h-boat','transform-origin:'+X(114)+'px '+Y(176)+'px 0',cam);
       prop(boat,{vb:[0,0,140,34],at:[44,166,140],d:120,tp:0,axis:'y',oy:.3,z:0,mk:'<path d="M2 6 Q8 2 14 8 L22 14 H118 L126 8 Q132 2 138 6 L128 22 Q120 32 70 32 Q20 32 12 22 Z" fill="#f48020" stroke="#141414" stroke-width="2" stroke-linejoin="round"/><path d="M20 21 H120" stroke="#fff" stroke-width="3"/>'});
       const wind=el('abs h-wind','transform-origin:'+X(114)+'px '+Y(170)+'px 0',boat);

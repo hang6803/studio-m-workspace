@@ -13,6 +13,11 @@ let depth = 0, db = -1;
 for (let i = body.indexOf("{", da); i < body.length; i++) { if (body[i] === "{") depth++; else if (body[i] === "}" && --depth === 0) { db = i; break; } }
 if (db < 0 || body[db + 1] !== ";") throw new Error("dragon() end not found");
 body = body.slice(0, da) + "const dragon=lib.dragon;" + body.slice(db + 2);
+// Hang's sea reaches every edge of a phone or a wide screen even while the camera starts pushed back (h-cam scale .38):
+// 1.0's 750x160 sea, made for the 229x200 card, left the bottom of a full-screen phone empty under it (sky showing through)
+const SEA = "flat(cam,{at:[-260,150,750,160],z:-40,cls:'h-sea'";
+if (!body.includes(SEA)) throw new Error("Hang's sea not found");
+body = body.replace(SEA, "flat(cam,{at:[-700,150,1650,700],z:-40,cls:'h-sea'");
 if (!/const PERSON=\{/.test(body)) throw new Error("no PERSON in the block");
 // the props' drawings (P: lanterns, ketupat, moon, boat, diya, lotus, flag, ghost…), shared with the scenes in cele2d-theatre.js
 const pa = src.indexOf("\n  const P={"), pb = pa < 0 ? -1 : src.indexOf("\n  };", pa);
