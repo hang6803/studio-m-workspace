@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.6";
+const APP_VER = "1.0.7";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -4028,7 +4028,7 @@ function celeOptimize(stage) {
   });
 }
 function celeResumeBg() {
-  document.documentElement.classList.remove("cele-open");
+  clearTimeout(FX.cover); document.documentElement.classList.remove("cele-cover", "cele-open");
   if (!AWAY.on) {
     space.away(false);
     if (graph && session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start();
@@ -4055,6 +4055,10 @@ function celebrate(c) {
   const fs = festStatus(), th = fs && fs.theme;
   $("celeCue").textContent = /birthday/.test(c.type || "") ? "CUE · HAPPY BIRTHDAY" : th && th.en ? "CUE · " + String(th.en).toUpperCase() : "CUE";
   document.documentElement.classList.add("cele-open"); space.away(true); if (graph) graph.stop();
+  // 1.0.7: once the scene covers the whole screen, the app under it stops being drawn (its glass panels, ambient lights and
+  // grid were still composited behind it every frame on a phone); it's shown again the moment the scene starts to close
+  clearTimeout(FX.cover); document.documentElement.classList.remove("cele-cover");
+  FX.cover = setTimeout(() => { if (!$("cele").hidden && !$("cele").classList.contains("out")) document.documentElement.classList.add("cele-cover"); }, 900);
   const el = $("cele"); el.classList.remove("out"); el.hidden = false;
   FX.celeStop(); FX.celeStop = () => {};
   if (!STILL && th && (th.id === "christmas" || th.id === "dongzhi") && document.documentElement.classList.contains("ui1"))
@@ -4106,6 +4110,7 @@ function celeClose(now) {
   const el = $("cele"); clearTimeout(FX.t);
   if (now) clearTimeout(FX.out);
   if (el.hidden) return;
+  clearTimeout(FX.cover); document.documentElement.classList.remove("cele-cover");   // the app is back under it before 小M flies home
   if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop();
   const C2 = window.Cele2D && Cele2D.active() ? Cele2D : null;
   if (now || STILL) { if (C2) C2.done(); el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
