@@ -8,7 +8,9 @@ const SHELL = ["./", "index.html", "app.css", "app.js", "fx.js", "brain.js", "sc
 // cache: "reload" — straight from the server, past the browser's own cache. GitHub Pages lets a browser keep a file for
 // 10 minutes, so a new version opened soon after it went live used to store the old app.js / app.css under the new version
 // and stay on them until the next one.
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
+// the page asks for its scripts and styles by versioned address (app.js?v=…, tools/build.mjs), so they are kept under it
+const AT = u => /\.(js|css)$/.test(u) ? u + "?v=" + VER : u;
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(AT(u), { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("studio-m-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -28,7 +30,8 @@ self.addEventListener("fetch", e => {
   }
   e.respondWith(caches.match(req).then(hit => {
     const net = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(k => k.put(req, c)); } return r; });
-    return hit ? (net.catch(() => {}), hit) : net;
+    // offline: a file asked for without the version (the Backup page's xiaom.js) still finds the kept copy
+    return hit ? (net.catch(() => {}), hit) : net.catch(e => caches.match(req, { ignoreSearch: true }).then(r => r || Promise.reject(e)));
   }));
 });
 // Reminders (the app works them out and keeps the list in the "m-remind" cache). On Android, Chrome wakes this now and

@@ -250,4 +250,15 @@ const shellHash = createHash("sha256");
 for (const f of ["index.html", "app.js", "app.css", "fx.js", "graph.js", "m-canvas.js", "cele2d-backup.js", "cele2d-people.js", "cele2d-theatre.js", "cele2d.js", "xiaom.js", "festivals.js", "festival-theme.js", "celebrate.js", "sfx.js", "backup.html", "manifest.webmanifest"]) shellHash.update(readFileSync(at("dist/" + f)));
 const ver = JSON.parse(read("package.json")).version + "-" + shellHash.digest("hex").slice(0, 8);
 writeFileSync(at("dist/sw.js"), read("src/sw.js").replace("__M_VER__", ver));
+// every file the page loads carries the version in its address (app.js?v=…): the first open after an update takes the new
+// index.html from the network, and before this its scripts and styles still came out of the old version's offline copy, so
+// for that one open the phone ran a mix of both (old app.css: the cinema bars and the old scene, under the new page)
+const SHELL_CODE = ["app.css", "fx.js", "xiaom.js", "m-canvas.js", "cele2d-backup.js", "cele2d-people.js", "cele2d-theatre.js", "cele2d.js", "festivals.js", "festival-theme.js", "celebrate.js", "sfx.js", "graph.js", "brain.js", "sched.js", "app.js"];
+let idx = read("dist/index.html");
+for (const f of SHELL_CODE) {
+  const tag = f.endsWith(".css") ? `href="${f}"` : `src="${f}"`;
+  must(idx.includes(tag), "index.html: " + tag + " not found");
+  idx = idx.replace(tag, tag.slice(0, -1) + "?v=" + ver + '"');
+}
+writeFileSync(at("dist/index.html"), idx);
 console.log("BUILD_OK", api.apiUrl ? "live" : "demo", Buffer.byteLength(backup));
