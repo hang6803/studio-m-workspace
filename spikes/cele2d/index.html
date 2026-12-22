@@ -7,6 +7,7 @@
 <meta name="claude:search" content="A preview of M Workspace's 2D festival scenes. Tap Dongzhi or Christmas and the small orange camera mascot flies from its button into a flat illustrated scene, plays an eight second mini-theatre, then flies back. Dark phone-style screen with a header avatar and a round floating button.">
 <link rel="stylesheet" href="../../src/app.css">
 <style>
+  html, body { height: auto !important; overflow: auto !important; overflow-x: clip !important }   /* the app keeps its own page still; this sample page scrolls */
   body { margin: 0; min-height: 100vh; background: #0d0d0f !important; color: #f2f2f2 !important; font: 16px/1.5 system-ui, sans-serif; overflow-x: clip }
   .hd { display: flex; align-items: center; gap: 12px; padding: 18px 16px 8px }
   .hd .av { width: 40px; height: 40px; display: block }
@@ -21,6 +22,8 @@
   .row button:focus-visible, .fab:focus-visible { outline: 2px solid #f48020; outline-offset: 3px }
   .fab { position: fixed; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 68px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer }
   .fab > span, .fab .m25 { display: block; width: 100%; height: 100% }
+  .pick { display: flex; gap: 8px; align-items: center; margin: 4px 0 14px }
+  .pick select { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #3a3a3a; background: #1c1c1f; color: #fff; font: inherit; padding: 0 12px }
   .note { font-size: 13px; color: #8a8a8a; margin-top: 22px }
 </style>
 </head>
@@ -29,6 +32,7 @@
 <main>
   <h1>2D festival and birthday scenes</h1>
   <p>Pick a scene. M takes off from the button at the bottom right, flies into the scene, plays the scene, then flies back to his spot. Tap anywhere during the scene to end it early, and he still flies back.</p>
+  <div class="pick"><select id="pick" aria-label="Pick a scene"><option value="">Pick any scene…</option></select></div>
   <h2>Festivals</h2>
   <div class="row" id="fests"></div>
   <h2>Birthdays</h2>
@@ -84,6 +88,14 @@
   for (let i = 1; i <= 12; i++) { const n = String(i).padStart(2, "0"); btn("bds", n, () => play({ type: "birthday", key: "x:bd", act: n }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", null)); }
   [["hang", "Hang"], ["mun", "Mun"], ["michael", "Michael"]].forEach(([k, n]) => btn("ppl", n, () => play({ type: "birthday", key: "x:bd", person: k, pname: n }, "Happy Birthday, " + n + "!", "CUE · HAPPY BIRTHDAY", null)));
   ["raya", "cny", "deepavali", "halloween"].forEach(id => btn("bdf", (FESTS.find(f => f[0] === id) || [id, "Halloween"])[1], () => play({ type: "birthday-festival", key: "x:bdf", fest: id }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", OUT[id] || ["", ""])));
+  // every scene in one list at the top, so none needs scrolling to reach
+  const pick = $("pick");
+  [["fests", "Festivals"], ["ppl", "Their own birthday scene"], ["bds", "Birthdays"], ["bdf", "Birthday on a festival"]].forEach(([g, name]) => {
+    const og = document.createElement("optgroup"); og.label = name;
+    $(g).querySelectorAll("button").forEach((b, i) => { const o = document.createElement("option"); o.value = g + ":" + i; o.textContent = (g === "bds" ? "Birthday " : g === "bdf" ? "Birthday + " : "") + b.textContent; og.appendChild(o); });
+    pick.appendChild(og);
+  });
+  pick.addEventListener("change", () => { if (!pick.value) return; const [g, i] = pick.value.split(":"); $(g).querySelectorAll("button")[+i].click(); });
   $("plain").addEventListener("click", () => dress("", ""));
   $("cele").addEventListener("click", close);
   $("fab").addEventListener("click", () => { const m = $("btn").querySelector(".m25"); if (!m) return; m.classList.remove("hop"); void m.offsetWidth; m.classList.add("hop"); setTimeout(() => m.classList.remove("hop"), 1300); });
