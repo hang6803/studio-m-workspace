@@ -124,6 +124,15 @@ window.Cele2D = (function () {
   40% { transform: translateY(-16px) scale(.96, 1.05) } 46% { transform: translateY(2px) scale(1.06, .94) } 52%, 100% { transform: none } }
 /* the three people's own birthday scenes (Hang, Mun, Michael): xiaom.js' scenes and classes, drawn flat. Its world is 2.6x the
    card, so it is scaled back down from the card's middle; depth is gone (each layer is drawn at the size the old 3D showed) */
+.c2s .c2p-storm { position: absolute; left: -400px; top: -300px; width: 1029px; height: 420px; z-index: 1; pointer-events: none; -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent);
+  background: radial-gradient(ellipse 30% 40% at 30% 85%, rgba(40,44,70,.9), transparent 70%), radial-gradient(ellipse 35% 45% at 60% 90%, rgba(34,36,60,.92), transparent 70%), radial-gradient(ellipse 30% 40% at 82% 85%, rgba(44,40,66,.9), transparent 70%), linear-gradient(rgba(20,22,40,.85), rgba(30,32,56,.5));
+  animation: c2pStorm 8s ease-in both }
+@keyframes c2pStorm { 0%, 48% { opacity: 1; transform: none } 58%, 100% { opacity: 0; transform: translateY(-60px) } }
+.c2s .c2p-rain { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; z-index: 1; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(200,215,255,.55) 14px 15px, transparent 15px 34px); background-size: 34px 40px;
+  animation: c2pRain .5s linear infinite, c2pRainOff 8s linear both }
+@keyframes c2pRain { to { background-position: -10px 40px } }
+@keyframes c2pRainOff { 0%, 50% { opacity: .5 } 58%, 100% { opacity: 0 } }
 .c2s .c2p-fill { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; z-index: -1 }
 .c2pw { position: absolute; left: 114px; top: 146px; width: 0; height: 0; transform: scale(.384615); transform-origin: 0 0; z-index: 0 }
 .c2pw.c2pw div { transform-style: flat }
@@ -259,7 +268,49 @@ window.Cele2D = (function () {
     }
     const BITS = (parent, cls, l, t, z = F + 40) => [[-30, -28, "#f48020"], [28, -30, "#fff"], [-38, 4, "#f48020"], [38, 2, "#fff"], [-16, -40, "#f48020"], [18, -42, "#fff"], [-24, 24, "#f48020"], [26, 22, "#fff"]]
       .forEach(([x, y, c]) => flat(parent, { at: [l, t, 6, 4], z, cls: "c2pb", css: `--bx:${x * U}px;--by:${y * U}px;background:${c}` }));
-    return { el, flat, prop, M, BITS, esc, X, Y, U, F };
+    // Michael's dragon: an illustrated Chinese long dragon (green scales, gold belly and mane, antlers, whiskers, glowing eyes, a
+    // glowing pearl), facing left like the 1.0 one; segments that bob one after another make the body ripple
+    let dn = 0;
+    const DG = "#0f2e25", GOLD = "#d9b25c", GOLDD = "#7a5a1e";
+    const seg = id => `<svg viewBox="-2 -9 28 36" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e7a5e"/><stop offset=".55" stop-color="#1d5444"/><stop offset="1" stop-color="#143c31"/></linearGradient></defs>
+      <path d="M1 7 L4 -5 L7 4 L10 -8 L13 3 L16 -6 L19 4 L22 -4 L24 7 Z" fill="${GOLD}" stroke="${GOLDD}" stroke-width=".7" stroke-linejoin="round"/>
+      <ellipse cx="12" cy="13" rx="13" ry="11" fill="url(#${id})" stroke="${DG}" stroke-width="1"/>
+      <g fill="none" stroke="#7fc8a6" stroke-width=".6" opacity=".55">${[5, 9, 13].map((y, r) => Array.from({ length: 6 }, (_, k) => `<path d="M${(r % 2 ? 2 : 0) + k * 4} ${y} q2 -2.6 4 0"/>`).join("")).join("")}</g>
+      <path d="M0 15 Q12 22 24 15" fill="none" stroke="#8a2a2a" stroke-width="1"/>
+      <path d="M0.5 16.5 Q12 24 23.5 16.5 L22.5 20 Q12 27 1.5 20 Z" fill="#e3c784" stroke="${GOLDD}" stroke-width=".6"/>
+      <path d="M6 19.5 L6.5 23 M12 20.8 L12 24.8 M18 19.5 L17.5 23" stroke="${GOLDD}" stroke-width=".5" opacity=".7"/></svg>`;
+    const head = id => `<svg viewBox="-6 -14 70 64" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#357f63"/><stop offset="1" stop-color="#173f33"/></linearGradient><radialGradient id="${id}e"><stop offset="0" stop-color="#fff4b0"/><stop offset=".5" stop-color="#ffb52e"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>
+      <g transform="translate(58 0) scale(-1 1)">
+        <path d="M22 2 L10 -10 L14 2 L-2 -6 L8 8 L-8 8 L4 16 L-10 20 L4 24 L-6 34 L8 30 L2 42 L14 34 L16 46 L22 34 L26 40 L26 28 Z" fill="${GOLD}" stroke="${GOLDD}" stroke-width=".8" stroke-linejoin="round"/>
+        <path d="M28 10 C24 2 22 -4 16 -10 M22 -2 L15 -2 M24 2 L18 4 M34 9 C32 0 32 -6 28 -12 M31 -4 L25 -6" fill="none" stroke="#c9a24e" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M14 14 C22 6 38 6 46 14 C52 16 57 20 57 25 C57 29 53 31 47 31 L42 35 C32 39 18 38 12 31 C8 25 9 18 14 14 Z" fill="url(#${id}h)" stroke="${DG}" stroke-width="1.2"/>
+        <path d="M30 13 C35 10 41 11 44 15" fill="none" stroke="${DG}" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="38" cy="18" r="5" fill="url(#${id}e)" opacity=".9"/><ellipse cx="38" cy="18" rx="2.6" ry="2" fill="#ffcf4a" stroke="${DG}" stroke-width=".7"/><path d="M38 16.4 V19.6" stroke="#141414" stroke-width=".9"/>
+        <circle cx="53" cy="23" r="1.2" fill="${DG}"/>
+        <path d="M40 31 L42 34 L44 31 L46 34 L48 31 L50 33.5 L52 30.6" fill="#fff" stroke="${DG}" stroke-width=".6" stroke-linejoin="round"/>
+        <path d="M24 34 C26 40 30 44 28 50 C32 46 34 42 36 36 Z" fill="${GOLD}" stroke="${GOLDD}" stroke-width=".7"/>
+        <g fill="none" stroke="#7fc8a6" stroke-width=".6" opacity=".5"><path d="M18 22 q2 -2.5 4 0 M22 22 q2 -2.5 4 0 M20 26 q2 -2.5 4 0 M16 26 q2 -2.5 4 0"/></g>
+        <path class="m-wh" d="M52 25 C62 26 68 34 64 44 M51 23 C60 16 70 18 72 26" fill="none" stroke="${GOLD}" stroke-width="1.1" stroke-linecap="round"/>
+      </g></svg>`;
+    const tail = id => `<svg viewBox="0 0 62 44" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e7a5e"/><stop offset="1" stop-color="#143c31"/></linearGradient></defs>
+      <path d="M30 14 C44 10 52 4 60 2 C54 10 58 14 62 20 C54 20 52 26 58 34 C48 30 42 32 36 30 Z" fill="${GOLD}" stroke="${GOLDD}" stroke-width=".8" stroke-linejoin="round"/>
+      <path d="M0 16 C12 14 22 14 32 18 C30 22 26 26 18 27 C10 28 4 28 0 30 Z" fill="url(#${id}t)" stroke="${DG}" stroke-width="1"/>
+      <path d="M0 26 C10 25 20 26 28 22" fill="none" stroke="#e3c784" stroke-width="2.4"/></svg>`;
+    const leg = (id, pearl) => `<svg viewBox="0 0 24 26" width="100%" height="100%" aria-hidden="true"><path d="M14 0 C16 6 14 12 10 16 L4 18" fill="none" stroke="#1d5444" stroke-width="6" stroke-linecap="round"/><path d="M14 0 C16 6 14 12 10 16" fill="none" stroke="#7fc8a6" stroke-width="1" opacity=".5"/>
+      <path d="M5 15 L0 13 M4 18 L-1 20 M6 20 L3 24" stroke="#f3e2b0" stroke-width="1.6" stroke-linecap="round"/>${pearl ? "" : ""}</svg>`;
+    function dragon(parent, big) {
+      const k = "dg" + (++dn) + (big ? "b" : "r"), N = 11;
+      // the body hangs in a long curve from the raised head (left) down under 小M and up to the tail (right), thinning as it goes
+      const P = Array.from({ length: N }, (_, i) => { const t = i / (N - 1); return { x: 62 + t * 146, y: 150 + 28 * Math.sin(Math.PI * t) - 10 * t * t, s: 42 - 18 * t }; });
+      const L = P[N - 1];
+      flat(parent, { at: [L.x - 4, L.y - 34, 64, 46], z: -20, cls: "m-seg", css: "--dl:-1.7s", html: tail(k) });
+      for (let i = N - 1; i >= 0; i--) { const q = P[i]; flat(parent, { at: [q.x - q.s / 2, q.y - q.s * .62, q.s, q.s * 36 / 28], z: -i, cls: "m-seg", css: `--dl:${(-i * .15).toFixed(2)}s`, html: seg(k + "s" + i) }); }
+      flat(parent, { at: [P[1].x - 12, P[1].y + 10, 20, 22], z: 2, cls: "m-seg", css: "--dl:-.15s", html: leg(k) });
+      flat(parent, { at: [P[8].x - 6, P[8].y + 6, 16, 18], z: -9, cls: "m-seg", css: "--dl:-1.2s", html: leg(k) });
+      flat(parent, { at: [P[1].x - 26, P[1].y + 26, 18, 18], z: 3, cls: "m-seg", css: "--dl:-.15s;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe0,#ffd75e 45%,#e0901c 80%);box-shadow:0 0 16px 7px rgba(255,200,80,.55)" });
+      flat(parent, { at: [-12, 88, 92, 84], z: 4, cls: "m-seg", css: "--dl:.15s", html: head(k) });
+    }
+    return { el, flat, prop, M, BITS, esc, X, Y, U, F, dragon };
   })()) : null;
   // a group is stacked by the nearest thing in it, as the old 3D had it
   function zfix(n) {
@@ -273,7 +324,8 @@ window.Cele2D = (function () {
   function person(key, name) {
     const { scene, light, ov } = PPL.make(key, name); zfix(scene);
     const [top, bottom] = PFILL[key] || ["#000", "#000"];   // the sky and the ground carry on to the screen's edges
-    return `<i class="c2p-fill" style="background:linear-gradient(${top} 300px, ${bottom} 520px)"></i><div class="c2pw m25s">${scene.outerHTML}</div><div class="m25-light${light ? " " + light : ""}"></div>` + (ov.length ? `<div class="m25s m25-ov">${ov.join("")}</div>` : "");
+    const storm = key === "michael" ? `<i class="c2p-storm"></i><i class="c2p-rain"></i>` : "";
+    return `<i class="c2p-fill" style="background:linear-gradient(${top} 300px, ${bottom} 520px)"></i><div class="c2pw m25s">${scene.outerHTML}</div>${storm}<div class="m25-light${light ? " " + light : ""}"></div>` + (ov.length ? `<div class="m25s m25-ov">${ov.join("")}</div>` : "");
   }
 
   const has = id => !!SCENES[id] && MC.supports(SCENES[id][0], SCENES[id][1]);

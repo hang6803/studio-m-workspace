@@ -5,7 +5,14 @@ import fs from "node:fs";
 const src = fs.readFileSync(new URL("../vendor/xiaom/xiaom.js", import.meta.url), "utf8");
 const a = src.indexOf("  const CAKE_SVG="), b = src.indexOf("\n  // ---------- birthday on a festival day");
 if (a < 0 || b < 0 || b < a) throw new Error("PERSON block not found in xiaom.js");
-const body = src.slice(a, b).trimEnd();
+let body = src.slice(a, b).trimEnd();
+// Michael's dragon is drawn by cele2d.js (lib.dragon: an illustrated Chinese long dragon), not the 1.0 flat one
+const da = body.indexOf("const dragon=(parent,big)=>{");
+if (da < 0) throw new Error("no dragon() in Michael's scene");
+let depth = 0, db = -1;
+for (let i = body.indexOf("{", da); i < body.length; i++) { if (body[i] === "{") depth++; else if (body[i] === "}" && --depth === 0) { db = i; break; } }
+if (db < 0 || body[db + 1] !== ";") throw new Error("dragon() end not found");
+body = body.slice(0, da) + "const dragon=lib.dragon;" + body.slice(db + 2);
 if (!/const PERSON=\{/.test(body)) throw new Error("no PERSON in the block");
 // the props' drawings (P: lanterns, ketupat, moon, boat, diya, lotus, flag, ghost…), shared with the scenes in cele2d-theatre.js
 const pa = src.indexOf("\n  const P={"), pb = pa < 0 ? -1 : src.indexOf("\n  };", pa);

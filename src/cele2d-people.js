@@ -67,11 +67,7 @@ window.Cele2DPeople = function (lib) {
     // Michael：山峰云海。闪电 → 巨龙贴镜头飞过 → 小M 乘龙俯冲落地（冲击波、云爆）→ 金光中举起蛋糕 → 横幅砸下
     michael(name){
       light='l-gold';
-      const dragon=(parent,big)=>{
-        flat(parent,{at:[196,160,30,22],z:-10,html:'<svg viewBox="0 0 30 22" width="100%" height="100%"><path d="M2 10 Q14 2 28 2 Q22 10 28 20 Q14 18 2 12 Z" fill="#fff" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/></svg>'});
-        for(let i=0;i<8;i++)flat(parent,{at:[184-i*17,168,20,20],z:-6+i,cls:'m-seg',css:'--dl:'+(-i*.17)+'s',html:'<svg viewBox="0 -4 20 24" width="100%" height="100%"><circle cx="10" cy="10" r="9" fill="#f48020" stroke="#141414" stroke-width="1.5"/><path d="M3 13 Q10 18 17 13" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M6 2 L10 -3 L14 2" fill="#fff" stroke="#141414" stroke-width="1"/></svg>'});
-        flat(parent,{at:[22,148,50,40],z:4,cls:'m-seg',css:'--dl:-1.4s',html:'<svg viewBox="-8 -6 58 48" width="100%" height="100%"><path d="M30 6 L38 -4 L36 8 M38 8 L48 2 L42 12" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M46 20 Q44 8 30 8 Q14 8 6 16 Q2 20 4 24 Q8 30 18 30 Q30 34 40 30 Q48 28 46 20 Z" fill="#f48020" stroke="#141414" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 24 Q10 26 20 25" stroke="#141414" stroke-width="1.2" fill="none"/><circle cx="24" cy="16" r="4.5" fill="#fff" stroke="#141414" stroke-width="1.2"/><circle cx="23" cy="16" r="2.2" fill="#141414"/><circle cx="7" cy="18" r="1.2" fill="#141414"/><path d="M6 26 Q-4 30 -6 38 M10 28 Q4 36 8 40" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round"/>'+(big?'<path d="M2 22 Q-6 16 -8 20" stroke="#ffd166" stroke-width="2" fill="none"/>':'')+'</svg>'});
-      };
+      const dragon=lib.dragon;
       const w=el('abs m-shake','',scene);
       flat(w,{at:[-160,-110,550,330],z:-320,css:'background:linear-gradient(#141d36 0%,#34436d 40%,#c98b8b 70%,#f6c28b 86%)'});
       flat(w,{at:[30,40,40],z:-300,css:'border-radius:50%;background:radial-gradient(circle,#fff 0 30%,rgba(255,240,210,.6) 45%,transparent 70%)'});
