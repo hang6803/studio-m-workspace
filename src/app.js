@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.3";
+const APP_VER = "1.0.4";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -649,7 +649,7 @@ async function drawBio(auto) {
 async function bioGo(quiet) {
   if (bioGo.busy || padLocked()) return; bioGo.busy = true;
   let pin = ""; try { pin = await bioPin(); } catch (e) { bioGo.busy = false; if (!quiet && e.name !== "NotAllowedError" && e.name !== "AbortError") $("lockMsg").textContent = e.message || "Couldn't check. Use your PIN."; return; }
-  bioGo.busy = false; bioUsed = true; entered = ""; signIn(pin);
+  bioGo.busy = false; bioUsed = true; entered = ""; bioBack(); signIn(pin);
 }
 let bioUsed = false;
 // after a PIN sign-in: offer it once (and again only from Settings)
@@ -723,7 +723,7 @@ function lock(msg) {
   session = null; entered = ""; clearTimeout(legacyT); preload = null; lastPin = "";
   $("shell").hidden = true; $("setup").hidden = true; $("lock").hidden = false;
   $("lockMsg").textContent = msg || ""; drawDots();
-  $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear();
+  $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear(); celePending = null;
   undockM(); closeM(true); MBTN.hidden = true; if (graph) graph.stop();
   closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob(true);
   ppl = null; logRows = null; pplAt = 0; editOpen = null; if (data) data.me = null; shownView = "";
@@ -3273,6 +3273,7 @@ document.addEventListener("visibilitychange", () => { const b = MBTN; if (b.clas
 // graph's slow turn pause, and carry on from where they were when you come back. In Safari and the Mac app (WebKit) each of
 // their frames made macOS redraw the window: WindowServer at ~90% CPU with the app merely open behind other windows.
 const AWAY = { on: false };
+let celePending = null;   // a festival / birthday greeting waiting for the app to be in front (celeShow, 1.0.4)
 // Coming back by Cmd-Tab or the Dock, WebKit doesn't always say the page has focus again until it is clicked, so moving the
 // mouse over the window or pressing a key also counts as being back; the mouse leaving a window that isn't in front, as away.
 function awaySync(e) {
@@ -3280,6 +3281,7 @@ function awaySync(e) {
   const on = document.hidden ? true : back ? false : t === "pointerout" ? !e.relatedTarget && !document.hasFocus() : !document.hasFocus();
   if (on === AWAY.on) return; AWAY.on = on;
   document.documentElement.classList.toggle("away", on);
+  if (!on && celePending) { const c = celePending; celePending = null; celebrate(c); }   // a greeting that waited for you (1.0.4)
   if (!document.documentElement.classList.contains("cele-open")) {
     space.away(on);
     if (graph) { if (on) graph.stop(); else if (session && !$("shell").hidden && !PHONE.matches && parse(location.hash).name === "home") graph.start(); }
@@ -3288,6 +3290,16 @@ function awaySync(e) {
 addEventListener("blur", awaySync); addEventListener("focus", awaySync); document.addEventListener("visibilitychange", awaySync); awaySync();
 ["pointermove", "pointerdown", "keydown"].forEach(t => addEventListener(t, e => { if (AWAY.on) awaySync(e); }, { capture: true, passive: true }));
 document.addEventListener("pointerout", e => { if (!e.relatedTarget && !AWAY.on) awaySync(e); }, { passive: true });
+// 1.0.4: a festival or birthday greeting only starts while the app is in front. Started while it is away, every animation is
+// paused (html.away), so the scene sat on its first, invisible frame and closed by itself 8 s later: nobody saw it. That is
+// what happened after a fingerprint sign-in on Android: the phone's fingerprint sheet takes the page's focus, and the page
+// doesn't always get it back until the screen is touched. Now the greeting waits and starts the moment you're back.
+function celeShow(c) { if (AWAY.on) { celePending = c; return; } celePending = null; celebrate(c); }
+// the finger (or face) just matched on this phone: the person is looking at the app, whatever focus the page was given back
+function bioBack() {
+  const go = () => { if (!document.hidden) awaySync({ type: "pointerdown" }); };
+  if (document.hidden) document.addEventListener("visibilitychange", go, { once: true }); else go();
+}
 // sitting on a pop-up's top edge, at its right; he follows the edge as the pop-up grows or the keyboard moves it
 let sitRO = null;
 function sitOn(b, sh) {
@@ -3898,7 +3910,7 @@ function scenes(on, replay) {
   if (X && MC && MC.supports(hat, hold)) $("mpAv").innerHTML = hat || hold ? MC.html(false, "M", hat, hold) : face(false);
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
-  if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celebrate(c); }   // every open plays today's greeting once (1.0.3)
+  if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celeShow(c); }   // every open plays today's greeting once (1.0.3)
 }
 function celeOptimize(stage) {
   if (!stage) return;

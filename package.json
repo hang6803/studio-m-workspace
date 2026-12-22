@@ -1,9 +1,9 @@
 {
   "name": "studio-m-workspace",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "scripts": {
-    "test": "node --test tools/test-build.mjs tools/test-apps-script-scope.mjs tools/test-brain.mjs tools/test-sched.mjs",
+    "test": "node --test tools/test-build.mjs tools/test-apps-script-scope.mjs tools/test-brain.mjs tools/test-sched.mjs tools/test-cele.mjs",
     "build:web": "node tools/build.mjs",
     "icons": "tauri icon src-tauri/icons/app-icon.png",
     "dev": "npm run build:web && tauri dev",
