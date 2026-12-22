@@ -1418,7 +1418,10 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
   background: linear-gradient(transparent, rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .78)) }
 .cele-t { position: absolute; left: 16px; right: 16px; bottom: calc(14% + env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0; text-align: center;
   font-size: 26px; font-weight: 700; letter-spacing: .04em; color: #fff; text-shadow: 0 2px 24px rgba(244, 128, 32, .6), 0 1px 3px rgba(0, 0, 0, .8) }
-.cele-s { position: absolute; left: 16px; right: 16px; bottom: calc(14% - 26px + env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0; text-align: center; color: rgba(255, 255, 255, .8) }
+.cele-s { position: absolute; left: 16px; right: 16px; top: calc(86% + 6px - env(safe-area-inset-bottom, 0px)); z-index: 3; margin: 0; text-align: center; color: rgba(255, 255, 255, .8) }
+/* the greeting stays on one line, so the cue above it and the line below never run into it on a narrow phone:
+   a long greeting gets a smaller size instead of a second line (--n = its length, set with the text) */
+.cele .cele-t { white-space: nowrap; font-size: min(26px, calc((100vw - 32px) / (var(--n, 20) * .66))) }
 .cele-box:has(.cele-stage:empty) ~ .cele-t { bottom: auto; top: 46% }   /* someone else's birthday: just the line, in the middle */
 .cele-box:has(.cele-stage:empty) ~ .cele-s { bottom: auto; top: calc(46% + 40px) }
 .cele:has(.cele-stage:empty) { background: rgba(0, 0, 0, .55) } .cele:has(.cele-stage:empty)::before { display: none }
@@ -1863,6 +1866,8 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
   animation: v1CeleBar 1.1s var(--out) both }
 :root.ui1 .cele .v1-cb.t { top: 0; transform-origin: 50% 0 } :root.ui1 .cele .v1-cb.b { bottom: 0; transform-origin: 50% 100% }
 :root.ui1 .cele:has(.cele-stage:empty) .v1-cb { display: none }
+/* phones: the scene fills the whole screen, no cinema bars; computers keep them (the film look) */
+@media (max-width: 899px) { :root.ui1 .cele .v1-cb { display: none } }
 :root.ui1 .cele .cele-box { animation: v1CelePush 1.6s var(--out) both }
 :root.ui1 .cele.out .cele-box { animation: v1CelePull .35s cubic-bezier(.5, 0, .75, .4) both }
 :root.ui1 .cele.out .v1-cb { animation: v1CeleBarOut .35s ease-in both }

@@ -4032,7 +4032,7 @@ function celebrate(c) {
   $("cele").classList.toggle("c2d", !!two);
   $("celeStage").innerHTML = c.html || "";
   if (!two) celeOptimize($("celeStage"));
-  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; $("celeT").style.setProperty("--n", [...String(c.title || "")].length || 1); celeSize();
   // 1.0 mini-theatres (Dongzhi, Christmas): an 8 s short, so the greeting types on in the last beat; the Christmas gift
   // carries the name of whoever is signed in
   const theatre = c.type === "festival" && !!$("celeStage").querySelector(".dz-me, .xm-me");

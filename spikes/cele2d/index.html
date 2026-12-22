@@ -72,7 +72,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const two = C.pick(c); if (!two) return;
       $("celeStage").innerHTML = two.html("you");
-      el.classList.add("c2d"); el.classList.toggle("theatre", !!two.theatre); $("celeT").textContent = title; $("celeS").textContent = ""; $("celeCue").textContent = cue;
+      el.classList.add("c2d"); el.classList.toggle("theatre", !!two.theatre); $("celeT").textContent = title; $("celeT").style.setProperty("--n", [...title].length); $("celeS").textContent = ""; $("celeCue").textContent = cue;
       const k = Math.min(innerWidth / 229, innerHeight * .62 / 200); $("celeStage").parentElement.style.setProperty("--k", k.toFixed(3));
       document.documentElement.classList.add("cele-open"); el.hidden = false;
       C.open($("celeStage"), { k, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(two.sfx || c.sfx || (c.person ? "person:" + c.person : c.fest ? "fest:" + c.fest : "bd")); } });

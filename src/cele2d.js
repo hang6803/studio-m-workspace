@@ -124,6 +124,7 @@ window.Cele2D = (function () {
   40% { transform: translateY(-16px) scale(.96, 1.05) } 46% { transform: translateY(2px) scale(1.06, .94) } 52%, 100% { transform: none } }
 /* the three people's own birthday scenes (Hang, Mun, Michael): xiaom.js' scenes and classes, drawn flat. Its world is 2.6x the
    card, so it is scaled back down from the card's middle; depth is gone (each layer is drawn at the size the old 3D showed) */
+.c2s .c2p-fill { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; z-index: -1 }
 .c2pw { position: absolute; left: 114px; top: 146px; width: 0; height: 0; transform: scale(.384615); transform-origin: 0 0; z-index: 0 }
 .c2pw.c2pw div { transform-style: flat }
 .c2pw .c2pu { position: absolute; left: -130px; top: -159.9px; width: 100px; height: 100px; transform: scale(2.6); transform-origin: 0 0 }
@@ -268,9 +269,11 @@ window.Cele2D = (function () {
     if (n.dataset.g && n.dataset.z == null) n.style.zIndex = Math.round(m);
     return n.dataset.z != null ? +n.dataset.z : m;
   }
+  const PFILL = { hang: ["#141a2e", "#16233a"], mun: ["#070b18", "#0f1912"], michael: ["#141d36", "#f3d9b8"] };
   function person(key, name) {
     const { scene, light, ov } = PPL.make(key, name); zfix(scene);
-    return `<div class="c2pw m25s">${scene.outerHTML}</div><div class="m25-light${light ? " " + light : ""}"></div>` + (ov.length ? `<div class="m25s m25-ov">${ov.join("")}</div>` : "");
+    const [top, bottom] = PFILL[key] || ["#000", "#000"];   // the sky and the ground carry on to the screen's edges
+    return `<i class="c2p-fill" style="background:linear-gradient(${top} 300px, ${bottom} 520px)"></i><div class="c2pw m25s">${scene.outerHTML}</div><div class="m25-light${light ? " " + light : ""}"></div>` + (ov.length ? `<div class="m25s m25-ov">${ov.join("")}</div>` : "");
   }
 
   const has = id => !!SCENES[id] && MC.supports(SCENES[id][0], SCENES[id][1]);

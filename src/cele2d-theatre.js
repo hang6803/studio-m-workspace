@@ -26,6 +26,7 @@ window.Cele2DTheatre = function (lib) {
     soot: cls => `<span class="ab dc ${cls}" style="left:22px;top:30px;width:56px;height:50px;border-radius:50%;background:radial-gradient(closest-side,rgba(30,30,30,.75),rgba(30,30,30,.45) 60%,transparent)"></span>`,
     hearts: cls => [[10, 0, 0], [80, 4, .15], [46, -14, .3]].map(([x, y, d]) => `<span class="ab dc ${cls}" style="left:${x}px;top:${y}px;width:12px;animation-delay:${(6.1 + d).toFixed(2)}s"><svg viewBox="0 0 12 11"><path d="M6 10 C-2 4 1 -1 6 3 C11 -1 14 4 6 10 Z" fill="#ff5a7a" stroke="#141414" stroke-width=".8"/></svg></span>`).join(""),
   };
+  const wide = (x, y, w, inner) => [-1, 0, 1].map(i => `<span class="ab" style="left:${x + i * w}px;top:${y}px;width:${w + 1}px">${inner}</span>`).join("");
   const me = (id, cls, extra = "") => `<div class="c2m m ${cls}">${cam(id)}${extra}</div>`;
   const ORANGE = '<svg viewBox="0 0 20 20"><circle cx="10" cy="11" r="8" fill="#f48020" stroke="#141414" stroke-width="1.4"/><path d="M10 3 C11 1 13 0 15 1 C14 3 12 4 10 3 Z" fill="#2f7d4f"/><circle cx="7" cy="9" r="1.6" fill="#fff" opacity=".6"/></svg>';
   const ANGPAO = '<svg viewBox="0 0 20 28"><rect x="1" y="1" width="18" height="26" rx="2" fill="#d2232a" stroke="#141414" stroke-width="1.4"/><path d="M1 8 L10 14 L19 8" fill="none" stroke="#ffd166" stroke-width="1.4"/><circle cx="10" cy="14" r="3" fill="#ffd166" stroke="#141414" stroke-width=".8"/></svg>';
@@ -38,7 +39,7 @@ window.Cele2DTheatre = function (lib) {
   // ---------- New Year: 3, 2, 1… he pulls his party popper: nothing. He peeks in. BANG — in his face. Then the sky goes off.
   S.newyear = id => `${bg("linear-gradient(#060a1c 300px,#141a3e 420px,#2a2552 500px)")}
     ${STARS([[16, 14], [60, 30], [100, 8], [150, 24], [200, 12], [40, 60], [180, 56]])}
-    <span class="ab" style="left:-60px;top:112px;width:350px"><svg viewBox="0 0 350 72" aria-hidden="true"><path d="M0 72 V40 H22 V24 H40 V44 H58 V14 H76 V38 H96 V30 H110 V6 H124 V30 H144 V46 H164 V20 H184 V36 H204 V10 H220 V42 H240 V28 H262 V48 H280 V18 H300 V40 H320 V30 H350 V72 Z" fill="#0d1230"/><g fill="#ffd166" opacity=".8"><rect x="62" y="20" width="3" height="3"/><rect x="68" y="28" width="3" height="3"/><rect x="114" y="14" width="3" height="3"/><rect x="114" y="22" width="3" height="3"/><rect x="168" y="28" width="3" height="3"/><rect x="208" y="18" width="3" height="3"/><rect x="284" y="26" width="3" height="3"/><rect x="290" y="34" width="3" height="3"/></g></svg></span>
+    ${wide(-60, 112, 350, `<svg viewBox="0 0 350 72" aria-hidden="true"><path d="M0 72 V40 H22 V24 H40 V44 H58 V14 H76 V38 H96 V30 H110 V6 H124 V30 H144 V46 H164 V20 H184 V36 H204 V10 H220 V42 H240 V28 H262 V48 H280 V18 H300 V40 H320 V30 H350 V72 Z" fill="#0d1230"/><g fill="#ffd166" opacity=".8"><rect x="62" y="20" width="3" height="3"/><rect x="68" y="28" width="3" height="3"/><rect x="114" y="14" width="3" height="3"/><rect x="114" y="22" width="3" height="3"/><rect x="168" y="28" width="3" height="3"/><rect x="208" y="18" width="3" height="3"/><rect x="284" y="26" width="3" height="3"/><rect x="290" y="34" width="3" height="3"/></g></svg>`)}
     ${gnd(180, "#0a0d22")}
     ${["3", "2", "1"].map((n, i) => `<span class="ab c2-count" style="left:64px;top:16px;--dl:${(1.1 + i * .8).toFixed(1)}s">${n}</span>`).join("")}
     ${me(id, "ny-me", `<span class="ab dc ny-pop" style="left:84px;top:36px;width:22px"><svg viewBox="0 0 22 30"><path d="M4 28 L18 2 L22 6 Z" fill="#3d5afe" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 20 L19 4" stroke="#ffd166" stroke-width="2"/><path d="M4 28 Q1 30 2 26" stroke="#fff" stroke-width="1.4" fill="none"/></svg></span>${D.q("ny-q")}${D.soot("ny-soot")}`)}
@@ -120,7 +121,7 @@ window.Cele2DTheatre = function (lib) {
   const PELITA = (x, i) => `<span class="ab ry-pel" style="left:${x}px;top:150px;width:10px"><svg viewBox="0 0 10 34" aria-hidden="true"><path d="M4 8 H6 V34 H4 Z" fill="#7a4a24"/><rect x="2" y="6" width="6" height="5" rx="1" fill="#2f7d4f" stroke="#141414" stroke-width=".8"/></svg><i class="ab ry-fl" style="--dl:${(1.2 + i * .3).toFixed(1)}s"></i></span>`;
   S.aidilfitri = id => `${bg("linear-gradient(#1a1240 300px,#5b2d5e 420px,#c76b4a 500px)")}
     ${[[30, 0], [190, .4]].map(([x, d]) => ab("cy-lant", `left:${x}px;top:-6px;width:18px;animation-delay:${d}s`, svg(P.KETU))).join("")}
-    <span class="ab" style="left:-40px;top:110px;width:310px"><svg viewBox="0 0 310 70" aria-hidden="true"><path d="M0 70 V44 L30 28 L60 44 V70 Z M200 70 V40 L236 18 L272 40 V70 Z" fill="#2a1a2e"/><path d="M110 70 V30 Q130 8 150 30 V70 Z" fill="#2a1a2e"/><circle cx="130" cy="8" r="3" fill="#ffd166"/></svg></span>
+    ${wide(-40, 110, 310, `<svg viewBox="0 0 310 70" aria-hidden="true"><path d="M0 70 V44 L30 28 L60 44 V70 Z M200 70 V40 L236 18 L272 40 V70 Z" fill="#2a1a2e"/><path d="M110 70 V30 Q130 8 150 30 V70 Z" fill="#2a1a2e"/><circle cx="130" cy="8" r="3" fill="#ffd166"/></svg>`)}
     ${gnd(180, "#1c1220")}
     ${[14, 40, 178, 204].map(PELITA).join("")}
     <i class="ab ry-wind" style="left:-20px;top:120px"></i>
@@ -146,7 +147,7 @@ window.Cele2DTheatre = function (lib) {
     ${STARS([[16, 20], [44, 8], [80, 34], [140, 14], [200, 30], [180, 60], [30, 64], [110, 50]])}
     <span class="ab hj-cres" style="left:150px;top:96px;width:40px">${svg(P.CRES)}</span>
     <i class="ab hj-star" style="left:220px;top:10px"></i>
-    <span class="ab" style="left:-60px;top:118px;width:350px"><svg viewBox="0 0 350 80" aria-hidden="true"><path d="M0 80 V50 Q60 20 130 46 Q190 20 260 40 Q310 26 350 44 V80 Z" fill="#c69a5a"/><path d="M0 80 V62 Q90 40 180 60 Q270 42 350 60 V80 Z" fill="#a87c44"/></svg></span>
+    ${wide(-60, 118, 350, `<svg viewBox="0 0 350 80" aria-hidden="true"><path d="M0 80 V50 Q60 20 130 46 Q190 20 260 40 Q310 26 350 44 V80 Z" fill="#c69a5a"/><path d="M0 80 V62 Q90 40 180 60 Q270 42 350 60 V80 Z" fill="#a87c44"/></svg>`)}
     ${gnd(190, "#8a6436")}
     ${[[34, 0], [180, .3]].map(([x, d]) => ab("hj-ket", `left:${x}px;top:-50px;width:16px;--dl:${d}s`, svg(P.KETU))).join("")}
     ${me(id, "hj-me")}
@@ -167,26 +168,27 @@ window.Cele2DTheatre = function (lib) {
 
   // ---------- Dragon Boat: the drum, the race; a zongzi flies over and he catches it; the boat breaks the finish ribbon. WIN!
   S.duanwu = id => `${bg("linear-gradient(#6fb6e8 300px,#a8d8f0 450px,#d6eef6 500px)")}
-    <span class="ab" style="left:-40px;top:96px;width:310px"><svg viewBox="0 0 310 50" aria-hidden="true"><path d="M0 50 L40 18 L70 34 L120 4 L170 36 L210 20 L260 40 L310 22 V50 Z" fill="#7fa8b8"/></svg></span>
+    ${wide(-40, 96, 310, `<svg viewBox="0 0 310 50" aria-hidden="true"><path d="M0 50 L40 18 L70 34 L120 4 L170 36 L210 20 L260 40 L310 22 V50 Z" fill="#7fa8b8"/></svg>`)}
     ${gnd(150, "linear-gradient(#2f7fb0,#1e5a86)")}
     <i class="ab dw-rib" style="left:200px;top:96px"></i>
     <span class="ab dw-boat" style="left:0;top:0;width:229px;height:200px">
-      <span class="ab" style="left:24px;top:128px;width:180px">${svg(P.BOAT)}</span>
-      ${me(id, "dw-me", `<span class="ab dc dw-pad" style="left:78px;top:40px;width:10px;height:60px;opacity:1"><svg viewBox="0 0 10 60"><path d="M5 0 V44" stroke="#7a4a24" stroke-width="3"/><path d="M1 42 H9 L7 60 H3 Z" fill="#f48020" stroke="#141414" stroke-width="1"/></svg></span>`)}
+      ${me(id, "dw-me", `<span class="ab dc dw-pad" style="left:80px;top:46px;width:10px;height:74px;opacity:1"><svg viewBox="0 0 10 74"><path d="M5 0 V56" stroke="#7a4a24" stroke-width="3"/><path d="M1 54 H9 L7 74 H3 Z" fill="#f48020" stroke="#141414" stroke-width="1"/></svg></span>`)}
+      <span class="ab dw-hull" style="left:24px;top:128px;width:180px">${svg(P.BOAT)}</span>
     </span>
-    <i class="ab dw-wv" style="left:-60px;top:168px"></i>
+    <i class="ab dw-wv" style="left:-400px;top:184px"></i>
     <span class="ab dw-zz" style="left:240px;top:40px;width:16px"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M2 16 L10 2 L18 16 Z" fill="#2f7d4f" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 11 H15" stroke="#fff" stroke-width="1.4"/></svg></span>
     ${W("DUM", 14, 40, 1.1, "--d:.45s;font-size:14px")}${W("DUM", 34, 56, 1.6, "--d:.45s;font-size:14px")}${W("DUM DUM", 10, 44, 2.1, "--d:.6s;font-size:16px")}
     ${W("CHOMP!", 140, 54, 3.9, "font-size:16px")}${W("WIN!", 150, 40, 5.1, "font-size:30px;--d:1.2s")}${SP(200, 110, 5.1, 14, 60)}
     ${BAN("HAPPY DRAGON BOAT", 6.0)}`;
   CSS.push(`
+.c2t .dw-hull { z-index: 2 }
 .c2t .dw-boat { animation: dwBoat 8s cubic-bezier(.5,0,.5,1) both }
 @keyframes dwBoat { 0%, 14% { transform: translateX(-30px) } 20%, 25% { transform: translate(-24px, -2px) } 30% { transform: translate(-16px, 1px) } 40% { transform: translate(-2px, -2px) } 50% { transform: translate(14px, 1px) } 63% { transform: translate(34px, -2px) } 70%, 100% { transform: translate(40px, 0) } }
-.c2t .dw-me { animation: dwMe .5s ease-in-out infinite alternate; animation-delay: 1s }
+.c2t .dw-me { top: 62px; animation: dwMe .5s ease-in-out infinite alternate; animation-delay: 1s }
 @keyframes dwMe { from { transform: rotate(-4deg) } to { transform: rotate(4deg) translateY(2px) } }
 .c2t .dw-pad { transform-origin: 50% 0; animation: dwPad .5s ease-in-out 1s infinite alternate }
 @keyframes dwPad { from { transform: rotate(30deg) } to { transform: rotate(-40deg) } }
-.c2t .dw-wv { width: 350px; height: 16px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.7) 0 20px, transparent 20px 40px); border-radius: 8px; animation: dwWv 1s linear infinite }
+.c2t .dw-wv { width: 1029px; height: 16px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.7) 0 20px, transparent 20px 40px); border-radius: 8px; animation: dwWv 1s linear infinite }
 @keyframes dwWv { to { transform: translateX(-40px) } }
 .c2t .dw-zz { animation: dwZz 8s linear both; z-index: 4 }
 @keyframes dwZz { 0%, 40% { opacity: 0; transform: none } 41% { opacity: 1 } 46% { transform: translate(-60px, -30px) rotate(-200deg) } 49% { opacity: 1; transform: translate(-102px, 70px) rotate(-360deg) } 50%, 100% { opacity: 0; transform: translate(-102px, 70px) } }
@@ -199,7 +201,7 @@ window.Cele2DTheatre = function (lib) {
     ${STARS([[16, 16], [60, 40], [110, 8], [26, 70], [90, 60]])}
     <span class="ab ma-moon" style="left:150px;top:14px;width:52px"><svg viewBox="0 0 52 52" aria-hidden="true"><defs><mask id="maBite"><rect width="52" height="52" fill="#fff"/><circle class="ma-bm" cx="46" cy="12" r="11" fill="#000"/></mask></defs><g mask="url(#maBite)"><circle cx="26" cy="26" r="24" fill="#f6e7c8"/><circle cx="18" cy="20" r="4" fill="#e6d2a8"/><circle cx="32" cy="34" r="5" fill="#e6d2a8"/></g><g class="ma-face" opacity="0"><path d="M16 26 Q19 22 22 26 M30 26 Q33 22 36 26" stroke="#8a6a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M20 34 Q26 39 32 34" stroke="#8a6a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/></g></svg></span>
     ${gnd(176, "#14201a")}
-    <span class="ab ma-cake" style="left:126px;top:118px;width:24px">${MOONCAKE}</span>
+    <span class="ab ma-cake" style="left:52px;top:120px;width:24px">${MOONCAKE}</span>
     ${me(id, "ma-me", D.bang("ma-bang") + D.sweat("ma-sw"))}
     <span class="ab ma-rab" style="left:-30px;top:160px;width:20px"><svg viewBox="0 0 20 18" aria-hidden="true"><ellipse cx="10" cy="12" rx="8" ry="5" fill="#fff" stroke="#141414" stroke-width="1"/><ellipse cx="15" cy="6" rx="2" ry="6" fill="#fff" stroke="#141414" stroke-width="1"/><circle cx="16" cy="11" r="1" fill="#141414"/></svg></span>
     ${W("CHOMP!", 120, 70, 4.1, "font-size:16px")}
@@ -207,7 +209,7 @@ window.Cele2DTheatre = function (lib) {
     ${BAN("HAPPY MID-AUTUMN", 6.0)}`;
   CSS.push(`
 .c2t .ma-cake { opacity: 0; z-index: 4; animation: maCake 8s ease-in-out both }
-@keyframes maCake { 0%, 18% { opacity: 0; transform: scale(.2) } 22% { opacity: 1; transform: scale(1.2) } 25%, 30% { opacity: 1; transform: none } 40%, 48% { opacity: 1; transform: translate(36px, -96px) scale(2.1) } 52% { opacity: 1; transform: translate(-6px, -18px) } 53% { clip-path: none } 54%, 100% { opacity: 1; transform: translate(-6px, -18px); clip-path: circle(46% at 30% 60%) } }
+@keyframes maCake { 0%, 18% { opacity: 0; transform: scale(.2) } 22% { opacity: 1; transform: scale(1.2) } 25%, 30% { opacity: 1; transform: none } 40%, 48% { opacity: 1; transform: translate(110px, -94px) scale(2.1) } 52% { opacity: 1; transform: translate(14px, -16px) } 53% { clip-path: none } 54%, 100% { opacity: 1; transform: translate(14px, -16px); clip-path: circle(46% at 70% 60%) } }
 .c2t .ma-bm { transform: translate(14px, -14px); animation: maBm 8s step-end both }
 @keyframes maBm { 0%, 52% { transform: translate(14px, -14px) } 53%, 100% { transform: none } }
 .c2t .ma-face { animation: maFace 8s linear both }
