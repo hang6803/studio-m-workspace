@@ -5,6 +5,7 @@
  *   XiaoMSfx.muted = true             // 静音（记在 localStorage）
  *   XiaoMSfx.render('person:mun')     // 离线渲染成 AudioBuffer（录屏配音用）
  * key：person:hang / person:michael / person:mun / fest:<节日 id> / bd（通用生日）/ others（别人生日，一声提示）
+ *     / th:<小剧场 id>（1.1 的 8 秒小剧场：th:newyear…、th:bd01…th:bd12、th:bdfest）
  * 浏览器禁止自动播放时（没有任何点击过），play() 什么也不做，不报错。
  */
 (function (root) {
@@ -87,7 +88,20 @@
     gong: function (c, o, t) { [98, 147, 233, 311].forEach(function (f, i) { tone(c, o, t, { f: f, dur: 2.4 - i * 0.4, g: 0.22 / (i + 1), a: 0.01 }); }); },
     crackers: function (c, o, t) { for (var i = 0; i < 16; i++) noise(c, o, t + i * 0.07 + Math.random() * 0.04, { filter: 'highpass', f: 1500, dur: 0.05, g: 0.4 }); },
     beep: function (c, o, t) { tone(c, o, t, { f: 880, dur: 0.15, g: 0.2 }); },
-    beepHi: function (c, o, t) { tone(c, o, t, { f: 1760, dur: 0.35, g: 0.2 }); }
+    beepHi: function (c, o, t) { tone(c, o, t, { f: 1760, dur: 0.35, g: 0.2 }); },
+    // 1.1 小剧场用的几个
+    splash: function (c, o, t) { noise(c, o, t, { filter: 'bandpass', f: 1800, to: 500, q: 0.8, a: 0.01, dur: 0.6, g: 0.5 }); noise(c, o, t + 0.08, { filter: 'highpass', f: 3000, dur: 0.35, g: 0.2 }); },
+    bonk: function (c, o, t) { tone(c, o, t, { f: 600, to: 300, dur: 0.18, g: 0.4, type: 'triangle' }); tone(c, o, t, { f: 180, to: 90, dur: 0.15, g: 0.4 }); },
+    chomp: function (c, o, t) { [0, 0.12].forEach(function (d) { noise(c, o, t + d, { filter: 'bandpass', f: 900, q: 2, dur: 0.07, g: 0.5 }); tone(c, o, t + d, { f: 140, to: 80, dur: 0.07, g: 0.3 }); }); },
+    drum: function (c, o, t) { tone(c, o, t, { f: 90, to: 45, dur: 0.35, g: 0.8 }); noise(c, o, t, { f: 300, to: 80, dur: 0.12, g: 0.3 }); },
+    pfft: function (c, o, t) { noise(c, o, t, { filter: 'bandpass', f: 700, to: 300, q: 1.5, a: 0.02, dur: 0.3, g: 0.25 }); },
+    knock: function (c, o, t) { [0, 0.16].forEach(function (d) { tone(c, o, t + d, { f: 220, to: 160, dur: 0.08, g: 0.5, type: 'triangle' }); noise(c, o, t + d, { f: 800, dur: 0.05, g: 0.3 }); }); },
+    tweet: function (c, o, t) { [0, 0.14].forEach(function (d) { tone(c, o, t + d, { f: 2400, to: 3600, dur: 0.09, g: 0.12 }); }); },
+    putt: function (c, o, t) { for (var i = 0; i < 4; i++) { tone(c, o, t + i * 0.18, { f: 70, to: 50, dur: 0.1, g: 0.4, type: 'square' }); noise(c, o, t + i * 0.18, { f: 400, dur: 0.08, g: 0.2 }); } },
+    clap: function (c, o, t) { noise(c, o, t, { filter: 'bandpass', f: 1500, q: 1, dur: 0.08, g: 0.7 }); tone(c, o, t, { f: 300, to: 150, dur: 0.06, g: 0.3, type: 'triangle' }); },
+    shutter: function (c, o, t) { noise(c, o, t, { filter: 'highpass', f: 2500, dur: 0.025, g: 0.5 }); noise(c, o, t + 0.06, { filter: 'highpass', f: 2000, dur: 0.03, g: 0.35 }); },
+    cheer: function (c, o, t) { for (var i = 0; i < 4; i++) noise(c, o, t + i * 0.05, { filter: 'bandpass', f: 900 + i * 300, q: 0.8, a: 0.25, dur: 1.6, g: 0.12 }); },
+        achoo: function (c, o, t) { tone(c, o, t, { f: 300, to: 520, slide: 0.35, dur: 0.4, g: 0.15, type: 'triangle', a: 0.2 }); noise(c, o, t + 0.4, { filter: 'bandpass', f: 1200, to: 400, q: 0.7, dur: 0.35, g: 0.6 }); }
   };
 
   /* ---------- 每段动画的音效时间表（秒），和 xiaom.js 的动画对齐 ---------- */
@@ -113,8 +127,38 @@
     bd: [['horn', 0.4], ['pop', 2.3], ['sparkle', 2.4], ['chime', 2.9]],
     others: [['chime', 0]]
   };
+  // 1.1 小剧场（cele2d-theatre.js，8 秒的小故事）：跟每个故事的节点对齐（秒，从场景开始算）
+  var FW = function (dl) { return ['firework', Math.max(0, dl - 0.45)]; };
+  var THEATRE = {
+    newyear: [['beep', 1.1], ['beep', 1.9], ['beepHi', 2.7], ['pfft', 3.7], ['awkward', 4.1], ['boom', 5.0], ['crackers', 5.05], FW(5.8), FW(6.0), FW(6.3), FW(6.6), FW(6.9), ['fanfare', 6.0]],
+    cny: [['gong', 1.0], ['pfft', 2.2], ['pop', 2.6], ['crackers', 2.62], ['pop', 2.95], ['pop', 3.3], ['crackers', 3.32], ['pop', 3.65], ['pop', 4.0], ['crackers', 4.0], ['whoosh', 4.1], ['sparkle', 5.6], ['boing', 6.0], ['fanfare', 6.1]],
+    chapgohmei: [['chime', 0.3], ['whoosh', 1.5], ['splash', 2.6], ['boing', 3.6], ['whoosh', 4.0], ['bonk', 5.0], ['awkward', 5.2], ['chime', 6.0], ['sparkle', 6.1]],
+    raya: [['pop', 1.2], ['pop', 1.5], ['pop', 1.8], ['pop', 2.1], ['whoosh', 2.9], ['pfft', 4.0], FW(4.9), FW(5.1), FW(5.4), ['sparkle', 5.0], ['chime', 6.0]],
+    haji: [['chime', 0.4], ['chime', 2.2], ['sparkle', 4.2], ['whoosh', 4.25], ['chime', 5.8], ['sparkle', 6.0]],
+    duanwu: [['waves', 0], ['drum', 1.1], ['drum', 1.6], ['drum', 2.1], ['drum', 2.35], ['drum', 2.6], ['drum', 2.85], ['whoosh', 3.3], ['chomp', 3.9], ['splash', 5.0], ['fanfare', 5.15], ['sparkle', 5.2]],
+    midautumn: [['chime', 0.3], ['pop', 1.6], ['whoosh', 2.4], ['chomp', 4.1], ['awkward', 4.5], ['boing', 5.7], ['pop', 5.4], ['pop', 5.75], ['pop', 6.05], ['chime', 6.0]],
+    deepavali: [['pop', 1.2], ['pop', 1.65], ['pop', 2.1], ['pop', 2.55], ['pfft', 3.3], ['pfft', 3.8], ['awkward', 3.9], ['whoosh', 4.8], ['sparkle', 4.95], FW(5.2), FW(5.4), FW(5.7), ['fanfare', 6.0]],
+    wesak: [['chime', 1.0], ['chime', 2.4], ['sparkle', 3.5], ['sparkle', 4.8], ['chime', 6.0]],
+    merdeka: [['thud', 1.44], ['thud', 1.84], ['thud', 2.24], ['awkward', 2.9], ['thud', 3.2], ['thud', 3.7], ['boing', 4.6], ['whoosh', 4.9], ['horn', 5.4], FW(5.6), FW(5.9), ['fanfare', 6.0], FW(6.2), ['horn', 6.3], FW(6.5), ['horn', 7.2]],
+    bd01: [['putt', 2.5], ['awkward', 2.9], ['whoosh', 4.6], ['sparkle', 5.9], ['fanfare', 6.0]],
+    bd02: [['waves', 0], ['whoosh', 3.0], ['splash', 4.1], ['pop', 5.0], ['boing', 5.05], ['fanfare', 6.0]],
+    bd03: [['beep', 1.0], ['beep', 1.45], ['beepHi', 1.9], ['achoo', 2.0], ['click', 2.4], ['awkward', 2.8], ['beep', 3.9], ['beep', 4.3], ['beepHi', 4.7], ['click', 5.2], ['sparkle', 5.3], ['fanfare', 6.0]],
+    bd04: [['chime', 0.3], ['tweet', 3.2], ['click', 3.6], ['click', 3.9], ['whoosh', 4.5], ['tweet', 4.7], ['sparkle', 5.4], ['fanfare', 6.0]],
+    bd05: [['awkward', 1.8], ['bonk', 4.4], ['boing', 4.5], ['thud', 5.4], ['sparkle', 5.5], ['fanfare', 6.0]],
+    bd06: [['boing', 1.3], ['thud', 1.7], ['knock', 2.56], ['knock', 3.2], ['knock', 3.84], ['pop', 4.6], ['sparkle', 4.6], ['fanfare', 6.0]],
+    bd07: [['whoosh', 1.0], ['pop', 3.4], ['pop', 4.4], ['thud', 5.9], ['fanfare', 6.0]],
+    bd08: [['whoosh', 1.2], ['click', 2.4], ['click', 2.9], ['whoosh', 3.4], ['boing', 3.45], ['thud', 5.9], ['sparkle', 6.6], ['fanfare', 6.0]],
+    bd09: [['beep', 1.0], ['beep', 1.6], ['beepHi', 2.2], ['pfft', 2.9], ['bonk', 3.2], ['boom', 3.7], ['whoosh', 3.7], FW(4.4), FW(4.6), FW(4.8), FW(5.0), ['boing', 5.9], ['fanfare', 6.0]],
+    bd10: [['whoosh', 3.1], ['thud', 3.75], ['awkward', 3.9], ['whoosh', 4.6], ['thud', 5.4], ['sparkle', 5.0], ['fanfare', 6.0]],
+    bd11: [['whoosh', 1.8], ['boing', 2.6], ['whoosh', 3.3], ['pop', 3.95], ['awkward', 4.0], ['achoo', 4.6], ['splat', 5.0], ['fanfare', 6.0]],
+    bd12: [['clap', 1.3], ['thud', 2.4], ['sting', 2.9], ['clap', 3.6], ['whoosh', 4.0], ['clap', 5.4], ['sparkle', 5.5], ['fanfare', 6.2]],
+    michael: [['sparkle', 0.4], ['shutter', 1.0], ['shutter', 1.3], ['shutter', 1.7], ['shutter', 2.0], ['shutter', 2.4], ['shutter', 2.8], ['shutter', 3.1], ['chime', 2.6], ['whoosh', 3.5], ['beep', 4.5], ['beep', 5.0], ['beepHi', 5.5], ['gong', 6.0], ['fanfare', 6.05], ['cheer', 6.1], ['shutter', 6.2], ['shutter', 6.4], ['chime', 7.0], ['thud', 7.6], ['sparkle', 7.6], ['shutter', 7.7], ['shutter', 7.8], ['cheer', 8.0], FW(8.1), FW(8.4), FW(8.7), FW(9.0), ['fanfare', 8.2], ['shutter', 8.4]],
+        bdfest: [['awkward', 1.6], ['whoosh', 3.2], ['boing', 4.4], ['thud', 4.5], ['sparkle', 5.0], ['fanfare', 5.6], ['chime', 6.4]]
+  };
+  THEATRE.aidilfitri = THEATRE.raya; THEATRE.malaysiaday = THEATRE.merdeka;
   function cues(key) {
     if (CUES[key]) return CUES[key];
+    if (key && key.indexOf('th:') === 0) return THEATRE[key.slice(3)] || null;
     if (key && key.indexOf('fest:') === 0) return FESTIVAL[key.slice(5)] || [['chime', 0.3], ['sparkle', 1.5]];
     if (key && key.indexOf('bdfest:') === 0) return [['horn', 0.4], ['chime', 2.0], ['sparkle', 3.0]];
     return null;

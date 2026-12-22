@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" class="ui1 motion-on" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M 2D festival scenes sample</title>
+<meta name="claude:search" content="A preview of M Workspace's 2D festival scenes. Tap Dongzhi or Christmas and the small orange camera mascot flies from its button into a flat illustrated scene, plays an eight second mini-theatre, then flies back. Dark phone-style screen with a header avatar and a round floating button.">
+<link rel="stylesheet" href="../../src/app.css">
+<style>
+  html, body { height: auto !important; overflow: auto !important; overflow-x: clip !important }   /* the app keeps its own page still; this sample page scrolls */
+  body { margin: 0; min-height: 100vh; background: #0d0d0f !important; color: #f2f2f2 !important; font: 16px/1.5 system-ui, sans-serif; overflow-x: clip }
+  .hd { display: flex; align-items: center; gap: 12px; padding: 18px 16px 8px }
+  .hd .av { width: 40px; height: 40px; display: block }
+  .hd b { font-size: 18px }
+  .hd span { color: #8a8a8a; font-size: 14px }
+  main { padding: 8px 16px 140px; max-width: 640px }
+  h2 { font-size: 15px; color: #8a8a8a; margin: 22px 0 8px; font-weight: 600 }
+  h1 { color: #fff; font-size: 22px; line-height: 1.2; margin: 18px 0 6px }
+  p { color: #b4b4b4; margin: 0 0 16px }
+  .row { display: flex; flex-wrap: wrap; gap: 10px }
+  .row button { min-height: 44px; padding: 0 20px; border-radius: 22px; border: 1px solid #3a3a3a; background: #1c1c1f; color: #fff; font: inherit; cursor: pointer }
+  .row button:focus-visible, .fab:focus-visible { outline: 2px solid #f48020; outline-offset: 3px }
+  .fab { position: fixed; right: 14px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 68px; height: 68px; padding: 0; border: 0; background: none; cursor: pointer }
+  .fab > span, .fab .m25 { display: block; width: 100%; height: 100% }
+  .pick { display: flex; gap: 8px; align-items: center; margin: 4px 0 14px }
+  .pick select { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #3a3a3a; background: #1c1c1f; color: #fff; font: inherit; padding: 0 12px }
+  .note { font-size: 13px; color: #8a8a8a; margin-top: 22px }
+</style>
+</head>
+<body>
+<div class="hd"><span class="av" id="av"></span><b>M</b><span>Sample page (no data)</span></div>
+<main>
+  <h1>2D festival and birthday scenes</h1>
+  <p>Pick a scene. M takes off from the button at the bottom right, flies into the scene, plays the scene, then flies back to his spot. Tap anywhere during the scene to end it early, and he still flies back.</p>
+  <div class="pick"><select id="pick" aria-label="Pick a scene"><option value="">Pick any scene…</option></select></div>
+  <h2>Festivals</h2>
+  <div class="row" id="fests"></div>
+  <h2>Birthdays</h2>
+  <div class="row" id="bds"></div>
+  <h2>Their own birthday scene</h2>
+  <div class="row" id="ppl"></div>
+  <h2>Birthday on a festival</h2>
+  <div class="row" id="bdf"></div>
+  <div class="row" style="margin-top:16px"><button type="button" id="plain">Take off outfit</button></div>
+  <p class="note">Tap M at the bottom right and he hops (to check taps respond at once). The scenes are Studio M Backup v3.2.06's; New Year, Wesak, Merdeka and Malaysia Day are drawn in the same style. M is drawn with the same canvas renderer everywhere.</p>
+</main>
+<button class="fab" type="button" id="fab" aria-label="M"><span id="btn"></span></button>
+<div class="cele" id="cele" hidden role="dialog" aria-label="Celebration"><i class="v1-cb t" aria-hidden="true"></i><i class="v1-cb b" aria-hidden="true"></i><div class="cele-card"><div class="cele-box"><div class="cele-stage" id="celeStage"></div></div><span class="v1-ccue" id="celeCue" aria-hidden="true"></span><p class="cele-t" id="celeT"></p><p class="cele-s" id="celeS"></p></div></div>
+<script src="../../vendor/xiaom/xiaom.js"></script>
+<script src="../../vendor/xiaom/sfx.js"></script>
+<script src="../../src/m-canvas.js"></script>
+<script src="../../src/cele2d-backup.js"></script>
+<script src="../../src/cele2d-people.js"></script>
+<script src="../../src/cele2d-theatre.js"></script>
+<script src="../../src/cele2d.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id), MC = window.MCanvas, C = window.Cele2D;
+  const OUT = (window.XiaoM && XiaoM.OUTFIT) || {};
+  const FESTS = [["dongzhi", "Dongzhi", "Happy Dongzhi"], ["christmas", "Christmas", "Merry Christmas"], ["cny", "Chinese New Year", "Happy Chinese New Year"], ["chapgohmei", "Chap Goh Mei", "Happy Chap Goh Mei"],
+    ["raya", "Hari Raya", "Selamat Hari Raya"], ["haji", "Hari Raya Haji", "Selamat Hari Raya Haji"], ["duanwu", "Dragon Boat", "Happy Dragon Boat Festival"], ["midautumn", "Mid-Autumn", "Happy Mid-Autumn Festival"],
+    ["deepavali", "Deepavali", "Happy Deepavali"], ["newyear", "New Year", "Happy New Year"], ["wesak", "Wesak", "Happy Wesak Day"],
+    ["merdeka", "Merdeka", "Selamat Hari Merdeka"], ["malaysiaday", "Malaysia Day", "Happy Malaysia Day"]];
+  const dress = (hat, hold) => { const h = MC ? MC.html(false, "M", hat, hold) : ""; $("btn").innerHTML = h; $("av").innerHTML = h; };
+  dress("", "");
+  let t = 0, out = 0;
+  function close() {
+    const el = $("cele"); if (el.hidden || el.classList.contains("out")) return; clearTimeout(t);
+    const back = C.close() || 350; if (window.XiaoMSfx) XiaoMSfx.stop(); el.classList.add("out");
+    out = setTimeout(() => { C.done(); el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; document.documentElement.classList.remove("cele-open"); }, back);
+  }
+  function play(c, title, cue, outfit) {
+    if (!C) return; const el = $("cele");
+    if (!el.hidden) { clearTimeout(out); clearTimeout(t); C.done(); el.hidden = true; el.classList.remove("out"); }
+    if (outfit) dress(outfit[0], outfit[1]);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const two = C.pick(c); if (!two) return;
+      $("celeStage").innerHTML = two.html("you");
+      el.classList.add("c2d"); el.classList.toggle("theatre", !!two.theatre); $("celeT").textContent = title; $("celeT").style.setProperty("--n", [...title].length); $("celeS").textContent = ""; $("celeCue").textContent = cue;
+      const k = Math.min(innerWidth / 229, innerHeight * .62 / 200); $("celeStage").parentElement.style.setProperty("--k", k.toFixed(3));
+      document.documentElement.classList.add("cele-open"); el.hidden = false;
+      C.open($("celeStage"), { k, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(two.sfx || c.sfx || (c.person ? "person:" + c.person : c.fest ? "fest:" + c.fest : "bd")); } });
+      t = setTimeout(close, two.theatre ? 8800 + C.H : two.dur || 6500);
+    }));
+  }
+  const btn = (host, label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", fn); $(host).appendChild(b); };
+  FESTS.forEach(([id, label, greet]) => btn("fests", label, () => play({ type: "festival", key: "x:" + id, fest: id }, greet, "CUE · " + label.toUpperCase(), OUT[id] || ["", ""])));
+  for (let i = 1; i <= 12; i++) { const n = String(i).padStart(2, "0"); btn("bds", n, () => play({ type: "birthday", key: "x:bd", act: n }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", null)); }
+  [["hang", "Hang"], ["mun", "Mun"], ["michael", "Michael"]].forEach(([k, n]) => btn("ppl", n, () => play({ type: "birthday", key: "x:bd", person: k, pname: n }, "Happy Birthday, " + n + "!", "CUE · HAPPY BIRTHDAY", null)));
+  ["raya", "cny", "deepavali", "halloween"].forEach(id => btn("bdf", (FESTS.find(f => f[0] === id) || [id, "Halloween"])[1], () => play({ type: "birthday-festival", key: "x:bdf", fest: id }, "Happy Birthday!", "CUE · HAPPY BIRTHDAY", OUT[id] || ["", ""])));
+  // every scene in one list at the top, so none needs scrolling to reach
+  const pick = $("pick");
+  [["fests", "Festivals"], ["ppl", "Their own birthday scene"], ["bds", "Birthdays"], ["bdf", "Birthday on a festival"]].forEach(([g, name]) => {
+    const og = document.createElement("optgroup"); og.label = name;
+    $(g).querySelectorAll("button").forEach((b, i) => { const o = document.createElement("option"); o.value = g + ":" + i; o.textContent = (g === "bds" ? "Birthday " : g === "bdf" ? "Birthday + " : "") + b.textContent; og.appendChild(o); });
+    pick.appendChild(og);
+  });
+  pick.addEventListener("change", () => { if (!pick.value) return; const [g, i] = pick.value.split(":"); $(g).querySelectorAll("button")[+i].click(); });
+  $("plain").addEventListener("click", () => dress("", ""));
+  $("cele").addEventListener("click", close);
+  $("fab").addEventListener("click", () => { const m = $("btn").querySelector(".m25"); if (!m) return; m.classList.remove("hop"); void m.offsetWidth; m.classList.add("hop"); setTimeout(() => m.classList.remove("hop"), 1300); });
+  if (!C) document.querySelector("main p").textContent = "This browser can't draw the canvas M, so the sample can't play.";
+}
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.4";
+const APP_VER = "1.0.5";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -476,7 +476,8 @@ function mSVG(back) {
 // 小M is the 2.5D one from xiaom.js (the same file the Backup page uses); the flat drawing above is only the fallback
 const X = window.XiaoM;
 // the always-there 小M (PIN screen, the 小M button, avatars) is drawn into one canvas when it can be (m-canvas.js, 0.9.47): the CSS 3D
-// one kept WindowServer at ~90% in Safari and the Mac app. Outfits and the festival / birthday scenes stay CSS 3D.
+// one kept WindowServer at ~90% in Safari and the Mac app. Every festival outfit is drawn there too, and the celebration scenes'
+// 小M is the same canvas one (cele2d.js); the CSS 3D 小M is only the fallback when there is no canvas.
 const MC = window.MCanvas;
 const face = back => X ? (MC ? MC.html(back) : back ? X.camBackSVG("", "M") : X.camSVG("", "", "M")) : mSVG(back);
 // one move at a time on a 2.5D 小M (hop, cheer, shrug, squish, land…), taken off again when it is done
@@ -3898,12 +3899,15 @@ function startFestParticles(s, z, opt) {
 function scenes(on, replay) {
   clearTimeout(FX.wait); FX.stop(); FX.stop = () => {}; clearTimeout(FX.t);
   const T = window.XiaoMFestTheme;
-  if (!on) { if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) Pet.wear(face(false)); return; }
+  if (!on) { if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) { Pet.wear(face(false)); $("mpAv").innerHTML = face(false); } return; }
   const s = festStatus(); if (!s || !T) return;
   T.apply(s);
   FX.stop = startFestParticles(s, 15);   // above the page, below menus (20), 小M (26) and sheets
   const [hat, hold] = T.outfit(s);
   if (X) Pet.wear(hat || hold ? (MC && MC.supports(hat, hold) ? MC.html(false, "M", hat, hold) : X.camSVG(hat, hold, "M")) : face(false));
+  // 1.1: the Ask M avatar is the same 小M as the button, so he wears the same festival outfit (one 小M everywhere, and the one
+  // that flies into a 2D scene arrives already dressed for it)
+  if (X && MC && MC.supports(hat, hold)) $("mpAv").innerHTML = hat || hold ? MC.html(false, "M", hat, hold) : face(false);
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
   if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celeShow(c); }   // every open plays today's greeting once (1.0.3)
@@ -4032,9 +4036,15 @@ function celeResumeBg() {
 }
 function celebrate(c) {
   clearTimeout(FX.out);
+  // 1.1: a festival with a 2D scene (cele2d.js, the Backup page's scenes, 小M drawn on canvas) plays that one, and the 小M on
+  // screen flies into it and back out; the rest still play the 1.0 scenes
+  if (window.Cele2D && Cele2D.active()) Cele2D.done();
+  const two = window.Cele2D && Cele2D.pick(c);
+  if (two) c = Object.assign({}, c, { html: two.html(session && session.name), duration: two.theatre ? 8800 + Cele2D.H : two.dur || c.duration, sfx: two.sfx || c.sfx });
+  $("cele").classList.toggle("c2d", !!two);
   $("celeStage").innerHTML = c.html || "";
-  celeOptimize($("celeStage"));
-  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; celeSize();
+  if (!two) celeOptimize($("celeStage"));
+  $("celeT").textContent = c.title; $("celeS").textContent = c.text || ""; $("celeT").style.setProperty("--n", [...String(c.title || "")].length || 1); celeSize();
   // 1.0 mini-theatres (Dongzhi, Christmas): an 8 s short, so the greeting types on in the last beat; the Christmas gift
   // carries the name of whoever is signed in
   const theatre = c.type === "festival" && !!$("celeStage").querySelector(".dz-me, .xm-me");
@@ -4049,7 +4059,8 @@ function celebrate(c) {
   FX.celeStop(); FX.celeStop = () => {};
   if (!STILL && th && (th.id === "christmas" || th.id === "dongzhi") && document.documentElement.classList.contains("ui1"))
     FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
-  if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
+  if (two) Cele2D.open($("celeStage"), { k: parseFloat(getComputedStyle($("celeStage").parentElement).getPropertyValue("--k")) || 1, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(c.sfx); } });
+  else if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   if (!c.html) mood("happy");
   FX.t = setTimeout(() => celeClose(), c.duration || (theatre ? 8800 : c.html ? 6500 : 4000));
 }
@@ -4096,8 +4107,10 @@ function celeClose(now) {
   if (now) clearTimeout(FX.out);
   if (el.hidden) return;
   if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop();
-  if (now || STILL) { el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
-  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); }, 350);
+  const C2 = window.Cele2D && Cele2D.active() ? Cele2D : null;
+  if (now || STILL) { if (C2) C2.done(); el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
+  const back = C2 ? C2.close() || 350 : 350;   // a 2D scene: 小M flies back to his spot first
+  el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { if (C2) C2.done(); el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); }, back);
 }
 $("cele").addEventListener("click", () => celeClose());
 addEventListener("keydown", e => { if (e.key === "Escape") celeClose(); });

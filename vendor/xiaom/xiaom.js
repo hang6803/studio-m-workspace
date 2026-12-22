@@ -647,7 +647,7 @@
       flat(scene,{at:[106,150,13,13],z:F+64,cls:'dz-ty'});
       flat(scene,{at:[90,117,16,16],z:F+46,cls:'dz-fx',html:'<svg viewBox="0 0 16 16" width="100%" height="100%"><path d="M3 1 V13 M8 1 V15 M13 1 V12" stroke="#3d5afe" stroke-width="2.2" stroke-linecap="round"/></svg>'});
       flat(scene,{at:[134,122,7,10],z:F+46,cls:'dz-fx',html:'<svg viewBox="0 0 8 12" width="100%" height="100%"><path d="M4 0 Q8 6 4 11 Q0 6 4 0 Z" fill="#cfe8ff" stroke="#141414" stroke-width=".8"/></svg>'});
-      flat(scene,{at:[136,70,84,26],z:F+90,cls:'dz-hot',html:'嘶哈！'});
+      flat(scene,{at:[136,70,84,26],z:F+90,cls:'dz-hot',html:'Hah! Hot!'});
       flat(scene,{at:[106,148,16,16],z:F+70,cls:'dz-gift'});
       ov.push('<div class="dz-breath"></div>','<div class="u-warm"></div>','<div class="dz-fog"></div>');
     },
@@ -667,7 +667,7 @@
       flat(w,{at:[176,138,46,44],z:20,cls:'xm-sack',html:'<svg viewBox="0 0 46 44" width="100%" height="100%"><path d="M23 6 C8 6 2 22 4 34 Q6 43 23 43 Q40 43 42 34 C44 22 38 6 23 6 Z" fill="#8a5a2e" stroke="#141414" stroke-width="2"/><path d="M15 6 Q23 12 31 6" fill="none" stroke="#d2232a" stroke-width="3"/><path d="M14 24 Q23 30 32 24" fill="none" stroke="#141414" stroke-width="1.2" opacity=".5"/></svg>'});
       flat(w,{at:[52,82,18,12],z:90,cls:'xm-lump'});
       flat(w,{at:[14,48,90],z:110,cls:'xm-puff'});
-      flat(w,{at:[78,36,90,34],z:140,cls:'xm-word',html:'噗！'});
+      flat(w,{at:[78,36,90,34],z:140,cls:'xm-word',html:'POOF!'});
       [['#d2232a','#ffd9a0',-180,180,'200deg',20],['#2f7d4f','#fff',160,260,'-160deg',70],['#ffd9a0','#d2232a',-60,320,'120deg',120],['#3d5afe','#fff',220,120,'-220deg',40],['#d2232a','#fff',40,220,'260deg',150]].forEach(([c,b,dx,dz,r,x],i)=>
         flat(w,{at:[x,0,22],z:80,cls:'xm-gift',css:'--dx:'+dx+'px;--dz:'+dz+'px;--r:'+r+';animation-delay:'+(i*.12)+'s',html:GIFT(c,b)}));
       // the one box that is yours: the app writes the signed-in name into .xm-name

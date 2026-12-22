@@ -9,8 +9,8 @@
 // html.away, reduced motion, Settings → Animations) keeps acting on those divs; each frame the canvas reads their computed
 // transform / opacity / colour and paints 小M in that pose. Nothing about his moves is copied here.
 //
-// Used for the always-there 小M (PIN screen, the 小M button, avatars) and all festival outfits. Full-screen celebration
-// scenes (#cele) still use xiaom.js' CSS-3D 小M. Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
+// Used for every 小M: the always-there one (PIN screen, the 小M button, avatars), all festival outfits, and the 小M in the
+// full-screen celebration scenes (#cele, cele2d.js). Fallback: no canvas / DOMMatrix, localStorage m3d = "1", or ?m3d in the URL →
 // window.MCanvas is null and the app uses xiaom.js as before; if a canvas can't be set up, that one 小M is swapped for the CSS one.
 window.MCanvas = (function () {
   "use strict";
@@ -496,7 +496,7 @@ window.MCanvas = (function () {
     if (!ctx) throw new Error("no canvas");
     const P2 = s => getComputedStyle(s);   // live CSSStyleDeclaration objects: read each frame, no new lookups
     const hat = root.dataset.hat || "", hold = root.dataset.hold || "";
-    const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true,
+    const it = { root, cv, ctx, w: 0, h: 0, dpr: 1, sig: "", seen: true, inCele: !!root.closest("#cele"),
       hat, hold, rootCs: P2(root),
       list: P.concat(HAT_P[hat] || [], HOLD_P[hold] || []),
       cs: { t: P2(q(root, "m25t")), r: P2(q(root, "m25r")), all: P2(q(root, "cm-all")), body: P2(q(root, "cm-body")), tuft: P2(q(root, "cm-tuft")),
@@ -505,8 +505,10 @@ window.MCanvas = (function () {
     it.ro = new ResizeObserver(es => { const r = es[0].contentRect; it.w = r.width; it.h = r.height; it.sig = ""; wake(); });
     it.ro.observe(root);
     if (window.IntersectionObserver) { it.io = new IntersectionObserver(es => { it.seen = es[es.length - 1].isIntersecting; if (it.seen) { it.sig = ""; wake(); } }); it.io.observe(root); }
-    it.mo = new MutationObserver(wake);
-    it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style"] });
+    // data-hat / data-hold changed on a live 小M (cele2d.js: he changes into a scene's outfit as he lands): same 小M, new outfit
+    it.mo = new MutationObserver(ms => { if (ms.some(m => m.attributeName === "data-hat" || m.attributeName === "data-hold")) {
+      it.hat = root.dataset.hat || ""; it.hold = root.dataset.hold || ""; it.list = P.concat(HAT_P[it.hat] || [], HOLD_P[it.hold] || []); it.sig = ""; } wake(); });
+    it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style", "data-hat", "data-hold"] });
     if (root.parentElement) it.mo.observe(root.parentElement, { attributes: true, attributeFilter: ["class", "style"] });
     root._mc = it; live.add(it); wake();
   }
@@ -523,7 +525,8 @@ window.MCanvas = (function () {
       cs.blush.opacity, cs.brow.opacity, cs.sweat.opacity, cs.sweat.transform, cs.side.backgroundColor, cs.pupil.transform, cs.lid.transform, cs.heart.transform, cs.heart.display, bw, bh].join("|");
     if (sig === it.sig) return;   // nothing moved: no repaint, nothing for macOS to composite
     it.sig = sig;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
+    // data-zoom: a 小M inside a scaled stage (the 2D festival scenes, cele2d.js) is drawn at the size he is shown, not his layout size
+    const dpr = Math.min(Math.min(window.devicePixelRatio || 1, 2) * (parseFloat(it.root.dataset.zoom) || 1), 4), PAD = .25, cw = Math.round(bw * (1 + 2 * PAD) * dpr), ch = Math.round(bh * (1 + 2 * PAD) * dpr);
     if (it.cv.width !== cw || it.cv.height !== ch) { it.cv.width = cw; it.cv.height = ch; }
     const k = bw / 260, d = 900 * k, Ox = bw / 2, Oy = .615 * bh, POx = bw / 2, POy = .3 * bh;
     const I = M(), mt = tf(cs.t) || I, mr = tf(cs.r) || I, ma = tf(cs.all) || I, mb = tf(cs.body) || I;
@@ -578,12 +581,14 @@ window.MCanvas = (function () {
   // go of his animations, so that is him standing still), then no frames at all until he is back. Frames where nothing moved
   // paint nothing; when nothing has moved for half a second (reduced motion, Settings → Animations) it checks 10 times a second.
   let raf = 0, idleT = 0, still = 0;
-  const away = () => document.hidden || document.documentElement.classList.contains("away") || document.documentElement.classList.contains("cele-open");
+  // while a celebration is open only the 小M inside it is drawn (the 2D scenes of cele2d.js); the ones behind it wait
+  const celeOpen = () => document.documentElement.classList.contains("cele-open");
+  const away = () => document.hidden || document.documentElement.classList.contains("away") || (celeOpen() && ![...live].some(it => it.inCele));
   function frame() {
     raf = 0; let moved = false;
     for (const it of live) {
       if (!it.root.isConnected) { unmount(it); continue; }
-      if (!it.seen) continue;
+      if (!it.seen || (it.inCele ? false : celeOpen())) continue;
       const before = it.sig;
       try { draw(it); } catch (e) { fail(it, e); continue; }
       if (it.sig !== before) moved = true;
@@ -616,5 +621,7 @@ window.MCanvas = (function () {
 
   // cost(n): ms per full redraw of the first 小M on screen, n times (for checking frame cost on a phone from the console)
   const cost = (n = 60) => { const it = [...live].find(x => x.w && x.h); if (!it) return null; const t = performance.now(); for (let i = 0; i < n; i++) { it.sig = ""; draw(it); } return +((performance.now() - t) / n).toFixed(3); };
-  return { html, supports, count: () => live.size, cost };
+  // redraw(root): paint this 小M now, in his pose of this moment (cele2d.js: so the one handing over is never a stale or blank frame)
+  const redraw = root => { const it = root && root._mc; if (!it) return false; it.sig = ""; try { draw(it); } catch (e) { fail(it, e); return false; } return true; };
+  return { html, supports, redraw, count: () => live.size, cost };
 })();
