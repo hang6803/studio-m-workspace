@@ -1868,6 +1868,9 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 :root.ui1 .cele:has(.cele-stage:empty) .v1-cb { display: none }
 /* phones: the scene fills the whole screen, no cinema bars; computers keep them (the film look) */
 @media (max-width: 899px) { :root.ui1 .cele .v1-cb { display: none } }
+/* 1.0.7: while a scene covers the whole screen the app under it isn't drawn at all (cele-cover, set in celebrate()) */
+:root.cele-cover body > :not(#cele), :root.cele-cover body::before, :root.cele-cover body::after { visibility: hidden }
+:root.cele-cover .v1-stage * { animation-play-state: paused }
 :root.ui1 .cele .cele-box { animation: v1CelePush 1.6s var(--out) both }
 :root.ui1 .cele.out .cele-box { animation: v1CelePull .35s cubic-bezier(.5, 0, .75, .4) both }
 :root.ui1 .cele.out .v1-cb { animation: v1CeleBarOut .35s ease-in both }
