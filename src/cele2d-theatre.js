@@ -332,16 +332,16 @@ window.Cele2DTheatre = function (lib) {
     <path d="M14 10 C4 10 4 26 16 30 M46 10 C56 10 56 26 44 30" fill="none" stroke="url(#miG)" stroke-width="3.4" stroke-linecap="round"/>
     <path d="M27 44 H33 L34 54 H26 Z" fill="url(#miG)" stroke="#6b4a10" stroke-width="1"/><rect x="20" y="54" width="20" height="5" rx="1.5" fill="url(#miG)" stroke="#6b4a10" stroke-width="1"/>
     <rect x="8" y="59" width="44" height="24" rx="2.5" fill="url(#miB)" stroke="#f2c14e" stroke-width="1.2"/>
-    <text x="30" y="68.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".4">BOSS OF</text><text x="30" y="77.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" letter-spacing=".4">THE YEAR</text>
+    <text x="30" y="68.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" textLength="36" lengthAdjust="spacingAndGlyphs">BOSS OF</text><text x="30" y="77.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#f2c14e" font-family="Georgia, 'Times New Roman', serif" textLength="36" lengthAdjust="spacingAndGlyphs">THE YEAR</text>
     <path d="M30 12 L32 18 L38 18 L33 22 L35 28 L30 24 L25 28 L27 22 L22 18 L28 18 Z" fill="#fff6d6" opacity=".9"/><path d="M19 10 C19 24 22 34 27 40" fill="none" stroke="#fff" stroke-width="1.6" opacity=".55" stroke-linecap="round"/></svg>`;
   S.michael = id => `${bg("radial-gradient(ellipse 60% 40% at 50% 46%, #3a2350 0, #1c1230 45%, #0a0714 100%)")}
     <i class="ab mi-beam l" style="left:-20px;top:200px"></i><i class="ab mi-beam r" style="left:249px;top:200px"></i>
     ${STARS([[10, 10], [216, 14], [30, 40], [200, 48]])}
     <span class="ab" style="left:14px;top:-6px;width:201px;height:110px;border-radius:4px;background:linear-gradient(#2a1838,#1a0f26);box-shadow:0 0 0 2px #5a3a1a, 0 10px 30px rgba(0,0,0,.6)"></span>
-    <span class="ab mi-marq" style="left:40px;top:-2px;width:149px;height:16px"><b>STUDIO M PREMIERE</b>${Array.from({ length: 22 }, (_, i) => `<i style="left:${2 + i * 6.7}px;top:1px;animation-delay:${(i % 3) * .2}s"></i><i style="left:${2 + i * 6.7}px;top:13px;animation-delay:${((i + 1) % 3) * .2}s"></i>`).join("")}</span>
+    <span class="ab mi-marq" style="left:40px;top:-2px;width:149px;height:16px"><svg class="mi-mt" viewBox="0 0 149 16" aria-hidden="true"><text x="74.5" y="10.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="7.4" font-weight="800" fill="#ffe9a3" textLength="104" lengthAdjust="spacingAndGlyphs">STUDIO M PREMIERE</text></svg>${Array.from({ length: 22 }, (_, i) => `<i style="left:${2 + i * 6.7}px;top:1px;animation-delay:${(i % 3) * .2}s"></i><i style="left:${2 + i * 6.7}px;top:13px;animation-delay:${((i + 1) % 3) * .2}s"></i>`).join("")}</span>
     <span class="ab mi-scr" style="left:40px;top:18px;width:149px;height:78px">
       <span class="ab mi-lead"><i class="mi-sweep"></i><i class="mi-x"></i>${["3", "2", "1"].map((n, i) => `<b style="animation-delay:${(4.5 + i * .5).toFixed(1)}s">${n}</b>`).join("")}</span>
-      <span class="ab mi-title"><small>STUDIO M PRESENTS</small><strong>MICHAEL</strong><em>THE MOVIE</em><small class="st">STARRING MICHAEL</small><i class="mi-shine"></i></span>
+      <span class="ab mi-title"><svg viewBox="0 0 149 78" aria-hidden="true"><defs><linearGradient id="miT" x1="0" y1="0" x2="0" y2="1"><stop offset=".2" stop-color="#fff6d0"/><stop offset=".55" stop-color="#f2c14e"/><stop offset=".9" stop-color="#a4741a"/></linearGradient></defs><g font-family="Georgia, 'Times New Roman', serif" text-anchor="middle" font-weight="700"><text x="74.5" y="19" font-size="5.4" fill="#b99a62" textLength="72" lengthAdjust="spacingAndGlyphs">STUDIO M PRESENTS</text><text class="mi-big" x="74.5" y="45" font-size="25" font-weight="900" fill="url(#miT)" textLength="112" lengthAdjust="spacingAndGlyphs">MICHAEL</text><text x="74.5" y="57" font-size="8.6" font-style="italic" fill="#ffe9a3" textLength="66" lengthAdjust="spacingAndGlyphs">THE MOVIE</text><text class="mi-st" x="74.5" y="69" font-size="5.4" fill="#b99a62" textLength="70" lengthAdjust="spacingAndGlyphs">STARRING MICHAEL</text></g></svg><i class="mi-shine"></i></span>
       <i class="ab mi-grain"></i>
     </span>
     <span class="ab mi-cur l" style="left:36px;top:14px;width:79px;height:86px"></span><span class="ab mi-cur r" style="left:114px;top:14px;width:79px;height:86px"></span>
@@ -364,7 +364,7 @@ window.Cele2DTheatre = function (lib) {
 @keyframes miBeamL { 0% { transform: rotate(-30deg) } 15% { transform: rotate(10deg) } 30% { transform: rotate(-20deg) } 45% { transform: rotate(15deg) } 60%, 75% { transform: rotate(26deg) } 85% { transform: rotate(-10deg) } 100% { transform: rotate(14deg) } }
 @keyframes miBeamR { 0% { transform: rotate(30deg) } 15% { transform: rotate(-10deg) } 30% { transform: rotate(20deg) } 45% { transform: rotate(-15deg) } 60%, 75% { transform: rotate(-26deg) } 85% { transform: rotate(10deg) } 100% { transform: rotate(-14deg) } }
 .c2t-michael .mi-marq { z-index: 2; border-radius: 3px; background: linear-gradient(#3a1a08, #1a0a04); box-shadow: 0 0 0 1.5px #f2c14e, 0 0 12px rgba(242,193,78,.5) }
-.c2t-michael .mi-marq b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 7px/1 Georgia, 'Times New Roman', serif; letter-spacing: .14em; color: #ffe9a3; text-shadow: 0 0 4px #f2c14e }
+.c2t-michael .mi-mt { filter: drop-shadow(0 0 2px #f2c14e) }
 .c2t-michael .mi-marq i { position: absolute; width: 2.4px; height: 2.4px; border-radius: 50%; background: #fff6d6; box-shadow: 0 0 3px #ffd166; animation: miBulb .6s steps(1) infinite }
 @keyframes miBulb { 50% { opacity: .25 } }
 .c2t-michael .mi-scr { overflow: hidden; border-radius: 2px; background: #0b0b0e; box-shadow: inset 0 0 18px rgba(0,0,0,.9), 0 0 0 2px #2a2020; z-index: 1 }
@@ -377,10 +377,9 @@ window.Cele2DTheatre = function (lib) {
 @keyframes miNum { 0%, 99% { opacity: 1 } 100% { opacity: 0 } }
 .c2t-michael .mi-title { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; opacity: 0; background: radial-gradient(ellipse at 50% 40%, #1c1410, #050403 75%); animation: miTitle 10s ease-out both }
 @keyframes miTitle { 0%, 59% { opacity: 0; transform: scale(1.15) } 63%, 100% { opacity: 1; transform: none } }
-.c2t-michael .mi-title small { font: 700 5px/1 Georgia, serif; letter-spacing: .3em; color: #b99a62 }
-.c2t-michael .mi-title strong { font: 900 26px/1 Georgia, 'Times New Roman', serif; letter-spacing: .06em; background: linear-gradient(#fff6d0, #f2c14e 50%, #a4741a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px rgba(242,193,78,.6)) }
-.c2t-michael .mi-title em { font: italic 700 9px/1 Georgia, serif; letter-spacing: .4em; color: #ffe9a3 }
-.c2t-michael .mi-title .st { margin-top: 4px; opacity: 0; animation: miSt 10s ease-out both }
+.c2t-michael .mi-title svg, .c2t-michael .mi-mt { position: absolute; inset: 0; width: 100%; height: 100% }
+.c2t-michael .mi-big { filter: drop-shadow(0 0 3px rgba(242,193,78,.6)) }
+.c2t-michael .mi-st { opacity: 0; animation: miSt 10s ease-out both }
 @keyframes miSt { 0%, 68% { opacity: 0 } 72%, 100% { opacity: 1 } }
 .c2t-michael .mi-shine { position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255,246,208,.35), transparent); animation: miShine 10s ease-in-out both }
 @keyframes miShine { 0%, 64% { transform: translateX(0) } 74%, 100% { transform: translateX(560px) } }
@@ -421,8 +420,8 @@ window.Cele2DTheatre = function (lib) {
 
   // 01 the little plane: it sputters, dips, he pats it, it loops the loop, the banner flies.
   S.bd01 = () => `${SKY}${gnd(186, "#6aa860")}
-    <div class="ab b1g" style="left:0;top:0;width:229px;height:200px">
-      <div class="ab" style="left:-36px;top:160px;width:80px;height:22px;background:#f48020;border:1.5px solid #141414;border-radius:2px;display:grid;place-items:center;font-size:8px;font-weight:800;color:#141414;letter-spacing:.05em">HAPPY B-DAY</div><div class="ab" style="left:44px;top:170px;width:6px;height:2px;background:#a3a3a3"></div>
+    <div class="ab b1g" style="left:8px;top:0;width:229px;height:200px">
+      <div class="ab" style="left:-6px;top:161px;width:50px;height:20px;background:#f48020;border:1.5px solid #141414;border-radius:2px;display:grid;place-items:center;white-space:nowrap;font-size:6.4px;font-weight:800;color:#141414;letter-spacing:.05em">HAPPY B-DAY</div><div class="ab" style="left:44px;top:170px;width:6px;height:2px;background:#a3a3a3"></div>
       ${bm("b1-me", "", D.bang("b1-bang"))}
       <span class="ab" style="left:40px;top:156px;width:150px"><svg viewBox="0 0 150 40" aria-hidden="true"><path d="M6 6 L22 20 L6 26 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="76" cy="25" rx="64" ry="11" fill="#fff" stroke="#141414" stroke-width="1.5"/><path d="M60 27 L94 27 L80 39 L56 39 Z" fill="#f48020" stroke="#141414" stroke-width="1.5" stroke-linejoin="round"/><circle cx="112" cy="23" r="3" fill="#262626"/><circle cx="122" cy="23" r="3" fill="#262626"/><rect class="b1-prop" x="140" y="11" width="4" height="28" rx="2" fill="#a3a3a3"/></svg></span>
       ${[0, 1, 2].map(i => `<i class="ab b1-puff" style="left:196px;top:166px;animation-delay:${(2.5 + i * .35).toFixed(2)}s"></i>`).join("")}
