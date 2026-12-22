@@ -1,0 +1,323 @@
+// 8-second mini-theatres for the festivals (1.1), like Dongzhi's and Christmas': each one a little story with a set-up, a
+// turn and a pay-off, then the greeting. Flat layers on the 229×200 card, in the Backup page's style; 小M is the canvas one
+// (the first .c2m), who flies in from his spot during the first 0.9 s (cele2d.js steers him), so every story starts calm.
+// Words on screen are English. Timings are % of 8 s (1% = 80 ms) for the actors; one-off effects use --dl (s) and --d.
+// lib: { cam(hat, hold) → canvas 小M html, P (xiaom.js prop drawings), FW(x, y, colour, delay) fireworks, esc }
+window.Cele2DTheatre = function (lib) {
+  "use strict";
+  const { cam, P, FW, esc } = lib;
+  const svg = (p, extra = "") => `<svg viewBox="${p.vb.join(" ")}" aria-hidden="true">${p.mk}${extra}</svg>`;
+  const ab = (cls, st, h = "") => `<span class="ab ${cls}" style="${st}">${h}</span>`;
+  const bg = css => `<i class="bg" style="background:${css}"></i>`;
+  const gnd = (top, css) => `<i class="gnd" style="top:${top}px;background:${css}"></i>`;
+  const W = (text, x, y, dl, more = "") => `<span class="w" style="left:${x}px;top:${y}px;--dl:${dl}s;${more}">${esc(text)}</span>`;
+  const BAN = (text, dl) => `<div class="ban" style="--dl:${dl}s"><div class="fs-gban">${esc(text)}</div></div>`;
+  const FL = (dl, more = "") => `<i class="fl" style="--dl:${dl}s;${more}"></i>`;
+  const SP = (x, y, dl, n = 10, r = 40, cols = ["#f48020", "#fff", "#ffd166"], up = 0) => `<span class="sp" style="left:${x}px;top:${y}px">${Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 + .3, k = .6 + (i % 3) * .2;
+    return `<i style="--c:${cols[i % cols.length]};--x:${(Math.cos(a) * r * k).toFixed(1)}px;--y:${(Math.sin(a) * r * k - up).toFixed(1)}px;--dl:${dl}s;--rt:${i % 2 ? 300 : -260}deg"></i>`;
+  }).join("")}</span>`;
+  const STARS = pts => pts.map(([x, y], i) => `<i class="ab tw" style="left:${x}px;top:${y}px;animation-delay:${(i * .37).toFixed(2)}s"></i>`).join("");
+  // decals that ride on 小M (box 100×100; lens ≈ 28–72 × 33–78, head top ≈ 22)
+  const D = {
+    bang: (cls, x = 78, y = -4) => `<span class="ab dc ${cls}" style="left:${x}px;top:${y}px;font:900 22px/1 var(--font-display,system-ui);color:#fff;-webkit-text-stroke:1.5px #141414;paint-order:stroke">!!</span>`,
+    q: (cls, x = 80, y = -4) => `<span class="ab dc ${cls}" style="left:${x}px;top:${y}px;font:900 22px/1 var(--font-display,system-ui);color:#f48020;-webkit-text-stroke:1.5px #141414;paint-order:stroke">?</span>`,
+    sweat: (cls, x = 86, y = 18) => `<span class="ab dc ${cls}" style="left:${x}px;top:${y}px;width:8px"><svg viewBox="0 0 8 12"><path d="M4 0 Q8 6 4 11 Q0 6 4 0 Z" fill="#cfe8ff" stroke="#141414" stroke-width=".8"/></svg></span>`,
+    soot: cls => `<span class="ab dc ${cls}" style="left:22px;top:30px;width:56px;height:50px;border-radius:50%;background:radial-gradient(closest-side,rgba(30,30,30,.75),rgba(30,30,30,.45) 60%,transparent)"></span>`,
+    hearts: cls => [[10, 0, 0], [80, 4, .15], [46, -14, .3]].map(([x, y, d]) => `<span class="ab dc ${cls}" style="left:${x}px;top:${y}px;width:12px;animation-delay:${(6.1 + d).toFixed(2)}s"><svg viewBox="0 0 12 11"><path d="M6 10 C-2 4 1 -1 6 3 C11 -1 14 4 6 10 Z" fill="#ff5a7a" stroke="#141414" stroke-width=".8"/></svg></span>`).join(""),
+  };
+  const me = (id, cls, extra = "") => `<div class="c2m m ${cls}">${cam(id)}${extra}</div>`;
+  const ORANGE = '<svg viewBox="0 0 20 20"><circle cx="10" cy="11" r="8" fill="#f48020" stroke="#141414" stroke-width="1.4"/><path d="M10 3 C11 1 13 0 15 1 C14 3 12 4 10 3 Z" fill="#2f7d4f"/><circle cx="7" cy="9" r="1.6" fill="#fff" opacity=".6"/></svg>';
+  const ANGPAO = '<svg viewBox="0 0 20 28"><rect x="1" y="1" width="18" height="26" rx="2" fill="#d2232a" stroke="#141414" stroke-width="1.4"/><path d="M1 8 L10 14 L19 8" fill="none" stroke="#ffd166" stroke-width="1.4"/><circle cx="10" cy="14" r="3" fill="#ffd166" stroke="#141414" stroke-width=".8"/></svg>';
+  const MOONCAKE = '<svg viewBox="0 0 30 24"><ellipse cx="15" cy="15" rx="14" ry="8" fill="#b8762e" stroke="#141414" stroke-width="1.4"/><ellipse cx="15" cy="12" rx="13" ry="7" fill="#d9954a" stroke="#141414" stroke-width="1.2"/><path d="M9 12 Q15 7 21 12 Q15 16 9 12 Z" fill="none" stroke="#8a5320" stroke-width="1.2"/></svg>';
+  const DOOR = '<svg viewBox="0 0 50 90"><rect x="0" y="0" width="50" height="90" fill="#3a2a1e" stroke="#141414" stroke-width="2"/></svg>';
+
+  const S = {};
+  const CSS = [];
+
+  // ---------- New Year: 3, 2, 1… he pulls his party popper: nothing. He peeks in. BANG — in his face. Then the sky goes off.
+  S.newyear = id => `${bg("linear-gradient(#060a1c 300px,#141a3e 420px,#2a2552 500px)")}
+    ${STARS([[16, 14], [60, 30], [100, 8], [150, 24], [200, 12], [40, 60], [180, 56]])}
+    <span class="ab" style="left:-60px;top:112px;width:350px"><svg viewBox="0 0 350 72" aria-hidden="true"><path d="M0 72 V40 H22 V24 H40 V44 H58 V14 H76 V38 H96 V30 H110 V6 H124 V30 H144 V46 H164 V20 H184 V36 H204 V10 H220 V42 H240 V28 H262 V48 H280 V18 H300 V40 H320 V30 H350 V72 Z" fill="#0d1230"/><g fill="#ffd166" opacity=".8"><rect x="62" y="20" width="3" height="3"/><rect x="68" y="28" width="3" height="3"/><rect x="114" y="14" width="3" height="3"/><rect x="114" y="22" width="3" height="3"/><rect x="168" y="28" width="3" height="3"/><rect x="208" y="18" width="3" height="3"/><rect x="284" y="26" width="3" height="3"/><rect x="290" y="34" width="3" height="3"/></g></svg></span>
+    ${gnd(180, "#0a0d22")}
+    ${["3", "2", "1"].map((n, i) => `<span class="ab c2-count" style="left:64px;top:16px;--dl:${(1.1 + i * .8).toFixed(1)}s">${n}</span>`).join("")}
+    ${me(id, "ny-me", `<span class="ab dc ny-pop" style="left:84px;top:36px;width:22px"><svg viewBox="0 0 22 30"><path d="M4 28 L18 2 L22 6 Z" fill="#3d5afe" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 20 L19 4" stroke="#ffd166" stroke-width="2"/><path d="M4 28 Q1 30 2 26" stroke="#fff" stroke-width="1.4" fill="none"/></svg></span>${D.q("ny-q")}${D.soot("ny-soot")}`)}
+    ${W("pff", 168, 92, 3.7, "--d:.7s;font-size:12px")}
+    ${SP(160, 112, 5.0, 14, 70, ["#f48020", "#fff", "#ffd166", "#3d5afe"])}${W("BANG!", 126, 70, 5.0, "font-size:26px;--r:8deg")}${FL(5.0, "--o:.85")}
+    ${FW(40, 34, "#f48020", 5.8)}${FW(180, 26, "#fff", 6.0)}${FW(110, 10, "#ffd166", 6.3)}${FW(26, 84, "#3d5afe", 6.6)}${FW(200, 76, "#f48020", 6.9)}
+    ${BAN("HAPPY NEW YEAR", 6.0)}`;
+  CSS.push(`
+.c2t .ny-me { animation: nyMe 8s ease-in-out both }
+@keyframes nyMe { 0%, 13% { transform: none } 15% { transform: translateY(-8px) } 18%, 23% { transform: none } 25% { transform: translateY(-8px) } 28%, 33% { transform: none } 35% { transform: translateY(-8px) } 38%, 44% { transform: none }
+  46% { transform: rotate(-5deg) } 48%, 55% { transform: none } 58%, 62% { transform: translateX(6px) rotate(14deg) } 63% { transform: translate(-14px, -18px) rotate(-22deg) scale(1.1, .9) }
+  67% { transform: translateY(2px) scale(1.08, .92) } 71%, 74% { transform: none } 77% { transform: translateY(-14px) } 80%, 82% { transform: none } 85% { transform: translateY(-14px) } 88%, 90% { transform: none } 93% { transform: translateY(-14px) } 96%, 100% { transform: none } }
+.c2t .ny-pop { opacity: 1; transform-origin: 20% 90%; animation: nyPop 8s ease-in-out both }
+@keyframes nyPop { 0%, 44% { transform: none } 46% { transform: rotate(10deg) } 48%, 56% { transform: none } 58%, 62% { transform: rotate(-60deg) translate(-4px, 4px) } 63% { transform: rotate(-60deg) translate(-4px, 4px) scale(1.3) } 66%, 100% { transform: none } }
+.c2t .ny-q { animation: dcOn 8s linear both; --a: 48%; --b: 57% }
+.c2t .ny-soot { animation: dcOn 8s linear both; --a: 63%; --b: 101% }
+`);
+
+  // ---------- Chinese New Year: he bows (gong xi). Firecrackers: he hops at every POP. Smoke. A red packet floats down onto his head.
+  S.cny = id => `${bg("linear-gradient(#3a0d10 300px,#6e1a1a 430px,#8a2a1a 500px)")}
+    ${[[22, 0], [186, .2]].map(([x, d]) => ab("cy-lant", `left:${x}px;top:-6px;width:22px;animation-delay:${d}s`, svg(P.LANT))).join("")}
+    ${gnd(180, "#2a0a0c")}
+    <span class="ab cy-fc" style="left:16px;top:40px;width:22px;height:120px"><svg viewBox="0 0 22 120" aria-hidden="true"><path d="M11 0 V118" stroke="#a3a3a3" stroke-width="1"/>${Array.from({ length: 9 }, (_, i) => `<rect x="${i % 2 ? 12 : 2}" y="${10 + i * 12}" width="8" height="12" rx="2" fill="#d2232a" stroke="#141414" stroke-width="1"/>`).join("")}</svg></span>
+    <i class="ab cy-spark" style="left:24px;top:156px"></i>
+    ${me(id, "cy-me", D.bang("cy-bang", 6, -6))}
+    ${[[30, 60, 2.6], [14, 96, 2.95], [34, 120, 3.3], [10, 80, 3.65], [28, 140, 4.0]].map(([x, y, d], i) => W("POP!", x, y, d, `font-size:${14 + (i % 2) * 4}px;--d:.5s;--r:${i % 2 ? 8 : -8}deg`) + SP(x + 10, y + 8, d, 6, 22)).join("")}
+    <i class="ab cy-smoke" style="left:-30px;top:40px"></i>
+    ${ab("cy-ang", "left:104px;top:-40px;width:20px", ANGPAO)}
+    ${SP(114, 60, 6.0, 12, 50, ["#ffd166", "#d2232a", "#fff"])}
+    ${BAN("GONG XI FA CAI", 5.9)}`;
+  CSS.push(`
+.c2t .cy-lant { transform-origin: 50% 0; animation: sway 2.4s ease-in-out infinite }
+@keyframes sway { 50% { transform: rotate(5deg) } 0%, 100% { transform: rotate(-5deg) } }
+.c2t .cy-me { animation: cyMe 8s ease-in-out both }
+@keyframes cyMe { 0%, 13% { transform: none } 16%, 20% { transform: rotate(8deg) translateY(4px) } 23%, 29% { transform: none } 31% { transform: translateX(8px) rotate(6deg) } 33%, 34% { transform: translateX(10px) }
+  36% { transform: translate(10px, -14px) } 38% { transform: translateX(10px) } 41% { transform: translate(10px, -14px) } 43% { transform: translateX(10px) } 45% { transform: translate(10px, -14px) } 47% { transform: translateX(10px) } 50% { transform: translate(10px, -14px) } 52%, 72% { transform: translateX(10px) }
+  74% { transform: translateX(10px) scale(1.06, .9) } 77% { transform: translateX(10px) } 80% { transform: translate(10px, -12px) rotate(360deg) } 84%, 100% { transform: translateX(10px) } }
+.c2t .cy-bang { animation: dcOn 8s linear both; --a: 29%; --b: 33% }
+.c2t .cy-fc { transform-origin: 50% 0; animation: cyFc 8s linear both }
+@keyframes cyFc { 0%, 31% { opacity: 1; transform: none } 33% { transform: rotate(4deg) } 35% { transform: rotate(-4deg) } 37% { transform: rotate(4deg) } 40% { transform: rotate(-4deg) } 44% { transform: rotate(3deg) } 50%, 53% { opacity: 1; transform: none } 56%, 100% { opacity: 0 } }
+.c2t .cy-spark { width: 6px; height: 6px; border-radius: 50%; background: #ffd166; box-shadow: 0 0 8px 3px #f48020; opacity: 0; animation: cySpark 8s linear both }
+@keyframes cySpark { 0%, 26% { opacity: 0; transform: none } 27% { opacity: 1 } 32% { opacity: 1; transform: translateY(-110px) } 33%, 100% { opacity: 0; transform: translateY(-110px) } }
+.c2t .cy-smoke { width: 290px; height: 160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(235,230,230,.98), rgba(220,215,215,.9) 55%, rgba(220,215,215,0)); opacity: 0; z-index: 5; animation: cySmoke 8s ease-out both }
+@keyframes cySmoke { 0%, 49% { opacity: 0; transform: scale(.3) translateX(-60px) } 54%, 62% { opacity: 1; transform: none } 72%, 100% { opacity: 0; transform: translateX(40px) scale(1.2) } }
+.c2t .cy-ang { z-index: 6; animation: cyAng 8s ease-in-out both }
+@keyframes cyAng { 0%, 59% { opacity: 0; transform: translate(-20px, 0) rotate(-20deg) } 60% { opacity: 1; transform: translate(-20px, 0) rotate(-20deg) } 64% { transform: translate(16px, 40px) rotate(18deg) } 68% { transform: translate(-12px, 70px) rotate(-14deg) } 72% { transform: translate(14px, 92px) rotate(10deg) }
+  75% { transform: translate(10px, 108px) rotate(0) } 76% { transform: translate(10px, 104px) } 78%, 100% { transform: translate(10px, 108px) } }
+`);
+
+  // ---------- Chap Goh Mei: he throws a wish orange into the river… a fish throws it back. BONK. Hearts: the wish came true.
+  S.chapgohmei = id => `${bg("linear-gradient(#0b1430 300px,#1c2a55 440px,#24365e 500px)")}
+    ${ab("", "left:166px;top:10px;width:40px", svg(P.MOON))}${STARS([[20, 16], [64, 34], [120, 10], [146, 44], [36, 70]])}
+    ${[[10, 0], [196, .3]].map(([x, d]) => ab("cy-lant", `left:${x}px;top:-6px;width:20px;animation-delay:${d}s`, svg(P.LANT))).join("")}
+    ${gnd(150, "linear-gradient(#1d3a66 0,#12284a 40px,#0e1f3a)")}
+    ${gnd(176, "#1a1410")}
+    <span class="ab cg-or" style="left:96px;top:120px;width:14px">${ORANGE}</span>
+    <i class="ab cg-spl" style="left:188px;top:148px"></i><i class="ab cg-spl b" style="left:188px;top:148px"></i>
+    <span class="ab cg-fish" style="left:178px;top:156px;width:26px"><svg viewBox="0 0 26 14" aria-hidden="true"><path d="M2 7 Q8 0 16 3 L24 0 L22 7 L24 14 L16 11 Q8 14 2 7 Z" fill="#f48020" stroke="#141414" stroke-width="1.2"/><circle cx="7" cy="6" r="1.2" fill="#141414"/></svg></span>
+    ${me(id, "cg-me", D.bang("cg-bang") + D.hearts("cg-h"))}
+    ${W("SPLASH", 160, 120, 2.6, "font-size:12px")}${W("BONK!", 70, 40, 5.0, "font-size:20px;--r:-10deg")}
+    ${BAN("HAPPY CHAP GOH MEI", 6.0)}`;
+  CSS.push(`
+.c2t .cg-me { animation: cgMe 8s ease-in-out both }
+@keyframes cgMe { 0%, 13% { transform: none } 17% { transform: translateX(-4px) rotate(-8deg) } 21% { transform: translateX(4px) rotate(10deg) } 25%, 48% { transform: none } 51% { transform: rotate(6deg) } 54%, 60% { transform: none }
+  63% { transform: translateY(6px) scale(1.1, .86) } 66% { transform: rotate(-8deg) } 69% { transform: rotate(8deg) } 72% { transform: rotate(-4deg) } 75%, 79% { transform: none } 82% { transform: translateY(-12px) } 86%, 100% { transform: none } }
+.c2t .cg-or { opacity: 0; animation: cgOr 8s linear both; z-index: 4 }
+@keyframes cgOr { 0%, 18% { opacity: 0; transform: none } 19% { opacity: 1; transform: none } 25% { transform: translate(46px, -70px) rotate(200deg) } 32% { opacity: 1; transform: translate(92px, 30px) rotate(400deg) } 33%, 49% { opacity: 0; transform: translate(92px, 30px) }
+  50% { opacity: 1; transform: translate(92px, 24px) } 56% { transform: translate(40px, -80px) rotate(-300deg) } 62% { opacity: 1; transform: translate(10px, -44px) rotate(-520deg) } 66% { transform: translate(-30px, -70px) rotate(-640deg) } 72% { opacity: 1; transform: translate(-60px, 40px) rotate(-760deg) } 73%, 100% { opacity: 0; transform: translate(-60px, 40px) } }
+.c2t .cg-spl { width: 30px; height: 8px; margin-left: -15px; border: 2px solid #cfe8ff; border-radius: 50%; opacity: 0; animation: cgSpl 1.2s ease-out 2.6s both }
+.c2t .cg-spl.b { animation-delay: 2.85s }
+@keyframes cgSpl { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(2.4) } }
+.c2t .cg-fish { opacity: 0; animation: cgFish 8s ease-in-out both }
+@keyframes cgFish { 0%, 44% { opacity: 0; transform: translateY(10px) } 46% { opacity: 1; transform: translateY(-24px) rotate(-30deg) } 50% { opacity: 1; transform: translate(-6px, -30px) rotate(20deg) } 54% { opacity: 1; transform: translateY(4px) rotate(60deg) } 56%, 100% { opacity: 0; transform: translateY(10px) } }
+.c2t .cg-bang { animation: dcOn 8s linear both; --a: 46%; --b: 52% }
+.c2t .cg-h { animation: dcHeart 8s ease-out both; --a: 76% }
+`);
+
+  // ---------- Hari Raya: the pelita light one by one… a gust blows them all out. He blows on his own, nothing. Fireworks light them again; salam.
+  const PELITA = (x, i) => `<span class="ab ry-pel" style="left:${x}px;top:150px;width:10px"><svg viewBox="0 0 10 34" aria-hidden="true"><path d="M4 8 H6 V34 H4 Z" fill="#7a4a24"/><rect x="2" y="6" width="6" height="5" rx="1" fill="#2f7d4f" stroke="#141414" stroke-width=".8"/></svg><i class="ab ry-fl" style="--dl:${(1.2 + i * .3).toFixed(1)}s"></i></span>`;
+  S.aidilfitri = id => `${bg("linear-gradient(#1a1240 300px,#5b2d5e 420px,#c76b4a 500px)")}
+    ${[[30, 0], [190, .4]].map(([x, d]) => ab("cy-lant", `left:${x}px;top:-6px;width:18px;animation-delay:${d}s`, svg(P.KETU))).join("")}
+    <span class="ab" style="left:-40px;top:110px;width:310px"><svg viewBox="0 0 310 70" aria-hidden="true"><path d="M0 70 V44 L30 28 L60 44 V70 Z M200 70 V40 L236 18 L272 40 V70 Z" fill="#2a1a2e"/><path d="M110 70 V30 Q130 8 150 30 V70 Z" fill="#2a1a2e"/><circle cx="130" cy="8" r="3" fill="#ffd166"/></svg></span>
+    ${gnd(180, "#1c1220")}
+    ${[14, 40, 178, 204].map(PELITA).join("")}
+    <i class="ab ry-wind" style="left:-20px;top:120px"></i>
+    ${me(id, "ry-me", D.sweat("ry-sw"))}
+    ${W("WHOOSH", 150, 104, 3.0, "font-size:14px;--r:4deg")}${W("pff…", 150, 86, 4.0, "font-size:12px")}
+    ${FW(60, 30, "#ffd166", 4.9)}${FW(170, 22, "#fff", 5.1)}${FW(112, 6, "#f48020", 5.4)}
+    ${FL(5.0, "--o:.35;background:#ffd9a0")}
+    ${BAN("SELAMAT HARI RAYA", 6.0)}`;
+  CSS.push(`
+.c2t .ry-fl { left: 2px; top: -6px; width: 6px; height: 9px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: radial-gradient(#fff6c8, #f48020); box-shadow: 0 0 8px 3px rgba(255,180,80,.6); opacity: 0; animation: ryFl 8s linear both; animation-delay: calc(var(--dl) - 1.2s) }
+@keyframes ryFl { 0%, 15% { opacity: 0; transform: scale(.2) } 17%, 36% { opacity: 1; transform: none } 38% { opacity: 1; transform: skewX(-30deg) translateX(3px) } 40%, 61% { opacity: 0; transform: scale(.2) } 63%, 100% { opacity: 1; transform: none } }
+.c2t .ry-wind { width: 270px; height: 40px; opacity: 0; background: repeating-linear-gradient(transparent 0 8px, rgba(255,255,255,.5) 8px 10px); -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); animation: ryWind 8s linear both }
+@keyframes ryWind { 0%, 34% { opacity: 0; transform: translateX(-120px) } 36% { opacity: 1 } 42% { opacity: 1; transform: translateX(120px) } 44%, 100% { opacity: 0; transform: translateX(160px) } }
+.c2t .ry-me { animation: ryMe 8s ease-in-out both }
+@keyframes ryMe { 0%, 13% { transform: none } 17%, 30% { transform: translateY(-4px) } 33%, 36% { transform: none } 38% { transform: rotate(-10deg) translateX(-6px) } 42% { transform: rotate(6deg) } 45%, 47% { transform: none }
+  50%, 54% { transform: translateX(-10px) rotate(-14deg) scale(1.04, .96) } 57%, 61% { transform: none } 64% { transform: translateY(-12px) } 67%, 72% { transform: none } 76%, 84% { transform: rotate(12deg) translateY(5px) } 88%, 100% { transform: none } }
+.c2t .ry-sw { animation: dcOn 8s linear both; --a: 44%; --b: 61% }
+`);
+  S.raya = S.aidilfitri;
+
+  // ---------- Hari Raya Haji: a quiet night. The crescent rises over the dunes, a shooting star; he follows it, then gives salam.
+  S.haji = id => `${bg("linear-gradient(#060b22 300px,#132048 430px,#2b2d5a 500px)")}
+    ${STARS([[16, 20], [44, 8], [80, 34], [140, 14], [200, 30], [180, 60], [30, 64], [110, 50]])}
+    <span class="ab hj-cres" style="left:150px;top:96px;width:40px">${svg(P.CRES)}</span>
+    <i class="ab hj-star" style="left:220px;top:10px"></i>
+    <span class="ab" style="left:-60px;top:118px;width:350px"><svg viewBox="0 0 350 80" aria-hidden="true"><path d="M0 80 V50 Q60 20 130 46 Q190 20 260 40 Q310 26 350 44 V80 Z" fill="#c69a5a"/><path d="M0 80 V62 Q90 40 180 60 Q270 42 350 60 V80 Z" fill="#a87c44"/></svg></span>
+    ${gnd(190, "#8a6436")}
+    ${[[34, 0], [180, .3]].map(([x, d]) => ab("hj-ket", `left:${x}px;top:-50px;width:16px;--dl:${d}s`, svg(P.KETU))).join("")}
+    ${me(id, "hj-me")}
+    ${[40, 90, 150, 196].map((x, i) => `<i class="ab c2-glow" style="left:${x}px;top:150px;--dl:${(5.6 + i * .3).toFixed(1)}s"></i>`).join("")}
+    ${BAN("SELAMAT HARI RAYA HAJI", 6.0)}`;
+  CSS.push(`
+.c2t .hj-cres { animation: hjCres 8s cubic-bezier(.3,0,.3,1) both }
+@keyframes hjCres { 0%, 18% { opacity: 0; transform: translateY(20px) } 25% { opacity: 1 } 48%, 100% { opacity: 1; transform: translateY(-80px) } }
+.c2t .hj-cres svg { filter: drop-shadow(0 0 8px rgba(255,230,160,.7)) }
+.c2t .hj-star { width: 30px; height: 2px; background: linear-gradient(90deg, #fff, transparent); border-radius: 2px; opacity: 0; animation: hjStar 8s linear both }
+@keyframes hjStar { 0%, 52% { opacity: 0; transform: rotate(-24deg) translateX(0) } 53% { opacity: 1 } 60% { opacity: 1; transform: rotate(-24deg) translateX(-200px) } 61%, 100% { opacity: 0; transform: rotate(-24deg) translateX(-210px) } }
+.c2t .hj-ket { transform-origin: 50% 0; animation: hjKet 8s ease-out both }
+@keyframes hjKet { 0%, 58% { transform: none } 66%, 100% { transform: translateY(54px) } }
+.c2t .hj-me { animation: hjMe 8s ease-in-out both }
+@keyframes hjMe { 0%, 14% { transform: none } 20%, 46% { transform: rotate(6deg) } 52% { transform: rotate(-4deg) } 56% { transform: translateX(-12px) rotate(-10deg) } 60% { transform: translate(-14px, -10px) } 63%, 68% { transform: translateX(-10px) }
+  72%, 82% { transform: translateX(-6px) rotate(14deg) translateY(5px) } 86%, 100% { transform: none } }
+`);
+
+  // ---------- Dragon Boat: the drum, the race; a zongzi flies over and he catches it; the boat breaks the finish ribbon. WIN!
+  S.duanwu = id => `${bg("linear-gradient(#6fb6e8 300px,#a8d8f0 450px,#d6eef6 500px)")}
+    <span class="ab" style="left:-40px;top:96px;width:310px"><svg viewBox="0 0 310 50" aria-hidden="true"><path d="M0 50 L40 18 L70 34 L120 4 L170 36 L210 20 L260 40 L310 22 V50 Z" fill="#7fa8b8"/></svg></span>
+    ${gnd(150, "linear-gradient(#2f7fb0,#1e5a86)")}
+    <i class="ab dw-rib" style="left:200px;top:96px"></i>
+    <span class="ab dw-boat" style="left:0;top:0;width:229px;height:200px">
+      <span class="ab" style="left:24px;top:128px;width:180px">${svg(P.BOAT)}</span>
+      ${me(id, "dw-me", `<span class="ab dc dw-pad" style="left:78px;top:40px;width:10px;height:60px;opacity:1"><svg viewBox="0 0 10 60"><path d="M5 0 V44" stroke="#7a4a24" stroke-width="3"/><path d="M1 42 H9 L7 60 H3 Z" fill="#f48020" stroke="#141414" stroke-width="1"/></svg></span>`)}
+    </span>
+    <i class="ab dw-wv" style="left:-60px;top:168px"></i>
+    <span class="ab dw-zz" style="left:240px;top:40px;width:16px"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M2 16 L10 2 L18 16 Z" fill="#2f7d4f" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 11 H15" stroke="#fff" stroke-width="1.4"/></svg></span>
+    ${W("DUM", 14, 40, 1.1, "--d:.45s;font-size:14px")}${W("DUM", 34, 56, 1.6, "--d:.45s;font-size:14px")}${W("DUM DUM", 10, 44, 2.1, "--d:.6s;font-size:16px")}
+    ${W("CHOMP!", 140, 54, 3.9, "font-size:16px")}${W("WIN!", 150, 40, 5.1, "font-size:30px;--d:1.2s")}${SP(200, 110, 5.1, 14, 60)}
+    ${BAN("HAPPY DRAGON BOAT", 6.0)}`;
+  CSS.push(`
+.c2t .dw-boat { animation: dwBoat 8s cubic-bezier(.5,0,.5,1) both }
+@keyframes dwBoat { 0%, 14% { transform: translateX(-30px) } 20%, 25% { transform: translate(-24px, -2px) } 30% { transform: translate(-16px, 1px) } 40% { transform: translate(-2px, -2px) } 50% { transform: translate(14px, 1px) } 63% { transform: translate(34px, -2px) } 70%, 100% { transform: translate(40px, 0) } }
+.c2t .dw-me { animation: dwMe .5s ease-in-out infinite alternate; animation-delay: 1s }
+@keyframes dwMe { from { transform: rotate(-4deg) } to { transform: rotate(4deg) translateY(2px) } }
+.c2t .dw-pad { transform-origin: 50% 0; animation: dwPad .5s ease-in-out 1s infinite alternate }
+@keyframes dwPad { from { transform: rotate(30deg) } to { transform: rotate(-40deg) } }
+.c2t .dw-wv { width: 350px; height: 16px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.7) 0 20px, transparent 20px 40px); border-radius: 8px; animation: dwWv 1s linear infinite }
+@keyframes dwWv { to { transform: translateX(-40px) } }
+.c2t .dw-zz { animation: dwZz 8s linear both; z-index: 4 }
+@keyframes dwZz { 0%, 40% { opacity: 0; transform: none } 41% { opacity: 1 } 46% { transform: translate(-60px, -30px) rotate(-200deg) } 49% { opacity: 1; transform: translate(-102px, 70px) rotate(-360deg) } 50%, 100% { opacity: 0; transform: translate(-102px, 70px) } }
+.c2t .dw-rib { width: 4px; height: 60px; background: repeating-linear-gradient(#fff 0 6px, #d2232a 6px 12px); transform-origin: 50% 0; animation: dwRib 8s ease-out both }
+@keyframes dwRib { 0%, 62% { transform: none; opacity: 1 } 66% { transform: rotate(-70deg) scaleY(.6); opacity: 1 } 80%, 100% { transform: rotate(-80deg) scaleY(.5); opacity: 0 } }
+`);
+
+  // ---------- Mid-Autumn: mooncake or moon? He holds the cake up to the moon: the same. He takes a bite… and the moon has a bite gone. Oops.
+  S.midautumn = id => `${bg("linear-gradient(#071028 300px,#16224a 440px,#22305a 500px)")}
+    ${STARS([[16, 16], [60, 40], [110, 8], [26, 70], [90, 60]])}
+    <span class="ab ma-moon" style="left:150px;top:14px;width:52px"><svg viewBox="0 0 52 52" aria-hidden="true"><defs><mask id="maBite"><rect width="52" height="52" fill="#fff"/><circle class="ma-bm" cx="46" cy="12" r="11" fill="#000"/></mask></defs><g mask="url(#maBite)"><circle cx="26" cy="26" r="24" fill="#f6e7c8"/><circle cx="18" cy="20" r="4" fill="#e6d2a8"/><circle cx="32" cy="34" r="5" fill="#e6d2a8"/></g><g class="ma-face" opacity="0"><path d="M16 26 Q19 22 22 26 M30 26 Q33 22 36 26" stroke="#8a6a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M20 34 Q26 39 32 34" stroke="#8a6a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/></g></svg></span>
+    ${gnd(176, "#14201a")}
+    <span class="ab ma-cake" style="left:126px;top:118px;width:24px">${MOONCAKE}</span>
+    ${me(id, "ma-me", D.bang("ma-bang") + D.sweat("ma-sw"))}
+    <span class="ab ma-rab" style="left:-30px;top:160px;width:20px"><svg viewBox="0 0 20 18" aria-hidden="true"><ellipse cx="10" cy="12" rx="8" ry="5" fill="#fff" stroke="#141414" stroke-width="1"/><ellipse cx="15" cy="6" rx="2" ry="6" fill="#fff" stroke="#141414" stroke-width="1"/><circle cx="16" cy="11" r="1" fill="#141414"/></svg></span>
+    ${W("CHOMP!", 120, 70, 4.1, "font-size:16px")}
+    ${[30, 80, 170, 206].map((x, i) => `<i class="ab c2-glow" style="left:${x}px;top:150px;--dl:${(5.7 + i * .3).toFixed(1)}s"></i>`).join("")}
+    ${BAN("HAPPY MID-AUTUMN", 6.0)}`;
+  CSS.push(`
+.c2t .ma-cake { opacity: 0; z-index: 4; animation: maCake 8s ease-in-out both }
+@keyframes maCake { 0%, 18% { opacity: 0; transform: scale(.2) } 22% { opacity: 1; transform: scale(1.2) } 25%, 30% { opacity: 1; transform: none } 40%, 48% { opacity: 1; transform: translate(36px, -96px) scale(2.1) } 52% { opacity: 1; transform: translate(-6px, -18px) } 53% { clip-path: none } 54%, 100% { opacity: 1; transform: translate(-6px, -18px); clip-path: circle(46% at 30% 60%) } }
+.c2t .ma-bm { transform: translate(14px, -14px); animation: maBm 8s step-end both }
+@keyframes maBm { 0%, 52% { transform: translate(14px, -14px) } 53%, 100% { transform: none } }
+.c2t .ma-face { animation: maFace 8s linear both }
+@keyframes maFace { 0%, 70% { opacity: 0 } 72%, 100% { opacity: 1 } }
+.c2t .ma-moon { animation: maMoon 8s ease-in-out both }
+@keyframes maMoon { 0%, 52% { transform: none } 54% { transform: translate(2px, 1px) } 56% { transform: translate(-2px, -1px) } 58%, 70% { transform: none } 74% { transform: rotate(-8deg) } 78% { transform: rotate(6deg) } 82%, 100% { transform: none } }
+.c2t .ma-me { animation: maMe 8s ease-in-out both }
+@keyframes maMe { 0%, 13% { transform: none } 18%, 26% { transform: rotate(6deg) } 30%, 48% { transform: rotate(-8deg) translateY(-6px) } 51% { transform: rotate(6deg) scale(1.04, .96) } 53% { transform: scale(.96, 1.04) } 56%, 60% { transform: none } 63%, 70% { transform: translateY(-4px) rotate(-10deg) } 74%, 80% { transform: none } 83% { transform: translateY(-12px) } 87%, 100% { transform: none } }
+.c2t .ma-bang { animation: dcOn 8s linear both; --a: 56%; --b: 63% }
+.c2t .ma-sw { animation: dcOn 8s linear both; --a: 60%; --b: 72% }
+.c2t .ma-rab { animation: maRab 8s linear both }
+@keyframes maRab { 0%, 64% { transform: none } 68% { transform: translate(40px, -14px) } 72% { transform: translate(80px, 0) } 76% { transform: translate(120px, -14px) } 80% { transform: translate(160px, 0) } 84% { transform: translate(200px, -14px) } 88%, 100% { transform: translate(280px, 0) } }
+`);
+
+  // ---------- Deepavali: the diyas light one by one; the last one won't. Pfft. Pfft. He shakes his own diya — WHOOSH, everything blazes, the rangoli blooms.
+  S.deepavali = id => `${bg("linear-gradient(#120818 300px,#2a1030 440px,#3a1630 500px)")}
+    ${gnd(170, "#1e0c18")}
+    <span class="ab dv-rng" style="left:44px;top:166px;width:140px"><svg viewBox="0 0 140 30" aria-hidden="true"><g fill="none" stroke-width="2.4"><ellipse cx="70" cy="15" rx="66" ry="13" stroke="#f48020"/><ellipse cx="70" cy="15" rx="46" ry="9" stroke="#d2232a"/><ellipse cx="70" cy="15" rx="26" ry="5" stroke="#ffd166"/></g><g fill="#3d5afe"><circle cx="8" cy="15" r="3"/><circle cx="132" cy="15" r="3"/><circle cx="70" cy="2" r="3"/><circle cx="70" cy="28" r="3"/></g></svg></span>
+    ${[14, 50, 160, 196, 104].map((x, i) => `<span class="ab dv-diya${i === 4 ? " last" : ""}" style="left:${i === 4 ? 142 : x}px;top:${i === 4 ? 180 : 176}px;width:22px">${svg(P.DIYA)}<i class="ab dv-fl" style="--dl:${(1.2 + i * .45).toFixed(2)}s"></i></span>`).join("")}
+    ${me(id, "dv-me", D.q("dv-q"))}
+    ${W("pfft", 130, 150, 3.3, "--d:.5s;font-size:11px")}${W("pfft", 136, 140, 3.8, "--d:.5s;font-size:11px")}
+    ${FL(4.9, "--o:.5;background:#ffb85c")}${SP(150, 120, 4.9, 16, 80, ["#ffd166", "#f48020", "#fff", "#d2232a"])}
+    ${FW(40, 30, "#ffd166", 5.2)}${FW(186, 24, "#f48020", 5.4)}${FW(112, 6, "#fff", 5.7)}
+    ${BAN("HAPPY DEEPAVALI", 6.0)}`;
+  CSS.push(`
+.c2t .dv-diya { z-index: 3 }
+.c2t .dv-fl { left: 7px; top: -9px; width: 8px; height: 11px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: radial-gradient(#fff6c8, #f48020); box-shadow: 0 0 12px 5px rgba(255,170,60,.5); opacity: 0; animation: c2tLit .5s ease-out var(--dl) both }
+.c2t .dv-diya.last .dv-fl { animation: dvLast 8s linear both }
+@keyframes c2tLit { from { opacity: 0; transform: scale(.2) } to { opacity: 1; transform: none } }
+@keyframes dvLast { 0%, 40% { opacity: 0; transform: scale(.2) } 41% { opacity: .8; transform: scale(.5) } 43%, 46% { opacity: 0 } 47% { opacity: .8; transform: scale(.5) } 49%, 61% { opacity: 0; transform: scale(.2) } 63%, 100% { opacity: 1; transform: scale(1.3) } }
+.c2t .dv-rng { opacity: .25; animation: dvRng 8s ease-out both }
+@keyframes dvRng { 0%, 61% { opacity: .25; transform: none; filter: saturate(.2) } 66%, 100% { opacity: 1; transform: scale(1.06); filter: none } }
+.c2t .dv-me { animation: dvMe 8s ease-in-out both }
+@keyframes dvMe { 0%, 14% { transform: none } 18% { transform: rotate(-8deg) } 24% { transform: rotate(8deg) } 30%, 38% { transform: none } 42%, 50% { transform: translateX(8px) rotate(12deg) } 53%, 55% { transform: none } 57% { transform: rotate(-10deg) } 59% { transform: rotate(10deg) } 61% { transform: translateY(-20px) scale(1.06) } 64% { transform: translateY(2px) scale(1.06, .94) } 68%, 74% { transform: none } 78% { transform: translateY(-12px) } 82%, 100% { transform: none } }
+.c2t .dv-q { animation: dcOn 8s linear both; --a: 44%; --b: 54% }
+`);
+
+  // ---------- Wesak: lotus lanterns drift across the pond; he gives the last one a gentle push; the lights rise into the night. He bows.
+  S.wesak = id => `${bg("linear-gradient(#08122a 300px,#16244a 440px,#1e2e52 500px)")}
+    ${STARS([[20, 16], [70, 34], [120, 10], [176, 26], [206, 60], [40, 64]])}
+    ${gnd(158, "linear-gradient(#1a3460,#0e1f3a)")}
+    ${[[0, 1.0], [1, 1.7], [2, 2.4], [3, 3.1]].map(([i, d]) => `<span class="ab ws-lot" style="left:-40px;top:${160 + (i % 2) * 8}px;width:26px;--dl:${d}s;--to:${[150, 40, 196, 96][i]}px">${svg(P.LOTUS)}<i class="ab ws-fl"></i></span>`).join("")}
+    ${me(id, "ws-me")}
+    ${[30, 70, 110, 150, 196].map((x, i) => `<i class="ab ws-orb" style="left:${x}px;top:150px;--dl:${(4.8 + i * .2).toFixed(1)}s"></i>`).join("")}
+    ${BAN("HAPPY WESAK DAY", 6.0)}`;
+  CSS.push(`
+.c2t .ws-lot { opacity: 0; animation: wsLot 3.6s ease-out var(--dl) both }
+@keyframes wsLot { 0% { opacity: 0; transform: none } 10% { opacity: 1 } 100% { opacity: 1; transform: translateX(calc(var(--to) + 40px)) } }
+.c2t .ws-fl { left: 11px; top: -6px; width: 4px; height: 7px; border-radius: 50%; background: #ffd9a0; box-shadow: 0 0 10px 4px rgba(255,210,140,.55) }
+.c2t .ws-orb { width: 8px; height: 8px; border-radius: 50%; background: #ffe6b0; box-shadow: 0 0 12px 4px rgba(255,214,150,.6); opacity: 0; animation: wsOrb 3s ease-out var(--dl) both }
+@keyframes wsOrb { 0% { opacity: 0; transform: none } 15% { opacity: 1 } 100% { opacity: 0; transform: translate(8px, -150px) scale(.5) } }
+.c2t .ws-me { animation: wsMe 8s ease-in-out both }
+@keyframes wsMe { 0%, 14% { transform: none } 20%, 32% { transform: rotate(-6deg) } 38% { transform: rotate(6deg) } 42%, 46% { transform: translateX(6px) rotate(16deg) translateY(4px) } 50%, 56% { transform: none } 60%, 70% { transform: rotate(-8deg) translateY(-4px) } 74%, 84% { transform: rotate(14deg) translateY(5px) } 88%, 100% { transform: none } }
+`);
+
+  // ---------- Merdeka / Malaysia Day: he raises the Jalur Gemilang; it sticks halfway. Tug, tug. He jumps on the rope — up it flies. Salute.
+  const raise = (label, ban) => id => `${bg("linear-gradient(#3d8fd9 300px,#8cc4ee 440px,#cfe8f8 500px)")}
+    <i class="ab mk-cl" style="left:10px;top:20px"></i><i class="ab mk-cl b" style="left:130px;top:40px"></i>
+    ${gnd(180, "#5a9a4a")}
+    <i class="ab" style="left:190px;top:6px;width:4px;height:176px;background:#e8e8e8;border:1px solid #141414;border-radius:2px"></i><i class="ab" style="left:187px;top:2px;width:10px;height:10px;border-radius:50%;background:#ffd166;border:1px solid #141414"></i>
+    <i class="ab mk-rope" style="left:184px;top:10px"></i>
+    <span class="ab mk-flag" style="left:194px;top:150px;width:34px">${svg(P.FLAG)}</span>
+    ${me(id, "mk-me", D.q("mk-q"))}
+    ${FW(40, 34, "#cc0001", 5.6)}${FW(120, 20, "#ffcc00", 5.9)}${FW(70, 70, "#fff", 6.2)}${FW(20, 90, "#010066", 6.5)}
+    ${W(label, 20, 40, 5.4, "font-size:22px;--d:.8s;--r:-6deg")}${W(label, 60, 60, 6.3, "font-size:22px;--d:.8s;--r:5deg")}${W(label, 30, 50, 7.2, "font-size:26px;--d:.8s;--r:-4deg")}
+    ${BAN(ban, 6.0)}`;
+  S.merdeka = raise("MERDEKA!", "SELAMAT HARI MERDEKA");
+  S.malaysiaday = raise("MALAYSIA!", "SELAMAT HARI MALAYSIA");
+  CSS.push(`
+.c2t .mk-cl { width: 70px; height: 22px; border-radius: 20px; background: #fff; opacity: .85; box-shadow: 20px -8px 0 2px #fff; animation: mkCl 8s linear both }
+.c2t .mk-cl.b { width: 50px; animation-duration: 10s }
+@keyframes mkCl { to { transform: translateX(60px) } }
+.c2t .mk-rope { width: 1px; height: 172px; background: #555 }
+.c2t .mk-flag { transform-origin: 0 50%; animation: mkFlag 8s ease-in-out both }
+@keyframes mkFlag { 0%, 15% { transform: scaleX(.4) } 34%, 50% { transform: translateY(-70px) scaleX(.45) } 52% { transform: translateY(-74px) scaleX(.45) } 54%, 57% { transform: translateY(-70px) scaleX(.45) } 62% { transform: translateY(-146px) scaleX(.5) } 66% { transform: translateY(-146px) scaleX(1.05) skewY(-4deg) } 70% { transform: translateY(-146px) skewY(3deg) } 74% { transform: translateY(-146px) skewY(-2deg) } 78%, 100% { transform: translateY(-146px) } }
+.c2t .mk-me { animation: mkMe 8s ease-in-out both }
+@keyframes mkMe { 0%, 13% { transform: none } 16% { transform: translateX(40px) } 18% { transform: translate(40px, 6px) scale(1.04, .95) } 21% { transform: translateX(40px) } 23% { transform: translate(40px, 6px) scale(1.04, .95) } 26% { transform: translateX(40px) } 28% { transform: translate(40px, 6px) scale(1.04, .95) } 31%, 36% { transform: translateX(40px) }
+  40% { transform: translate(36px, 4px) rotate(-12deg) scale(1.06, .9) } 43% { transform: translateX(40px) } 46% { transform: translate(36px, 4px) rotate(-14deg) scale(1.08, .88) } 49%, 54% { transform: translateX(40px) } 58% { transform: translate(52px, -60px) } 62% { transform: translate(52px, 30px) } 64% { transform: translate(40px, 0) scale(1.08, .92) }
+  67%, 70% { transform: translateX(40px) } 72%, 100% { transform: translateX(40px) rotate(-6deg) } }
+.c2t .mk-q { animation: dcOn 8s linear both; --a: 36%; --b: 49% }
+`);
+
+  CSS.push(`
+.c2t .bg { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px }
+.c2t .gnd { position: absolute; left: -400px; width: 1029px; height: 400px }
+.c2t .m { transform-origin: 50% 100% }
+.c2t .tw { width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: twk 1.6s ease-in-out infinite }
+.c2t .w { position: absolute; z-index: 6; font: 900 18px/1 var(--font-display, system-ui); color: #fff; -webkit-text-stroke: 1.5px #141414; paint-order: stroke; white-space: nowrap; opacity: 0; animation: c2tW var(--d, .9s) ease-out var(--dl) both }
+@keyframes c2tW { 0% { opacity: 0; transform: scale(.3) rotate(var(--r, -6deg)) } 18% { opacity: 1; transform: scale(1.2) rotate(var(--r, -6deg)) } 30%, 75% { opacity: 1; transform: rotate(var(--r, -6deg)) } 100% { opacity: 0; transform: translateY(-6px) rotate(var(--r, -6deg)) } }
+.c2t .ban { position: absolute; left: 0; top: 4px; width: 229px; display: flex; justify-content: center; opacity: 0; z-index: 8; animation: c2tBan .6s cubic-bezier(.34, 1.56, .64, 1) var(--dl) both }
+.c2t .ban .fs-gban { animation: none; font-size: 11px }
+@keyframes c2tBan { from { opacity: 0; transform: translateY(-30px) scale(.4) } to { opacity: 1; transform: none } }
+.c2t .fl { position: absolute; left: -400px; top: -300px; width: 1029px; height: 800px; background: #fff; opacity: 0; z-index: 7; pointer-events: none; animation: c2tFl var(--d, .5s) ease-out var(--dl) both }
+@keyframes c2tFl { 0% { opacity: 0 } 15% { opacity: var(--o, .9) } 100% { opacity: 0 } }
+.c2t .sp { position: absolute; width: 0; height: 0; z-index: 6 }
+.c2t .sp i { position: absolute; left: -3px; top: -2px; width: 6px; height: 4px; border-radius: 1px; background: var(--c); opacity: 0; animation: c2tSp var(--d, 1s) cubic-bezier(.2, .7, .3, 1) var(--dl) both }
+@keyframes c2tSp { 0% { opacity: 1; transform: none } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rt, 300deg)) } }
+.c2t .dc { opacity: 0; z-index: 2 }
+.c2t .dc svg { display: block; width: 100%; height: auto }
+/* a decal on 小M shows from --a to --b of the 8 s */
+@keyframes dcOn { 0% { opacity: 0 } 100% { opacity: 0 } }
+.c2t .c2-count { z-index: 6 }
+`);
+  // dcOn can't read --a/--b inside @keyframes in every browser, so each decal gets its own keyframes from its --a/--b
+  const DC = { "ny-q": [48, 57], "ny-soot": [63, 101], "cy-bang": [29, 33], "cg-bang": [46, 52], "ry-sw": [44, 61], "ma-bang": [56, 63], "ma-sw": [60, 72], "dv-q": [44, 54], "mk-q": [36, 49] };
+  Object.entries(DC).forEach(([k, [a, b]]) => CSS.push(`.c2t .${k} { animation: dc_${k.replace("-", "_")} 8s linear both }
+@keyframes dc_${k.replace("-", "_")} { 0%, ${a - .5}% { opacity: 0; transform: scale(.4) } ${a}% { opacity: 1; transform: scale(1.2) } ${a + 1.5}%, ${Math.min(b - .5, 99.5)}% { opacity: 1; transform: none } ${Math.min(b, 100)}%, 100% { opacity: ${b > 100 ? 1 : 0} } }`));
+  CSS.push(`.c2t .cg-h { animation: dcHeart 1.4s ease-out both }
+@keyframes dcHeart { 0% { opacity: 0; transform: scale(.3) } 25% { opacity: 1; transform: scale(1.2) } 100% { opacity: 0; transform: translateY(-30px) } }`);
+
+  const common = CSS.splice(CSS.length - (Object.keys(DC).length + 2), 1);   // the shared block goes first, so a scene's own rules win
+  return { has: id => !!S[id], html: id => S[id](id), CSS: common.concat(CSS).join("\n") };
+};

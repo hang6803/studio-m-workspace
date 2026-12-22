@@ -46,6 +46,7 @@
 <script src="../../src/m-canvas.js"></script>
 <script src="../../src/cele2d-backup.js"></script>
 <script src="../../src/cele2d-people.js"></script>
+<script src="../../src/cele2d-theatre.js"></script>
 <script src="../../src/cele2d.js"></script>
 <script>
 {
@@ -74,7 +75,7 @@
       const k = Math.min(innerWidth / 229, innerHeight * .62 / 200); $("celeStage").parentElement.style.setProperty("--k", k.toFixed(3));
       document.documentElement.classList.add("cele-open"); el.hidden = false;
       C.open($("celeStage"), { k });
-      t = setTimeout(close, two.theatre ? 8800 + C.H : c.person ? 8500 : 6500);
+      t = setTimeout(close, two.theatre ? 8800 + C.H : two.dur || 6500);
     }));
   }
   const btn = (host, label, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", fn); $(host).appendChild(b); };

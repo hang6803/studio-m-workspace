@@ -203,6 +203,10 @@ window.Cele2D = (function () {
   const FEST = { cny: "cny", lantern: "cny", chapgohmei: "cny", raya: "raya", aidilfitri: "raya", haji: "raya", duanwu: "duanwu", midautumn: "midautumn", deepavali: "deepavali", halloween: "halloween" };
   // the festival's 小M wears what the 小M on the button wears that day (festival-theme.js → XiaoM.OUTFIT), so he lands dressed
   const dressed = id => { const o = OUTFIT[id] || ["", ""]; return () => CAM(o[0], o[1]); };
+  // every festival is a mini-theatre (cele2d-theatre.js): a little 8 s story, then the greeting
+  const TH = window.Cele2DTheatre && window.Cele2DPeople && window.Cele2DPeople.P
+    ? window.Cele2DTheatre({ cam: id => dressed(id)(), P: window.Cele2DPeople.P, FW, esc }) : null;
+  if (TH) { const st3 = document.createElement("style"); st3.id = "cele2d-theatre-css"; st3.textContent = TH.CSS; document.head.appendChild(st3); }
   const genFest = id => OWN[id] ? (B && OWN[id]()) : B && FEST[id] ? window.Cele2DBackup(dressed(id), "").festAct(FEST[id]) : null;
   const flyWrap = h => {   // the first 小M of a scene goes in a fly box of its own (at his group's corner), which carries him in and back
     const t = document.createElement("template"); t.innerHTML = h;
@@ -279,10 +283,11 @@ window.Cele2D = (function () {
   // (birthday scene 01–12), c.person / c.pname (someone with a scene of their own, and the name on it)
   function pick(c) {
     if (!c) return null;
-    if (c.person) return PPL && PPL.PEOPLE.indexOf(c.person) >= 0 ? { html: () => gen("c2s-p c2s-p-" + c.person, person(c.person, c.pname || c.person)) } : null;
+    if (c.person) return PPL && PPL.PEOPLE.indexOf(c.person) >= 0 ? { dur: 8500, html: () => gen("c2s-p c2s-p-" + c.person, person(c.person, c.pname || c.person)) } : null;
     const id = c.fest || (c.type === "festival" ? String(c.key || "").split(":").pop() : "");
     if (c.type === "festival") {
       if (has(id)) return { theatre: true, html: me => html(id, me) };
+      if (TH && TH.has(id)) return { dur: 8500, html: () => gen("c2t c2t-" + id, TH.html(id)) };
       const h = genFest(id); return h ? { html: () => gen("c2s-" + id, h) } : null;
     }
     if (!B) return null;
@@ -362,7 +367,7 @@ window.Cele2D = (function () {
     const res = resident(), T = [], gen = !!stage.querySelector(".c2s-gen");
     cur = { stage, fly, inner, root, res, T, gen };
     if (res) sync(res, root);
-    const cele = stage.closest("#cele"); if (gen && cele && !still() && !stage.querySelector(".c2s-p")) cur.conf = confetti(cele);
+    const cele = stage.closest("#cele"); if (gen && cele && !still() && !stage.querySelector(".c2s-p, .c2t")) cur.conf = confetti(cele);
     if (gen) return openGen(cur, opt);
     let d = null;
     if (!still()) {
