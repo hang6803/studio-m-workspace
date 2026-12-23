@@ -734,14 +734,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 @media (hover: hover) { :is(.btn:not(.stop), .seg button, .chips button, .fchip, .jf-mark):not(:disabled):hover::before { animation: sweep .75s cubic-bezier(.4, 0, .2, 1) } }
 .swept::before { animation: sweep .65s cubic-bezier(.4, 0, .2, 1) }
 @keyframes sweep { from { transform: translateX(-130%) } to { transform: translateX(130%) } }
-/* success: 小M turns into two lines of light that run round the window's edge, top and bottom, and meet across */
-.halo { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; overflow: visible }
-.halo path { fill: none; stroke: var(--accent); stroke-linecap: round }
-.halo path.core { stroke: #fff4e8 } .halo path.glow { filter: blur(4px) }
-:root[data-theme="dark"] .halo { filter: drop-shadow(0 0 2px rgba(255, 140, 40, 1)) drop-shadow(0 0 8px rgba(244, 128, 32, .8)) drop-shadow(0 0 22px rgba(255, 90, 20, .45)) }
-:root:not([data-theme="dark"]) .halo path.core { stroke: #ff9d45 } :root:not([data-theme="dark"]) .halo path.glow { opacity: .1 !important }
-.halo .meet { fill: var(--accent); opacity: 0 }
-.mbtn.to-light { transition: transform .22s ease-in, opacity .22s ease-in; transform: scale(.2); opacity: 0 }
 
 /* ==== 0.8.2 depth: the same light-and-shadow layering as Classic Backup (warm glow behind, panels that catch light
    on their top edge and sit on a soft shadow), without any blur, so scrolling stays cheap ==== */
@@ -1844,11 +1836,6 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 :root.ui1 #lock:has(.dots.shake) :is(.lock-title, .lock-m) { animation: v1Glitch .4s steps(3) 1 }
 :root.ui1 .dots.shake i { animation: v1Glitch .4s steps(3) 1 }
 
-/* rack focus: on a computer, the row you point at is sharp and the rest fall back */
-@media (hover: hover) and (pointer: fine) {
-  :root.ui1 :is(#v-list, #v-backup, #v-job):has(:is(.row, .bk-row):hover) :is(.row, .bk-row):not(:hover) { opacity: .5; filter: blur(.6px) }
-  :root.ui1 :is(#listRows, .rows, .bk-rows) > :is(.row, .bk-row) { transition: opacity .35s, filter .35s, background .25s, transform .45s var(--out) }
-}
 @media (prefers-reduced-motion: reduce) { .v1-lb, .v1-af { display: none } }
 :root.ui1 .toast .v1-tl { transform-origin: 50% 50% }
 /* light theme: the subtitle is dark ink on a soft white band */
