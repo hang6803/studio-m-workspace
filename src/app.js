@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.11";
+const APP_VER = "1.0.12";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -1763,6 +1763,13 @@ function sheetHide(sc) {
   }
   sc._anims[0].onfinish = () => { if (!sc._closing) return; sc._closing = false; sc._anims.forEach(a => a.cancel()); sc._anims = null; sc.hidden = true; };
 }
+// A pop-up closes on a click on the background behind it. Selecting text with the mouse and letting go outside the dialog also
+// gives the background a click (the browser sends it to what the press and the release have in common), and that closed the
+// dialog with the edit in it. So a background click only counts when the mouse went down and came up on the background. (1.0.12)
+{ let down = null, up = null; const BACK = ".scrim, .v1-keys";
+  addEventListener("pointerdown", e => { down = e.target; up = null; }, true);
+  addEventListener("pointerup", e => { up = e.target; }, true);
+  addEventListener("click", e => { const t = e.target; if (e.detail && t.matches && t.matches(BACK) && (down !== t || up !== t)) { e.stopPropagation(); e.preventDefault(); } }, true); }
 // computer: pop-ups are dialogs in the middle (they rise in and sink back); phone: drawers from the bottom edge
 const DESK = matchMedia("(min-width: 900px)");
 const SHEET_CLOSE = { jobScrim: () => closeJob(), chkScrim: () => closeChk(), shootScrim: () => closeShoot() };
@@ -2216,7 +2223,7 @@ function jfSave(force) {
   const r = jf.r, marked = p.tick.video || p.tick.photo, name = p.name;
   closeJob(); buzz();
   toast(marked ? `Marked backed up: ${name}` : r ? `Saved: ${name}` : `Added to ${res.year || jfYear()}: ${name}`);
-  halo();
+  saved();
   if (!r && res.year) { bk.year = String(res.year); bk.cat = p.type === "photo" ? p.cat + PHOTO_SFX : p.cat; }
   drawAll();
   enqueueJobWrite(res.ops, res.prevRows, "Backup didn't save");
@@ -2534,7 +2541,7 @@ $("shootForm").addEventListener("submit", e => {
     createdBy: old.createdBy || session.name, createdAt: old.createdAt || now, updatedBy: session.name, updatedAt: now };
   const prevShoots = shoots.slice();
   const i = shoots.findIndex(x => x.id === s.id); if (i < 0) shoots.push(s); else shoots[i] = s;
-  persistCache(); closeShoot(); toast("Shoot saved"); halo(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
+  persistCache(); closeShoot(); toast("Shoot saved"); saved(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
   drawAll();
   if (old.onSaved) old.onSaved(s);
   pendingWrites++;
@@ -3089,7 +3096,7 @@ let idleAt = Date.now();
 const IDLE = [["yawn", 1800, "yawn"], ["wiggle", 900, "hum"], ["squish", 700, "trip"], ["puzzled", 1500, "peek"]];
 function idleTick() {
   setTimeout(idleTick, 25000 + Math.random() * 30000);
-  if (STILL || document.hidden || mOpen || MBTN.hidden || Pet.busy || haloOn || !session || Date.now() - idleAt < 15000) return;
+  if (STILL || document.hidden || mOpen || MBTN.hidden || Pet.busy || !session || Date.now() - idleAt < 15000) return;
   const un = Math.random() < .3 ? rowsOf(String(new Date().getFullYear())).filter(unbacked).length : 0;
   if (un) { act($("mSvg"), "fret", 1400); mSay(pickOf(SAY.unbacked(un))); return; }
   const [mv, ms, line] = pickOf(IDLE); act($("mSvg"), mv, ms); if (Math.random() < .7) mSay(pickOf(SAY[line]));
@@ -3678,7 +3685,7 @@ function confirmCard(s, m, i, k) {
   const save = async (btn, quiet) => {
     btn.disabled = true; btn.classList.add("busy");
     const now = new Date().toISOString(), full = { ...s, id: uid(), jobId: "", createdBy: session.name, createdAt: now, updatedBy: session.name, updatedAt: now };
-    try { await M.api("saveShoot", ["", full]); shoots.push(full); drawAll(); added(full); if (!quiet) { toast("Added to the Calendar"); halo(); } buzz(); return true; }
+    try { await M.api("saveShoot", ["", full]); shoots.push(full); drawAll(); added(full); if (!quiet) { toast("Added to the Calendar"); saved(); } buzz(); return true; }
     catch (err) { btn.disabled = false; btn.classList.remove("busy"); toast(err.message); return false; }
   };
   b._add = () => { const btn = b.querySelector('[data-a="add"]'); if (!btn || !s.name || !ds.length) return Promise.resolve(false); return save(btn, true); };   // "Add all"
@@ -4305,46 +4312,11 @@ const Pet = {
 };
 window.Pet = Pet;
 
-// ---------------------------------------------------------------- success: 小M becomes two lines of light round the window
-// From 小M's spot on the edge, one line runs along the top and one along the bottom; they meet across and flash, then 小M is back.
-const SVGNS = "http://www.w3.org/2000/svg";
-let haloOn = false;
-function halo() {
-  if (haloOn || document.hidden) return;
-  const W = innerWidth, H = innerHeight, phone = matchMedia("(hover: none) and (pointer: coarse)").matches;
-  const inset = 3, r = phone ? Math.min(44, W / 6) : 12, x0 = inset, y0 = inset, x1 = W - inset, y1 = H - inset;
-  const d = `M${x0 + r},${y0}H${x1 - r}A${r},${r} 0 0 1 ${x1},${y0 + r}V${y1 - r}A${r},${r} 0 0 1 ${x1 - r},${y1}H${x0 + r}A${r},${r} 0 0 1 ${x0},${y1 - r}V${y0 + r}A${r},${r} 0 0 1 ${x0 + r},${y0}Z`;
-  const svg = document.createElementNS(SVGNS, "svg"); svg.setAttribute("class", "halo"); svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const mk = (w, o, c) => { const pa = document.createElementNS(SVGNS, "path"); pa.setAttribute("d", d); pa.setAttribute("stroke-width", w); pa.style.opacity = o; if (c) pa.setAttribute("class", c); svg.appendChild(pa); return pa; };
-  const probe = mk(0, 0); document.body.appendChild(svg);
-  const P = probe.getTotalLength();
-  // where 小M is (its centre, pushed to the nearest edge); bottom right when it's hidden
-  const b = MBTN, br = !b.hidden && b.getBoundingClientRect(), cx = br ? br.left + br.width / 2 : W - 60, cy = br ? br.top + br.height / 2 : H - 60;
-  let s0 = 0, best = Infinity;
-  for (let i = 0; i < 240; i++) { const t = (i / 240) * P, q = probe.getPointAtLength(t), dd = (q.x - cx) ** 2 + (q.y - cy) ** 2; if (dd < best) { best = dd; s0 = t; } }
-  const opp = probe.getPointAtLength((s0 + P / 2) % P); probe.remove();
-  haloOn = true; mood("happy"); fx("ok");
-  if (STILL) {   // reduced motion: the edge lights once, nothing travels
-    const pa = mk(2, 0); pa.animate([{ opacity: 0 }, { opacity: .9 }, { opacity: 0 }], { duration: 700 }).onfinish = () => { svg.remove(); haloOn = false; mSay(pickOf(SAY.done)); };
-    return;
-  }
-  b.classList.add("to-light");
-  const dur = Math.min(1500, 700 + P / 6), ease = "cubic-bezier(.45,.05,.3,1)";
-  // each line: a bright head and a fading tail (three strokes of the same dash, longer and fainter behind)
-  // thin neon: a white-hot core over an orange tube, with a wide soft glow behind
-  const tail = [[Math.min(220, P / 7), 6, .22, "glow"], [Math.min(380, P / 4.5), 1.2, .35, "tube"], [Math.min(200, P / 8), 1.6, .9, "tube"], [Math.min(90, P / 14), 1, 1, "core"]];
-  for (const dir of [1, -1]) for (const [len, w, o, c] of tail) {
-    const pa = mk(w, o, c); pa.setAttribute("stroke-dasharray", `${len} ${P - len}`);
-    // the dash covers [head - len, head] going forward, [head, head + len] going backward; the head starts at 小M
-    const off = h => dir > 0 ? -(h - len) : -h;
-    pa.animate([{ strokeDashoffset: off(s0) }, { strokeDashoffset: off(s0 + dir * P / 2) }], { duration: dur, easing: ease, fill: "forwards" });
-    pa.animate([{ opacity: 0 }, { opacity: o, offset: .08 }, { opacity: o, offset: .85 }, { opacity: 0 }], { duration: dur, fill: "forwards" });
-  }
-  const meet = document.createElementNS(SVGNS, "circle"); meet.setAttribute("class", "meet"); meet.setAttribute("cx", opp.x); meet.setAttribute("cy", opp.y); meet.setAttribute("r", 40); svg.appendChild(meet);
-  meet.animate([{ opacity: 0, transform: "scale(.2)" }, { opacity: .55, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.6)" }], { duration: 520, delay: dur * .78, easing: "ease-out", fill: "forwards" }).onfinish = () => { svg.remove(); haloOn = false; };
-  meet.style.transformBox = "fill-box"; meet.style.transformOrigin = "center";
-  setTimeout(() => { b.classList.remove("to-light"); mSay(pickOf(SAY.done)); }, dur * .82);
+// ---------------------------------------------------------------- success: 小M is happy, with the "ok" sound, then says so
+// (the lines of light round the window went in 1.0.12)
+function saved() {
+  if (document.hidden) return;
+  mood("happy"); fx("ok"); clearTimeout(saved.t); saved.t = setTimeout(() => mSay(pickOf(SAY.done)), 900);
 }
 document.addEventListener("pointerdown", e => {   // a finger can't hover: the light sweeps on press
   if (e.pointerType === "mouse") return;
