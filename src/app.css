@@ -162,7 +162,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 body:not([data-route="home"]) .top .back { display: grid }
 .top-title { font-weight: 700; font-size: 15px; color: var(--muted) }
 kbd { font: 12px var(--font); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted) }
-.views { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; view-transition-name: page }   /* never sideways: a page slides in from the right, and that flashed a scrollbar */
+.views { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; view-transition-name: page; position: relative }   /* never sideways: a page slides in from the right, and that flashed a scrollbar */
 .view { padding: 20px 28px 28px }
 .page { max-width: 880px; display: flex; flex-direction: column; gap: 18px; padding-bottom: 120px }
 .view-frame { padding: 0; height: 100% }
@@ -349,8 +349,8 @@ kbd { font: 12px var(--font); padding: 1px 6px; border: 1px solid var(--line); b
 @media (hover: hover) { .btn:hover { transform: translateY(-1px) } .ibtn:hover, .avatar:hover { transform: scale(1.06) } }
 .page > .card, .page > .month-nav { animation: rise .4s var(--ease) both }
 .page > :nth-child(2) { animation-delay: .04s } .page > :nth-child(3) { animation-delay: .08s } .page > :nth-child(4) { animation-delay: .12s }
-@keyframes rise { from { opacity: 0; transform: translateY(8px) } }
-@keyframes pop { from { opacity: 0; transform: scale(.94) } }
+@keyframes rise { from { opacity: var(--from, 0); transform: translateY(8px) } }
+@keyframes pop { from { opacity: var(--from, 0); transform: scale(.94) } }
 
 /* ---- Cards, forms ---- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px }
@@ -964,7 +964,7 @@ h1, h2, h3, .tm-name b { text-wrap: balance }
 
 /* 2) entrances stay GPU-composited (transform + opacity only, no per-frame moving blur) */
 /* long lists: only the rows you can see blur in (the rest just fade), so a 300-row list opens as fast as before */
-@keyframes riseLite { from { opacity: 0; transform: translateY(8px) } }
+@keyframes riseLite { from { opacity: var(--from, 0); transform: translateY(8px) } }
 :is(#listRows, .rows, .bk-rows) > :nth-child(n+25) { animation-name: riseLite }
 
 /* 1) a card that opens pushes the grid smoothly; anything sized auto can animate */
@@ -1499,9 +1499,9 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 :root.ui1 .setup-card { border-radius: var(--r-sheet) }
 
 /* ---- entrances: rows and cards rise in with a little focus pull (no moving blur on touch screens) ---- */
-@keyframes v1Rise { from { opacity: 0; transform: translateY(14px) scale(.985) } }
+@keyframes v1Rise { from { opacity: var(--from, 0); transform: translateY(14px) scale(.985) } }
 @media (hover: hover) and (pointer: fine) {
-  @keyframes v1Rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(6px) } }
+  @keyframes v1Rise { from { opacity: var(--from, 0); transform: translateY(14px) scale(.985); filter: blur(6px) } }
 }
 :root.ui1 :is(#listRows, .rows, .bk-rows) > :nth-child(-n+24) { animation-name: v1Rise; animation-duration: .6s; animation-timing-function: var(--out) }
 
@@ -1660,3 +1660,21 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 .season.back { z-index: -1 }   /* the later fireworks: behind the cards and the words */
 .season[data-season="fireworks-far"] { filter: blur(7px); opacity: .7 }
 .season.wait { opacity: 0; transition-duration: .12s }
+
+/* Ask M: the jobs it found, as Backup cards under the answer */
+.mj-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px }
+.mj { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 11px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; cursor: pointer; transition: border-color .2s, transform .35s var(--spring); animation: mjIn .42s var(--spring) both; animation-delay: calc(var(--i) * 55ms) }
+.mj::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ok) } .mj.un::before { background: var(--danger) }
+@keyframes mjIn { from { opacity: 0; transform: translateY(12px) scale(.98) } }
+@media (hover: hover) { .mj:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px) } }
+.mj header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px } .mj header b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere }
+.mj header em { flex: none; margin-top: 2px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--ok) } .mj.un header em { color: var(--danger) }
+.mj-g { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px } .mj-c { min-width: 0; display: flex; flex-direction: column; gap: 1px } .mj-c small { font-size: 11px; color: var(--muted) } .mj-c b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere }
+.mj-c a { color: inherit } .mj-c a:hover { color: var(--accent-text) }
+.mj .mj-n, .mj .mj-d { margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.5; color: var(--muted) } .mj .mj-d li { margin: 0 }
+.mj footer { display: flex; align-items: center; gap: 8px; min-height: 26px } .mj-m { display: flex; gap: 6px; margin-right: auto }
+.mj-more { align-self: flex-start }
+/* a phone's page change: the page before stays where it was, under the new one, until it has moved out */
+.view.leaving { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; pointer-events: none; z-index: 0 }
+.view.leaving > * { flex-shrink: 0 } .view.leaving, .view.leaving * { animation: none !important }   /* as it was: nothing squeezed, no entrance played again */
+.view.turning { --from: .8 }   /* its cards still rise one after another, but already lit: fading them in inside a page that is fading in left it dark for a moment */
