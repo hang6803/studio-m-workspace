@@ -84,5 +84,5 @@
     });
   }
 
-  g.MSched = { parse, nameLike, sameIn, dupsOf, timeOf, notesOf, pack, datesOf };
+  g.MSched = { parse, nameLike, sameIn, dupsOf, timeOf, notesOf, pack };
 })(typeof window !== "undefined" ? window : globalThis);

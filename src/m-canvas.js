@@ -511,7 +511,11 @@ window.MCanvas = (function () {
       it.hat = root.dataset.hat || ""; it.hold = root.dataset.hold || ""; it.list = P.concat(HAT_P[it.hat] || [], HOLD_P[it.hold] || []); it.sig = ""; } wake(); });
     it.mo.observe(root, { attributes: true, attributeFilter: ["class", "style", "data-hat", "data-hold"] });
     if (root.parentElement) it.mo.observe(root.parentElement, { attributes: true, attributeFilter: ["class", "style"] });
-    root._mc = it; live.add(it); wake();
+    root._mc = it; live.add(it);
+    // 1.0.13: his first picture is painted before the page shows him, not a frame later (he blinked out for one frame as he
+    // turned round on the PIN screen, and as a scene opened)
+    it.w = parseFloat(it.rootCs.width) || 0; it.h = parseFloat(it.rootCs.height) || 0; draw(it);
+    wake();
   }
   function unmount(it) { live.delete(it); it.ro.disconnect(); if (it.io) it.io.disconnect(); if (it.mo) it.mo.disconnect(); it.root._mc = null; }
   // a computed transform about its computed origin

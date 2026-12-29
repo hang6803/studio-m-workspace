@@ -31,7 +31,6 @@ window.Cele2DTheatre = function (lib) {
   const ORANGE = '<svg viewBox="0 0 20 20"><circle cx="10" cy="11" r="8" fill="#f48020" stroke="#141414" stroke-width="1.4"/><path d="M10 3 C11 1 13 0 15 1 C14 3 12 4 10 3 Z" fill="#2f7d4f"/><circle cx="7" cy="9" r="1.6" fill="#fff" opacity=".6"/></svg>';
   const ANGPAO = '<svg viewBox="0 0 20 28"><rect x="1" y="1" width="18" height="26" rx="2" fill="#d2232a" stroke="#141414" stroke-width="1.4"/><path d="M1 8 L10 14 L19 8" fill="none" stroke="#ffd166" stroke-width="1.4"/><circle cx="10" cy="14" r="3" fill="#ffd166" stroke="#141414" stroke-width=".8"/></svg>';
   const MOONCAKE = '<svg viewBox="0 0 30 24"><ellipse cx="15" cy="15" rx="14" ry="8" fill="#b8762e" stroke="#141414" stroke-width="1.4"/><ellipse cx="15" cy="12" rx="13" ry="7" fill="#d9954a" stroke="#141414" stroke-width="1.2"/><path d="M9 12 Q15 7 21 12 Q15 16 9 12 Z" fill="none" stroke="#8a5320" stroke-width="1.2"/></svg>';
-  const DOOR = '<svg viewBox="0 0 50 90"><rect x="0" y="0" width="50" height="90" fill="#3a2a1e" stroke="#141414" stroke-width="2"/></svg>';
 
   const S = {};
   const CSS = [];
@@ -54,8 +53,6 @@ window.Cele2DTheatre = function (lib) {
   67% { transform: translateY(2px) scale(1.08, .92) } 71%, 74% { transform: none } 77% { transform: translateY(-14px) } 80%, 82% { transform: none } 85% { transform: translateY(-14px) } 88%, 90% { transform: none } 93% { transform: translateY(-14px) } 96%, 100% { transform: none } }
 .c2t .ny-pop { opacity: 1; transform-origin: 20% 90%; animation: nyPop 8s ease-in-out both }
 @keyframes nyPop { 0%, 44% { transform: none } 46% { transform: rotate(10deg) } 48%, 56% { transform: none } 58%, 62% { transform: rotate(-60deg) translate(-4px, 4px) } 63% { transform: rotate(-60deg) translate(-4px, 4px) scale(1.3) } 66%, 100% { transform: none } }
-.c2t .ny-q { animation: dcOn 8s linear both; --a: 48%; --b: 57% }
-.c2t .ny-soot { animation: dcOn 8s linear both; --a: 63%; --b: 101% }
 `);
 
   // ---------- Chinese New Year: he bows (gong xi). Firecrackers: he hops at every POP. Smoke. A red packet floats down onto his head.
@@ -77,7 +74,6 @@ window.Cele2DTheatre = function (lib) {
 @keyframes cyMe { 0%, 13% { transform: none } 16%, 20% { transform: rotate(8deg) translateY(4px) } 23%, 29% { transform: none } 31% { transform: translateX(8px) rotate(6deg) } 33%, 34% { transform: translateX(10px) }
   36% { transform: translate(10px, -14px) } 38% { transform: translateX(10px) } 41% { transform: translate(10px, -14px) } 43% { transform: translateX(10px) } 45% { transform: translate(10px, -14px) } 47% { transform: translateX(10px) } 50% { transform: translate(10px, -14px) } 52%, 72% { transform: translateX(10px) }
   74% { transform: translateX(10px) scale(1.06, .9) } 77% { transform: translateX(10px) } 80% { transform: translate(10px, -12px) rotate(360deg) } 84%, 100% { transform: translateX(10px) } }
-.c2t .cy-bang { animation: dcOn 8s linear both; --a: 29%; --b: 33% }
 .c2t .cy-fc { transform-origin: 50% 0; animation: cyFc 8s linear both }
 @keyframes cyFc { 0%, 31% { opacity: 1; transform: none } 33% { transform: rotate(4deg) } 35% { transform: rotate(-4deg) } 37% { transform: rotate(4deg) } 40% { transform: rotate(-4deg) } 44% { transform: rotate(3deg) } 50%, 53% { opacity: 1; transform: none } 56%, 100% { opacity: 0 } }
 .c2t .cy-spark { width: 6px; height: 6px; border-radius: 50%; background: #ffd166; box-shadow: 0 0 8px 3px #f48020; opacity: 0; animation: cySpark 8s linear both }
@@ -113,8 +109,6 @@ window.Cele2DTheatre = function (lib) {
 @keyframes cgSpl { 0% { opacity: 0; transform: scale(.3) } 5% { opacity: 1 } 100% { opacity: 0; transform: scale(2.4) } }
 .c2t .cg-fish { opacity: 0; animation: cgFish 8s ease-in-out both }
 @keyframes cgFish { 0%, 44% { opacity: 0; transform: translateY(10px) } 46% { opacity: 1; transform: translateY(-24px) rotate(-30deg) } 50% { opacity: 1; transform: translate(-6px, -30px) rotate(20deg) } 54% { opacity: 1; transform: translateY(4px) rotate(60deg) } 56%, 100% { opacity: 0; transform: translateY(10px) } }
-.c2t .cg-bang { animation: dcOn 8s linear both; --a: 46%; --b: 52% }
-.c2t .cg-h { animation: dcHeart 8s ease-out both; --a: 76% }
 `);
 
   // ---------- Hari Raya: the pelita light one by one… a gust blows them all out. He blows on his own, nothing. Fireworks light them again; salam.
@@ -138,7 +132,6 @@ window.Cele2DTheatre = function (lib) {
 .c2t .ry-me { animation: ryMe 8s ease-in-out both }
 @keyframes ryMe { 0%, 13% { transform: none } 17%, 30% { transform: translateY(-4px) } 33%, 36% { transform: none } 38% { transform: rotate(-10deg) translateX(-6px) } 42% { transform: rotate(6deg) } 45%, 47% { transform: none }
   50%, 54% { transform: translateX(-10px) rotate(-14deg) scale(1.04, .96) } 57%, 61% { transform: none } 64% { transform: translateY(-12px) } 67%, 72% { transform: none } 76%, 84% { transform: rotate(12deg) translateY(5px) } 88%, 100% { transform: none } }
-.c2t .ry-sw { animation: dcOn 8s linear both; --a: 44%; --b: 61% }
 `);
   S.raya = S.aidilfitri;
 
@@ -218,8 +211,6 @@ window.Cele2DTheatre = function (lib) {
 @keyframes maMoon { 0%, 52% { transform: none } 54% { transform: translate(2px, 1px) } 56% { transform: translate(-2px, -1px) } 58%, 70% { transform: none } 74% { transform: rotate(-8deg) } 78% { transform: rotate(6deg) } 82%, 100% { transform: none } }
 .c2t .ma-me { animation: maMe 8s ease-in-out both }
 @keyframes maMe { 0%, 13% { transform: none } 18%, 26% { transform: rotate(6deg) } 30%, 48% { transform: rotate(-8deg) translateY(-6px) } 51% { transform: rotate(6deg) scale(1.04, .96) } 53% { transform: scale(.96, 1.04) } 56%, 60% { transform: none } 63%, 70% { transform: translateY(-4px) rotate(-10deg) } 74%, 80% { transform: none } 83% { transform: translateY(-12px) } 87%, 100% { transform: none } }
-.c2t .ma-bang { animation: dcOn 8s linear both; --a: 56%; --b: 63% }
-.c2t .ma-sw { animation: dcOn 8s linear both; --a: 60%; --b: 72% }
 .c2t .ma-rab { animation: maRab 8s linear both }
 @keyframes maRab { 0%, 64% { transform: none } 68% { transform: translate(40px, -14px) } 72% { transform: translate(80px, 0) } 76% { transform: translate(120px, -14px) } 80% { transform: translate(160px, 0) } 84% { transform: translate(200px, -14px) } 88%, 100% { transform: translate(280px, 0) } }
 `);
@@ -244,7 +235,6 @@ window.Cele2DTheatre = function (lib) {
 @keyframes dvRng { 0%, 61% { opacity: .25; transform: none; filter: saturate(.2) } 66%, 100% { opacity: 1; transform: scale(1.06); filter: none } }
 .c2t .dv-me { animation: dvMe 8s ease-in-out both }
 @keyframes dvMe { 0%, 14% { transform: none } 18% { transform: rotate(-8deg) } 24% { transform: rotate(8deg) } 30%, 38% { transform: none } 42%, 50% { transform: translateX(8px) rotate(12deg) } 53%, 55% { transform: none } 57% { transform: rotate(-10deg) } 59% { transform: rotate(10deg) } 61% { transform: translateY(-20px) scale(1.06) } 64% { transform: translateY(2px) scale(1.06, .94) } 68%, 74% { transform: none } 78% { transform: translateY(-12px) } 82%, 100% { transform: none } }
-.c2t .dv-q { animation: dcOn 8s linear both; --a: 44%; --b: 54% }
 `);
 
   // ---------- Wesak: lotus lanterns drift across the pond; he gives the last one a gentle push; the lights rise into the night. He bows.
@@ -289,7 +279,6 @@ window.Cele2DTheatre = function (lib) {
 @keyframes mkMe { 0%, 13% { transform: none } 16% { transform: translateX(40px) } 18% { transform: translate(40px, 6px) scale(1.04, .95) } 21% { transform: translateX(40px) } 23% { transform: translate(40px, 6px) scale(1.04, .95) } 26% { transform: translateX(40px) } 28% { transform: translate(40px, 6px) scale(1.04, .95) } 31%, 36% { transform: translateX(40px) }
   40% { transform: translate(36px, 4px) rotate(-12deg) scale(1.06, .9) } 43% { transform: translateX(40px) } 46% { transform: translate(36px, 4px) rotate(-14deg) scale(1.08, .88) } 49%, 54% { transform: translateX(40px) } 58% { transform: translate(52px, -60px) } 62% { transform: translate(52px, 30px) } 64% { transform: translate(40px, 0) scale(1.08, .92) }
   67%, 70% { transform: translateX(40px) } 72%, 100% { transform: translateX(40px) rotate(-6deg) } }
-.c2t .mk-q { animation: dcOn 8s linear both; --a: 36%; --b: 49% }
 `);
 
   const COMMON = (`
@@ -309,11 +298,9 @@ window.Cele2DTheatre = function (lib) {
 @keyframes c2tSp { 0% { opacity: 0; transform: none } 3% { opacity: 1 } 70% { opacity: 1 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rt, 300deg)) } }
 .c2t .dc { opacity: 0; z-index: 2 }
 .c2t .dc svg { display: block; width: 100%; height: auto }
-/* a decal on 小M shows from --a to --b of the 8 s */
-@keyframes dcOn { 0% { opacity: 0 } 100% { opacity: 0 } }
 .c2t .c2-count { z-index: 6 }
 `);
-  // dcOn can't read --a/--b inside @keyframes in every browser, so each decal gets its own keyframes from its --a/--b
+  // each decal gets its own keyframes from this table (from → to, % of the 8 s): var() inside @keyframes isn't read by every browser
   const DC = { "ny-q": [48, 57], "ny-soot": [63, 101], "cy-bang": [29, 33], "cg-bang": [46, 52], "ry-sw": [44, 61], "ma-bang": [56, 63], "ma-sw": [60, 72], "dv-q": [44, 54], "mk-q": [36, 49] };
   const dcRule = (k, a, b) => CSS.push(`.c2t .${k} { animation: dc_${k.replace(/-/g, "_")} 8s linear both }
 @keyframes dc_${k.replace(/-/g, "_")} { 0%, ${a - .5}% { opacity: 0; transform: scale(.4) } ${a}% { opacity: 1; transform: scale(1.2) } ${a + 1.5}%, ${Math.min(b - .5, 99.5)}% { opacity: 1; transform: none } ${Math.min(b, 100)}%, 100% { opacity: ${b > 100 ? 1 : 0} } }`);

@@ -78,5 +78,5 @@
       .sort((a, b) => b.score - a.score);
     return { intent: scored[0].intent, score: scored[0].score, margin: scored[0].score - (scored[1] ? scored[1].score : 0), t, top: scored.slice(0, 3) };
   }
-  g.MBrain = { classify, norm, size: EX.length, intents: Object.keys(TRAIN) };
+  g.MBrain = { classify, norm, size: EX.length };
 })(typeof window !== "undefined" ? window : globalThis);

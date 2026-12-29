@@ -271,7 +271,7 @@
     }
     function setHover(n) {
       if (n === hover) return; hover = n; emit("cursor", n ? "pointer" : "grab");
-      emit("hover", n && n.id); kick();
+      kick();
     }
     function setPin(n) {
       pinned = n; emit("pin", n && n.id);
@@ -374,7 +374,6 @@
     const nodeOf = id => id == null ? null : nodes.get(id) || null;
     function on(type, value) {
       if (type === "pin") { pinnedId = value; opt.onPin && opt.onPin(nodeOf(value)); }
-      else if (type === "hover") opt.onHover && opt.onHover(nodeOf(value));
       else if (type === "open") opt.onOpen && opt.onOpen(nodeOf(value));
       else if (type === "cursor") canvas.style.cursor = value;
       else if (type === "ready") opt.onReady && opt.onReady(value);
@@ -396,7 +395,7 @@
     }
     function colours() {
       const s = getComputedStyle(canvas), v = n => s.getPropertyValue(n).trim();
-      return { bg: v("--bg"), ink: v("--fg"), muted: v("--muted"), line: v("--line"), ok: v("--ok"), no: v("--danger"), acc: v("--accent") || "#f48020", s1: v("--surface"), panel: v("--panel") };
+      return { bg: v("--bg"), ink: v("--fg"), muted: v("--muted"), ok: v("--ok"), no: v("--danger"), acc: v("--accent") || "#f48020", panel: v("--panel") };
     }
     const theme = () => send({ t: "theme", col: colours(), font: getComputedStyle(canvas).fontFamily || "sans-serif" });
     function size() { const r = canvas.getBoundingClientRect(); send({ t: "size", w: r.width, h: r.height, dpr: Math.min(3, window.devicePixelRatio || 1) }); }
@@ -430,7 +429,6 @@
       start() { theme(); send({ t: "start" }); },
       stop() { send({ t: "stop" }); },
       reset() { send({ t: "reset" }); },
-      get offThread() { return !!worker; },
       get seq() { return dataSeq; }
     };
   }
