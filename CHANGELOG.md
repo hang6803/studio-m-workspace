@@ -1,5 +1,7 @@
 # Changelog
 
+- 1.0.15 — A job edited by two people ("Mun, Hang") now counts for each of them, in the sidebar, the Home graph, their pages, the Team page and 小M's answers. It used to make a third editor with both names.
+
 - 1.0.14 — Michael's birthday on the Mac and iPhone: the big MICHAEL on the cinema screen shows whole. Its first and last letters were cut off.
 
 - 1.0.13 — Full check of the phone app and the Mac app. Fixed on the Mac: deleting a shoot and removing copies in the Calendar did nothing (the app's window has no confirm box; both now ask inside the app), and Export saved no file (it now goes to Downloads, never over an older one). Fixed everywhere: "Back up" on a row with both Video and Photo missing ticked only Video, so Photo stayed not backed up; the demo's "Try a birthday" did nothing. No flash frames: changing page on a Mac that always shows scroll bars no longer flashes one along the bottom, the dots on Home no longer blink out for a frame as the page comes back or changes size, festival and birthday scenes fade in over the app and back out again as designed (a black layer under them made both a hard cut), 小M no longer blinks out for a frame as a scene opens or as he turns on the PIN screen, and a second scene in a row on the Mac and iPhone types its greeting on again instead of showing it whole at once. Removed code nothing uses: about 290 lines of app.js, 260 of app.css and 140 of the build script. Every page looks the same as before.

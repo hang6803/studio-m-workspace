@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.14";
+const APP_VER = "1.0.15";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -429,6 +429,14 @@ const buzz = () => fx("toggle");
 // Video and Photo of one job are two rows ("Wedding" and "Wedding · Photo", same year and name). A row counts as
 // backed up only when it AND its twin are; FullHD / link don't change the colour.
 const drivesCache = new WeakMap();
+// Who edited a job: "Mun, Hang" is two people, and the job counts for each of them. A name from the team list wins over how it was typed ("mun").
+let edsFor = null, edsSeen = new Map();   // kept per spelling, until the team list changes
+const edsOf = r => {
+  if (edsFor !== team) { edsFor = team; edsSeen = new Map(); }
+  const k = String(r.editor || ""); let out = edsSeen.get(k);
+  if (!out) edsSeen.set(k, out = [...new Set(k.split(/\s*[,，、;&+/]\s*|\s+and\s+/i).map(x => x.trim()).filter(Boolean).map(x => team.find(t => t.toLowerCase() === x.toLowerCase()) || x))]);
+  return out;
+};
 const drivesOf = r => {
   if (r && typeof r === "object") { const c = drivesCache.get(r); if (c) return c; }
   const out = String(r.drive || "").split(/\s*,\s*/).filter(Boolean);
@@ -1056,7 +1064,7 @@ function remindList() {
     if (ds.includes(tm) && !ds.includes(t)) out.push({ id: `shoot:${s.id}:${tm}`, day: t, title: `Shoot tomorrow: ${s.name}`, body: [timeOf(s), s.location, who].filter(Boolean).join(" · "), url: `#/calendar/${tm}` });
     if (ds.includes(t) && mine) out.push({ id: `shoot:${s.id}:${t}`, day: t, title: `Shooting today: ${s.name}`, body: [timeOf(s), s.location].filter(Boolean).join(" · "), url: `#/calendar/${t}` }); });
   Object.entries({ ...(data.birthdays || {}), ...birthdays }).forEach(([n, b]) => { if (String(b).slice(5) === t.slice(5)) out.push({ id: `bday:${n}:${t}`, day: t, title: n === me ? "Happy birthday 🎂" : `It's ${n}'s birthday today 🎂`, body: n === me ? "From M and the whole studio!" : "Don't forget to wish them", url: "#/home" }); });
-  const un = oneEach((data.rows || []).filter(r => r.editor === me && unbacked(r)));
+  const un = oneEach((data.rows || []).filter(r => edsOf(r).includes(me) && unbacked(r)));
   if (un.length) out.push({ id: `unb:${me}:${t}`, day: t, title: `${un.length} of your jobs aren't backed up`, body: un.slice(0, 3).map(r => r.name).join(", ") + (un.length > 3 ? "…" : ""), url: "#/unbacked" });
   return out;
 }
@@ -1098,8 +1106,8 @@ function drivesIn(y) {
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 function editorsIn(y) {
-  const names = [...new Set([...team, ...rowsOf(y).map(r => r.editor).filter(Boolean)])];
-  return names.map(n => { const rs = rowsOf(y).filter(r => r.editor === n); return { name: n, n: rs.length, un: rs.filter(unbacked).length }; });
+  const names = [...new Set([...team, ...rowsOf(y).flatMap(edsOf)])];
+  return names.map(n => { const rs = rowsOf(y).filter(r => edsOf(r).includes(n)); return { name: n, n: rs.length, un: rs.filter(unbacked).length }; });
 }
 function drawSide() {
   const un = rowsOf(gYear).filter(unbacked).length;
@@ -1123,7 +1131,7 @@ function drawHome() {
   homeDirty = false;
   const now = new Date(), h = now.getHours(), today = ymd(now), year = String(now.getFullYear()), me = session.name;
   $("hello").textContent = `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${me}.`;
-  const mine = rowsOf(year).filter(r => r.editor === me && unbacked(r)).length;
+  const mine = rowsOf(year).filter(r => edsOf(r).includes(me) && unbacked(r)).length;
   const next = shoots.filter(s => crewOf(s).includes(me)).map(s => ({ s, d: datesOf(s).find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
   const a = mine ? `<a href="#/editor/${encodeURIComponent(me)}">${mine === 1 ? "1 of your jobs" : mine + " of your jobs"}</a> ${mine === 1 ? "is" : "are"} not backed up yet.` : "All your jobs are backed up.";
   const b = next ? ` Your next shoot is <a href="#/calendar/${esc(encodeURIComponent(next.d))}">${esc(fmtDay(next.d))}</a>, ${esc(next.s.name)}.` : " No shoots on your calendar yet.";
@@ -1161,7 +1169,7 @@ function graphData(y) {
     const j = { id: "j:" + r.id, key: r.id, kind: "job", label: r.name + (isPhotoSec(sectionOf(r)) ? " · Photo" : ""), status: unbacked(r) ? "no" : "ok" };
     add(j);
     drivesOf(r).forEach(d => { add({ id: "d:" + d, key: d, kind: "drive", label: dName(d) }); links.push({ a: j.id, b: "d:" + d }); });
-    if (r.editor) { add({ id: "e:" + r.editor, key: r.editor, kind: "editor", label: r.editor, short: initials(r.editor) }); links.push({ a: j.id, b: "e:" + r.editor }); }
+    edsOf(r).forEach(e => { add({ id: "e:" + e, key: e, kind: "editor", label: e, short: initials(e) }); links.push({ a: j.id, b: "e:" + e }); });
   });
   shoots.filter(s => !s.jobId && datesOf(s).some(d => d >= today && d.slice(0, 4) === y)).forEach(s => {
     const n = { id: "s:" + s.id, key: s.id, kind: "shoot", label: s.name, date: datesOf(s).find(d => d >= today) };
@@ -1198,8 +1206,8 @@ function drawPin(n) {
   const list = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   let html = "";
   if (n.kind === "drive" || n.kind === "editor") {
-    const rs = rowsOf(gYear).filter(r => n.kind === "drive" ? drivesOf(r).includes(n.key) : r.editor === n.key), un = rs.filter(unbacked).length;
-    const other = n.kind === "drive" ? [...new Set(rs.map(r => r.editor).filter(Boolean))].map(x => link("editor", x)) : [...new Set(rs.flatMap(drivesOf))].map(x => link("drive", x));
+    const rs = rowsOf(gYear).filter(r => n.kind === "drive" ? drivesOf(r).includes(n.key) : edsOf(r).includes(n.key)), un = rs.filter(unbacked).length;
+    const other = n.kind === "drive" ? [...new Set(rs.flatMap(edsOf))].map(x => link("editor", x)) : [...new Set(rs.flatMap(drivesOf))].map(x => link("drive", x));
     html = `<div class="pc-h"><span class="hub ${n.kind === "drive" ? "drive" : "ed"}">${n.kind === "editor" ? esc(initials(n.key)) : ""}</span><b>${esc(n.key)}</b></div>
       <p>${rs.length} ${rs.length === 1 ? "job" : "jobs"} in ${esc(gYear)}${un ? `, <span class="red">${un} not backed up</span>` : ", all backed up"}.</p>
       ${other.length ? `<p>${n.kind === "drive" ? "Edited by" : "On"} ${list(other)}.</p>` : ""}
@@ -1208,7 +1216,7 @@ function drawPin(n) {
     const r = (data.rows || []).find(x => x.id === n.key); if (!r) return;
     html = `<div class="pc-h"><i class="dot ${unbacked(r) ? "red" : "green"}"></i><b>${esc(r.name)}</b></div>
       <p>${esc(sectionOf(r))}, ${esc(fmtShort(r.date))}. ${unbacked(r) ? '<span class="red">Not backed up.</span>' : "Backed up."}</p>
-      <p>${drivesOf(r).map(d => link("drive", d)).join(", ") || "No drive"}${r.editor ? ", edited by " + link("editor", r.editor) : ""}.</p>
+      <p>${drivesOf(r).map(d => link("drive", d)).join(", ") || "No drive"}${edsOf(r).length ? ", edited by " + edsOf(r).map(e => link("editor", e)).join(", ") : ""}.</p>
       <a class="pc-open" href="${hrefOf(n)}" data-open="${esc(n.id)}">Open job</a>`;
   } else {
     const s = shoots.find(x => x.id === n.key); if (!s) return;
@@ -1251,11 +1259,11 @@ function drawList() {
   const k = route.key; let title = "", sub = "", ico = "", html = "", n = 0, un = 0, tools = "";
   if (route.name === "drive" || route.name === "editor") {
     const drive = route.name === "drive";
-    const rs = (data.rows || []).filter(r => drive ? drivesOf(r).includes(k) : r.editor === k).sort(byDate);
+    const rs = (data.rows || []).filter(r => drive ? drivesOf(r).includes(k) : edsOf(r).includes(k)).sort(byDate);
     const all = jobsOf(rs), js = listUn ? all.filter(j => j.un) : all;
     n = all.length; un = all.filter(j => j.un).length;
     title = drive ? dName(k) : k; ico = drive ? ICON.drive : `<span class="hub ed big">${esc(initials(k))}</span>`;
-    const eds = drive ? [...new Set(rs.map(r => r.editor).filter(Boolean))] : [], drvs = drive ? [] : [...new Set(rs.flatMap(drivesOf))];
+    const eds = drive ? [...new Set(rs.flatMap(edsOf))] : [], drvs = drive ? [] : [...new Set(rs.flatMap(drivesOf))];
     sub = n ? metaRow(`${n} ${n === 1 ? "job" : "jobs"}`, un ? `<b class="red">${un} not backed up</b>` : `<span class="green">all backed up</span>`, spanOf(rs)) : "No jobs yet";
     const who = drive ? (eds.length ? `<span class="muted small">Edited by</span>${eds.map(e => `<a class="fchip" href="#/editor/${encodeURIComponent(e)}">${esc(e)}</a>`).join("")}` : "")
       : (drvs.length ? `<span class="muted small">On</span>${drvs.slice(0, 8).map(d => `<a class="fchip" href="#/drive/${encodeURIComponent(d)}">${esc(dName(d))}</a>`).join("")}` : "");
@@ -1293,7 +1301,7 @@ function drawList() {
 }
 // a drive in the Drives list: its jobs, how far it's backed up, the months it covers, who edited
 function driveCard(d, y, i) {
-  const rs = rowsOf(y).filter(r => drivesOf(r).includes(d.name)), js = jobsOf(rs), u = js.filter(j => j.un).length, eds = [...new Set(rs.map(r => r.editor).filter(Boolean))];
+  const rs = rowsOf(y).filter(r => drivesOf(r).includes(d.name)), js = jobsOf(rs), u = js.filter(j => j.un).length, eds = [...new Set(rs.flatMap(edsOf))];
   const pct = js.length ? Math.round(100 * (js.length - u) / js.length) : 100;
   return `<a class="drive-card${u ? " has-un" : ""}" style="--i:${i || 0}" href="#/drive/${encodeURIComponent(d.name)}"><span class="hub drive"></span>
     <span class="dc-main"><b>${esc(dName(d.name))}</b><small>${metaRow(`${js.length} ${js.length === 1 ? "job" : "jobs"}`, esc(spanOf(rs) || ""), esc(eds.join(", ")))}</small>
@@ -1319,7 +1327,7 @@ function drawJob() {
   const un = unbacked(r), tw = twinOf(r), drives = drivesOf(r);
   const fact = (k, val) => val ? `<dt>${k}</dt><dd>${val}</dd>` : "";
   const sameDrive = (data.rows || []).filter(x => x.id !== r.id && (!tw || x.id !== tw.id) && drivesOf(x).some(d => drives.includes(d))).sort(byDate).slice(0, 16);
-  const sameEd = r.editor ? (data.rows || []).filter(x => x.id !== r.id && (!tw || x.id !== tw.id) && x.editor === r.editor && String(x.year) === String(r.year)).sort(byDate).slice(0, 8) : [];
+  const eds = edsOf(r), sameEd = eds.length ? (data.rows || []).filter(x => x.id !== r.id && (!tw || x.id !== tw.id) && edsOf(x).some(e => eds.includes(e)) && String(x.year) === String(r.year)).sort(byDate).slice(0, 8) : [];
   const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>` : esc(u);
   const w = whenOf(r);
   const daysHtml = w.parts.length > 1 ? `<ol class="dx-days">${w.parts.map((p, k) => `<li><span class="dt-n">${ROMAN(k + 1)}.</span><span>${esc(fmtPart(p)) || "–"}</span></li>`).join("")}</ol>` : "";
@@ -1328,7 +1336,7 @@ function drawJob() {
     <dl class="facts">
       ${daysHtml ? fact("Days", daysHtml) : fact("Date", esc(fmtShort(r.date)))}
       ${fact("Drive", drives.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${esc(dName(d))}</a>`).join(", ") || "—")}
-      ${fact("Editor", r.editor ? `<a href="#/editor/${encodeURIComponent(r.editor)}">${esc(r.editor)}</a>` : "—")}
+      ${fact("Editor", eds.map(e => `<a href="#/editor/${encodeURIComponent(e)}">${esc(e)}</a>`).join(", ") || "—")}
       ${fact("Backed up", selfUnbacked(r) ? "Not yet" : esc([r.backedUp && r.backedUp !== true ? r.backedUp : "", r.backupDate ? fmtShort(r.backupDate) : ""].filter(Boolean).join(", ") || "Yes"))}
       ${tw ? fact(kindLabel(tw), `<a href="#/job/${encodeURIComponent(tw.id)}">${esc(tw.name)} · ${kindLabel(tw)}</a> <span class="${selfUnbacked(tw) ? "red" : "green"}">${selfUnbacked(tw) ? "not backed up" : "backed up"}</span>`) : ""}
       ${fact("Notes", r.notes ? esc(r.notes) : "")}
@@ -1336,7 +1344,7 @@ function drawJob() {
     </dl>
     <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" data-job-edit="${esc(r.id)}">${un ? "Edit or mark backed up" : "Edit job"}</button></div>
     ${sameDrive.length ? `<h3 class="grp">Also on ${esc(drives.map(dName).join(", "))}</h3><div class="bk-rows">${jobsOf(sameDrive).slice(0, 6).map((j, i) => jobCard(j, i, { hide: "drive" })).join("")}</div>` : ""}
-    ${sameEd.length ? `<h3 class="grp">Also edited by ${esc(r.editor)} in ${esc(r.year)}</h3><div class="bk-rows">${jobsOf(sameEd).slice(0, 6).map((j, i) => jobCard(j, i, { hide: "editor" })).join("")}</div>` : ""}`;
+    ${sameEd.length ? `<h3 class="grp">Also edited by ${esc(eds.join(" or "))} in ${esc(r.year)}</h3><div class="bk-rows">${jobsOf(sameEd).slice(0, 6).map((j, i) => jobCard(j, i, { hide: "editor" })).join("")}</div>` : ""}`;
 }
 
 // ---------------------------------------------------------------- calendar
@@ -2255,7 +2263,7 @@ $("jfCfmYes").addEventListener("click", jfDelete);
 function newJob(pre) { openJob(null, pre && pre.name != null ? pre : null); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-job-edit]"); if (!b) return; openJob((data.rows || []).find(x => x.id === b.dataset.jobEdit) || null);
   if (b.classList.contains("bk-fix") && jf) {   // "Back up" on a row: the form opens with the missing halves ticked, ready for the drive and Save
-    // one at a time: each click draws the two buttons again (1.0.14: only Video was ticked, and Photo stayed not backed up)
+    // one at a time: each click draws the two buttons again (1.0.15: only Video was ticked, and Photo stayed not backed up)
     for (let m, n = 0; n < 2 && (m = document.querySelector("#jfMarks .jf-mark:not(.done):not(.on)")); n++) m.click();
     const box = $("jfMarkBox"); if (box && !box.hidden) setTimeout(() => box.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" }), 320);
   } });
@@ -2395,7 +2403,7 @@ function drawTeam() {
   people.sort((a, b) => (RANK[b.role] || 0) - (RANK[a.role] || 0));
   g.innerHTML = people.map((p, i) => {
     const n = p.name, ro = p.role, bot = ro === "xiaom", open = editOpen === n && canEdit(n);
-    const rs = rowsOf(y).filter(r => r.editor === n), un = rs.filter(unbacked).length, ok = rs.length - un;
+    const rs = rowsOf(y).filter(r => edsOf(r).includes(n)), un = rs.filter(unbacked).length, ok = rs.length - un;
     const next = shoots.filter(s => crewOf(s).includes(n)).map(s => ({ s, d: datesOf(s).sort().find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
     const bd = bdayText(birthdays[n]);
     const body = bot ? `<p class="tm-next muted">Signs in like everyone else. It can approve sign-ups, change roles and remove admins and members.</p>`
@@ -2765,7 +2773,7 @@ function localM(q) {
   const who = namesIn(q), it = intentOf(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear());
   if (it === "unbacked") {
     let rs = oneEach(rowsOf(year).filter(unbacked)); const drv = (q.match(/\bm\s?(\d)\b/i) || [])[1];
-    if (who.length) rs = rs.filter(r => who.includes(r.editor)); if (drv) rs = rs.filter(r => new RegExp("^M" + drv + "\\b", "i").test(r.drive || ""));
+    if (who.length) rs = rs.filter(r => edsOf(r).some(e => who.includes(e))); if (drv) rs = rs.filter(r => new RegExp("^M" + drv + "\\b", "i").test(r.drive || ""));
     const head = who.length ? who.join(", ") + " " : "";
     if (!rs.length) return zh ? `${head}${year} 年都备份好了 👍` : `${head ? head + "has" : "Everything in " + year + " is"} backed up 👍`;
     return (zh ? `${head}${year} 年还有 ${rs.length} 个没备份：\n` : `${rs.length} not backed up in ${year}${head ? " for " + head.trim() : ""}:\n`) +
@@ -2808,7 +2816,7 @@ function localM(q) {
       rs.slice(0, 10).map(r => `- ${jobLink(r)} (${r.editor || "-"}${unbacked(r) ? (zh ? "，**没备份**" : ", **not backed up**") : ""})`).join("\n") + (rs.length > 10 ? `\n[${zh ? "看全部" : "See all"}](#/drive/${encodeURIComponent(d)})` : "");
   }
   if (it === "editor") {
-    const p = who[0] || session.name, rs = oneEach(rowsOf(year).filter(r => r.editor === p).sort(byDate)), un = rs.filter(unbacked);
+    const p = who[0] || session.name, rs = oneEach(rowsOf(year).filter(r => edsOf(r).includes(p)).sort(byDate)), un = rs.filter(unbacked);
     if (!rs.length) return zh ? `${p} ${year} 年还没有 job。` : `${p} has no jobs in ${year}.`;
     return (zh ? `**${p}** ${year} 年剪了 ${rs.length} 个 job${un.length ? `，${un.length} 个没备份` : "，全部备份好了 👍"}：\n` : `**${p}** has ${rs.length} jobs in ${year}${un.length ? `, ${un.length} not backed up` : ", all backed up 👍"}:\n`) +
       rs.slice(0, 10).map(r => `- ${jobLink(r)} (${r.drive || "-"}${unbacked(r) ? (zh ? "，**没备份**" : ", **not backed up**") : ""})`).join("\n") + (rs.length > 10 ? `\n[${zh ? "看全部" : "See all"}](#/editor/${encodeURIComponent(p)})` : "");
