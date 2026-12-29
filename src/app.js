@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.13";
+const APP_VER = "1.0.14";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -2255,7 +2255,7 @@ $("jfCfmYes").addEventListener("click", jfDelete);
 function newJob(pre) { openJob(null, pre && pre.name != null ? pre : null); }
 document.addEventListener("click", e => { const b = e.target.closest("[data-job-edit]"); if (!b) return; openJob((data.rows || []).find(x => x.id === b.dataset.jobEdit) || null);
   if (b.classList.contains("bk-fix") && jf) {   // "Back up" on a row: the form opens with the missing halves ticked, ready for the drive and Save
-    // one at a time: each click draws the two buttons again (1.0.13: only Video was ticked, and Photo stayed not backed up)
+    // one at a time: each click draws the two buttons again (1.0.14: only Video was ticked, and Photo stayed not backed up)
     for (let m, n = 0; n < 2 && (m = document.querySelector("#jfMarks .jf-mark:not(.done):not(.on)")); n++) m.click();
     const box = $("jfMarkBox"); if (box && !box.hidden) setTimeout(() => box.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" }), 320);
   } });
