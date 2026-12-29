@@ -245,6 +245,7 @@
         <div class="card"><h3>Theme</h3><div class="seg" id="themeSeg"><button type="button" data-t="dark">Dark</button><button type="button" data-t="light">Light</button></div></div>
         <div class="card"><h3>Sound &amp; touch</h3><p class="muted small">A soft sound and a tap you can feel on every press. Sound follows M's mute.</p><div class="fx-set"><span>Sound</span><div class="seg" id="sndSeg"><button type="button" data-v="1">On</button><button type="button" data-v="0">Off</button></div><span id="hapLbl">Haptics</span><div class="seg" id="hapSeg"><button type="button" data-v="1">On</button><button type="button" data-v="0">Off</button></div></div></div>
         <div class="card"><h3>Animations</h3><p class="muted small" id="motionMsg">小M and the app's motion.</p><div class="seg" id="motionSeg"><button type="button" data-v="auto">Follow phone</button><button type="button" data-v="on">Always on</button></div></div>
+        <div class="card"><h3>Seasons</h3><p class="muted small" id="seasonMsg"></p><div class="seg" id="seasonSeg"><button type="button" data-v="auto">Auto</button><button type="button" data-v="spring" hidden>Spring</button><button type="button" data-v="summer" hidden>Summer</button><button type="button" data-v="autumn" hidden>Autumn</button><button type="button" data-v="winter" hidden>Winter</button><button type="button" data-v="off">Off</button></div></div>
         <div class="card"><h3>Voice</h3><p class="muted small">Language M listens for when you tap the mic.</p><div class="seg" id="voiceSeg"><button type="button" data-l="zh-CN">中文</button><button type="button" data-l="en-MY">English</button><button type="button" data-l="ms-MY">Melayu</button></div></div>
         <form class="card" id="aiSet"><h3>AI model</h3>
           <label>Provider<select id="aiProv"></select></label>
@@ -373,6 +374,7 @@
   </div>
 </div>
 
+<div class="toast-veil" id="toastVeil" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="cele" id="cele" hidden role="dialog" aria-label="Celebration"><i class="v1-cb t" aria-hidden="true"></i><i class="v1-cb b" aria-hidden="true"></i><div class="cele-card"><div class="cele-box"><div class="cele-stage" id="celeStage"></div></div><span class="v1-ccue" id="celeCue" aria-hidden="true"></span><p class="cele-t" id="celeT"></p><p class="cele-s" id="celeS"></p></div></div>
 <script src="fx.js"></script>
