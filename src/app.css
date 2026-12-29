@@ -1660,3 +1660,17 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 .season.back { z-index: -1 }   /* the later fireworks: behind the cards and the words */
 .season[data-season="fireworks-far"] { filter: blur(7px); opacity: .7 }
 .season.wait { opacity: 0; transition-duration: .12s }
+
+/* Ask M: the jobs it found, as Backup cards under the answer */
+.mj-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px }
+.mj { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 11px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; cursor: pointer; transition: border-color .2s, transform .35s var(--spring); animation: mjIn .42s var(--spring) both; animation-delay: calc(var(--i) * 55ms) }
+.mj::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ok) } .mj.un::before { background: var(--danger) }
+@keyframes mjIn { from { opacity: 0; transform: translateY(12px) scale(.98) } }
+@media (hover: hover) { .mj:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px) } }
+.mj header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px } .mj header b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere }
+.mj header em { flex: none; margin-top: 2px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--ok) } .mj.un header em { color: var(--danger) }
+.mj-g { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px } .mj-c { min-width: 0; display: flex; flex-direction: column; gap: 1px } .mj-c small { font-size: 11px; color: var(--muted) } .mj-c b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere }
+.mj-c a { color: inherit } .mj-c a:hover { color: var(--accent-text) }
+.mj .mj-n, .mj .mj-d { margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.5; color: var(--muted) } .mj .mj-d li { margin: 0 }
+.mj footer { display: flex; align-items: center; gap: 8px; min-height: 26px } .mj-m { display: flex; gap: 6px; margin-right: auto }
+.mj-more { align-self: flex-start }

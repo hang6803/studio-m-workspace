@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.16";
+const APP_VER = "1.0.17";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -2620,24 +2620,32 @@ const aiCfg = () => {
 };
 const jobLine = r => [r.name, r.date || r.year, sectionOf(r), "drive " + (r.drive || "-"), "editor " + (r.editor || "-"),
   unbacked(r) ? "NOT backed up" : `backed up${r.backedUp && r.backedUp !== true ? " (" + r.backedUp + ")" : ""}${r.backupDate ? " " + r.backupDate : ""}`,
+  r.notes ? "notes " + String(r.notes).slice(0, 120) : "", splitJob(r).parts.length ? "days " + splitJob(r).parts.map(fmtPart).join("; ").slice(0, 200) : "",
   r.link ? "link " + r.link : ""].filter(Boolean).join(" | ");
 // the jobs whose name, drive, editor, section, year or date match words in the question (best first)
 const STOP = ["the", "and", "where", "which", "what", "is", "are", "my", "job", "jobs", "drive", "in", "on", "of", "for", "was", "did"];
 const wordsOf = q => (String(q || "").toLowerCase().match(/[a-z0-9&]{2,}|[一-鿿]{2,}/g) || []).filter(w => !STOP.includes(w));
+// every row as M's finder reads it (kept per row: an edited job is a new row)
+const askCache = new WeakMap();
+const askRows = () => (data.rows || []).map(r => { let x = askCache.get(r); if (!x) { x = { r, id: r.id, name: String(r.name || ""), date: r.date || "", side: [r.drive, r.editor, r.year, r.date].filter(Boolean).join(" "),
+  more: [r.notes, baseOf(sectionOf(r)), ...splitJob(r).parts.map(p => p.label)].filter(Boolean).join(" ") }; askCache.set(r, x); } return x; });
+const askNames = () => [...team, ...Object.keys(learnDb().nick)].filter(n => n.length > 1);
 function findJobs(q, max) {
-  const words = wordsOf(q);
+  const hit = window.MBrain ? MBrain.find(q, askRows(), askNames()).hits.map(x => x.r) : []; if (hit.length) return hit.slice(0, max || 25);
+  const words = wordsOf(q);   // no name in it: a drive, an editor, a date
   if (!words.length) return [];
   return (data.rows || []).map(r => {
     const hay = [r.name, r.drive, r.editor, r.section, r.year, r.date].join(" ").toLowerCase();
     return { r, n: words.filter(w => hay.includes(w)).length };
   }).filter(x => x.n).sort((a, b) => b.n - a.n || String(b.r.date || "").localeCompare(String(a.r.date || ""))).slice(0, max || 25).map(x => x.r);
 }
-function aiSystem(q) {
+function aiSystem(q, about, cards) {
   const now = new Date(), today = ymd(now), year = String(now.getFullYear());
   const upcoming = shoots.filter(s => datesOf(s).some(d => d >= today)).slice(0, 30).map(s => `${s.name} | ${s.dates} | ${timeOf(s)} | ${s.location || ""} | ${s.type} | crew ${s.crew || "-"}`);
   const notBacked = rowsOf(year).filter(unbacked).slice(0, 60)
     .map(r => `${r.name} (${sectionOf(r)}, editor ${r.editor || "-"}, drive ${r.drive || "-"})`);
-  const found = findJobs(q).map(jobLine);
+  const found = [...new Set([...findJobs(q), ...(about || [])])].slice(0, 25).map(jobLine), ys = yearsAll().slice(-3).reverse();
+  const totals = ys.map(y => { const js = jobsOf(rowsOf(y)); return `${y}: ${rowsOf(y).length} jobs, ${rowsOf(y).filter(unbacked).length} not backed up (Video and Photo counted apart, as on Home), which is ${js.length} events, ${js.filter(j => j.un).length} not fully backed up; drives ${drivesIn(y).map(d => `${d.name} ${d.n} jobs${d.un ? " (" + d.un + " not backed up)" : ""}`).join(", ") || "-"}; editors ${editorsIn(y).filter(e => e.n).map(e => `${e.name} ${e.n}`).join(", ") || "-"}`; });
   return `You are M, the assistant in M Workspace, the Studio M Production team app (event video and photo). Today is ${today} (${WD[(now.getDay() + 6) % 7]}).
 Team: ${team.join(", ")}. You are talking with ${session.name}. Answer in the language they write in; Markdown is fine.
 Your personality: you are 小M, the team's little camera buddy: cheeky, giggly, easily excited, a bit clumsy, and very loyal to the team. You talk like an excitable little sidekick: short bursts, a playful word or a giggle now and then ("嘻嘻", "wah~", "yeay!", "lai lai lai!", "aiyo"), a little Malaysian flavour (lah, leh) when they write casually, the odd emoji. You cheer when work is done and fret (cutely) about jobs not backed up. Keep the fun to a word or two per reply: the facts (dates, names, drives, jobs) are always exact and come first, and you never make anything up to be funny. When they are stressed or it's serious, be calm and helpful.
@@ -2651,7 +2659,9 @@ Upcoming shoots:
 ${upcoming.join("\n") || "none"}
 Jobs not backed up in ${year} (Video and Photo are separate rows; a job counts as backed up only when both are):
 ${notBacked.join("\n") || "none"}
-When they ask where something is (a job, a drive, an editor's jobs), answer from these.
+Totals (exact, use these for any "how many"):
+${totals.join("\n") || "none"}
+When they ask where something is (a job, a drive, an editor's jobs), answer from these. A message that is only a name means "tell me about that job". Short follow-ups ("which drive?", "谁剪的") are about the jobs talked about just before. If the answer isn't in this data, say so and ask one short question; never guess a drive, a date or a person.${cards ? "\nThe app shows a card for each matching job under your reply (date, drive, editor, backup): answer in one or two sentences and don't list those fields again." : ""}
 Jobs that match their question (name | date | section | drive | editor | backup):
 ${found.join("\n") || "none matched; ask them for the event name, couple's name, drive or editor"}`;
 }
@@ -2751,11 +2761,13 @@ function intentOf(q) {
 }
 // the brain sees names, drives and job names as placeholders, from the data on this device
 function brainOf(q) {
-  if (!window.MBrain) return null;
+  return window.MBrain ? MBrain.classify(q, askCtx()) : null;
+}
+function askCtx() {
   const jobs = new Set(); (data.rows || []).forEach(r => (String(r.name || "").toLowerCase().match(/[a-z][a-z&']{2,}/g) || []).forEach(w => jobs.add(w)));
   shoots.forEach(x => (String(x.name || "").toLowerCase().match(/[a-z][a-z&']{2,}/g) || []).forEach(w => jobs.add(w)));
   const drives = [...new Set((data.rows || []).flatMap(drivesOf))];
-  return MBrain.classify(q, { names: [...team, ...Object.keys(learnDb().nick)], drives, jobs });
+  return { names: askNames(), drives, jobs };
 }
 const drivesNamed = q => { const low = q.toLowerCase(), all = [...new Set((data.rows || []).flatMap(drivesOf))].sort((a, b) => b.length - a.length);
   const hit = all.filter(d => low.includes(d.toLowerCase())); if (hit.length) return [hit[0]];
@@ -2764,7 +2776,7 @@ const drivesNamed = q => { const low = q.toLowerCase(), all = [...new Set((data.
 const go = (h, zh, en, cn) => { setTimeout(() => { location.hash = h; }, 700); return zh ? `好，打开 ${cn || en}。` : `Opening ${en}.`; };
 // people named in the text: team names, learned nicknames, and "me / 我"
 function namesIn(q) {
-  const d = learnDb(), low = q.toLowerCase(), out = team.filter(n => low.includes(n.toLowerCase()));
+  const d = learnDb(), low = q.toLowerCase(), out = team.filter(n => n.length > 1 && (/^[a-z]+$/i.test(n) ? new RegExp("(?<![a-z])" + n + "(?![a-z])", "i").test(q) : low.includes(n.toLowerCase())));   // whole words: "M" isn't in "team", nor Hang in Hangzhou
   Object.entries(d.nick).forEach(([w, n]) => { if (q.includes(w) && team.includes(n) && !out.includes(n)) out.push(n); });
   if (/\b(me|my|mine|i)\b|我/i.test(q) && session && !out.includes(session.name)) out.push(session.name);
   return out;
@@ -2807,7 +2819,7 @@ const oneEach = rs => { const seen = new Set(); return rs.filter(r => { const k 
 const jobLink = r => `[${r.name}](#/job/${encodeURIComponent(r.id)})`;
 // a pasted schedule (WhatsApp style) -> shoot cards: src/sched.js (tested in tools/test-sched.mjs)
 const scheduleOf = q => MSched.parse(q, { team, today: Date.now() });
-function localM(q) {
+function localM(q, sure) {
   const zh = isZh(q);
   if (q.split(/\n/).filter(l => l.trim()).length >= 3) { const sch = scheduleOf(q);
     if (sch.length >= 2) { const had = sch.filter(c => sameShoot(cleanShoot(c))).length, fresh = sch.length - had, dup = dupShoots().length;
@@ -2818,7 +2830,7 @@ function localM(q) {
   if (/重复|duplicate|dupes?\b|copies/i.test(q)) { const dup = dupShoots();
     return dup.length ? (zh ? `日历里有 ${dup.length} 个重复的拍摄：\n` : `${dup.length} duplicate shoot${dup.length > 1 ? "s" : ""} in the Calendar:\n`) + dup.map(x => `- ${fmtDay(datesOf(x)[0] || "")} **${x.name}**`).join("\n") + (zh ? "\n\n[删掉重复的](#/dedupe)（每个留第一个）" : "\n\n[Remove the copies](#/dedupe) (the first of each stays)")
       : (zh ? "日历里没有重复的拍摄 👍" : "No duplicate shoots in the Calendar 👍"); }
-  const who = namesIn(q), it = intentOf(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear());
+  const who = namesIn(q), it = sure || intentOf(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear());
   if (it === "unbacked") {
     let rs = oneEach(rowsOf(year).filter(unbacked)); const drv = (q.match(/\bm\s?(\d)\b/i) || [])[1];
     if (who.length) rs = rs.filter(r => edsOf(r).some(e => who.includes(e))); if (drv) rs = rs.filter(r => new RegExp("^M" + drv + "\\b", "i").test(r.drive || ""));
@@ -2840,16 +2852,18 @@ function localM(q) {
     if (!rs.length) return zh ? "没找到。告诉我活动名、新人名字、硬盘或剪辑师，我再找。" : "Nothing matched. Tell me the event, the couple's names, the drive or the editor.";
     return rs.map(r => `- ${jobLink(r)}: ${r.drive || (zh ? "没写硬盘" : "no drive yet")}, ${r.editor || "-"}, ${unbacked(r) ? (zh ? "**还没备份**" : "**not backed up**") : (zh ? "已备份" : "backed up")}`).join("\n");
   }
+  if (window.MBrain && MBrain.writes(q) && !sure && !datesIn(q).length) return zh ? "这个要 AI 帮忙写。现在连不上 AI，等一下再试，或者先问我资料：我找得到备份、拍摄和硬盘。" : "Writing that needs the AI, and it can't be reached right now. Try again in a bit. Meanwhile I can still look up backups, shoots and drives.";
   if (it === "add") {
     const d = learnDb(), ds = datesIn(q).map(ymd);
     const locM = q.match(/(?:\bat\b|\bin\b|在)\s*([^\s,，。.;；]{2,30}(?:\s[A-Z][^\s,，。]*)?)/), loc = (locM && locM[1]) || d.loc.find(l => q.toLowerCase().includes(l.toLowerCase())) || "";
     const type = /video|录像|视频|摄像/i.test(q) && !/photo|照片|拍照|摄影/i.test(q) ? "video" : /photo|照片|拍照/i.test(q) && !/video|视频|录像/i.test(q) ? "photo" : "both";
-    let name = q.replace(/(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}月\d{1,2}[日号]?|\d{1,2}[号日]|(下|这|本)?(周|星期|礼拜)[日天一二三四五六]|明天|后天|今天|tomorrow|today|(next|this)\s*\w+day|\d{1,2}\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*)/gi, " ")
+    const T = "(\\d{1,2}(?:[.:]\\d{2})?\\s*(?:am|pm))", tm = (q.match(new RegExp(T + "(?:\\s*(?:-|–|to|到|至)\\s*" + T + ")?", "i")) || [])[0] || "";
+    let name = (window.MBrain ? q.replace(/[a-z-]+/gi, w => { const f = MBrain.spell(w.toLowerCase()); return f === w.toLowerCase() ? w : f; }) : q).replace(tm, " ").replace(/\bcalendar\b|日历|(加|放)(进|入|到)|把|记一下|save the date/gi, " ").replace(/(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}月\d{1,2}[日号]?|\d{1,2}[号日]|(下|这|本)?(周|星期|礼拜)[日天一二三四五六]|明天|后天|今天|tomorrow|today|(next|this)\s*\w+day|\d{1,2}\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*)/gi, " ")
       .replace(/\b(add|book|schedule|a|an|the|shoot|new|please|on|for|with|and|to)\b|帮我|帮忙|加(个|一个)?|安排|排(个|一个)?|要拍|去拍|拍摄|行程|一个|个|和|跟|到|至|拍/gi, " ");
     if (loc) name = name.replace(loc, " ").replace(/\bat\b|\bin\b|在/g, " ");
     who.forEach(n => { name = name.replace(new RegExp(n, "ig"), " "); }); Object.keys(d.nick).forEach(w => { name = name.replace(w, " "); });
     name = name.replace(/\b(video|photo|me|my|i)\b|视频|录像|照片|拍照|我/gi, " ").replace(/[,，。.:：;；]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 50);
-    const card = { name: name || (zh ? "新拍摄" : "New shoot"), dates: ds, location: loc, type, crew: who.length ? who : [session.name], notes: "" };
+    const card = { name: name || (zh ? "新拍摄" : "New shoot"), dates: ds, time: tm, location: loc, type, crew: who.length ? who : [session.name], notes: "" };
     return (zh ? (ds.length ? "好，帮你排好了，确认一下：" : "日期没听清楚，点 Edit 选日期：") : (ds.length ? "Got it. Check this and tap Add:" : "I couldn't catch the date. Tap Edit to pick it:")) + "\n```shoot\n" + JSON.stringify(card) + "\n```";
   }
   const today = ymd(new Date());
@@ -2872,11 +2886,11 @@ function localM(q) {
   if (it === "count") {
     const rs = rowsOf(year), un = rs.filter(unbacked), secs = {}; rs.forEach(r => { const k = baseOf(sectionOf(r)); secs[k] = (secs[k] || 0) + 1; });
     const up = shoots.filter(x => datesOf(x).some(d => d >= today)).length, eds = editorsIn(year).filter(e => e.n).sort((a, b) => b.n - a.n);
-    return zh ? `**${year} 年**\n- ${rs.length} 个 job，${un.length} 个没备份\n- ${Object.entries(secs).map(([k, n]) => `${k} ${n}`).join("，") || "-"}\n- ${drivesIn(year).length} 颗硬盘\n- 剪辑：${eds.map(e => `${e.name} ${e.n}`).join("，") || "-"}\n- 接下来 ${up} 场拍摄`
-      : `**${year}**\n- ${rs.length} jobs, ${un.length} not backed up\n- ${Object.entries(secs).map(([k, n]) => `${k} ${n}`).join(", ") || "-"}\n- ${drivesIn(year).length} drives\n- Editors: ${eds.map(e => `${e.name} ${e.n}`).join(", ") || "-"}\n- ${up} shoots coming up`;
+    return zh ? `**${year} 年**\n- ${rs.length} 个 job，${un.length} 个没备份（Video 和 Photo 分开算，跟首页一样；合起来是 ${jobsOf(rs).length} 个活动）\n- ${Object.entries(secs).map(([k, n]) => `${k} ${n}`).join("，") || "-"}\n- ${drivesIn(year).length} 颗硬盘\n- 剪辑：${eds.map(e => `${e.name} ${e.n}`).join("，") || "-"}\n- 接下来 ${up} 场拍摄`
+      : `**${year}**\n- ${rs.length} jobs, ${un.length} not backed up (Video and Photo counted apart, as on Home; ${jobsOf(rs).length} events in all)\n- ${Object.entries(secs).map(([k, n]) => `${k} ${n}`).join(", ") || "-"}\n- ${drivesIn(year).length} drives\n- Editors: ${eds.map(e => `${e.name} ${e.n}`).join(", ") || "-"}\n- ${up} shoots coming up`;
   }
   if (it === "go") {
-    const l = q.toLowerCase();
+    const l = window.MBrain ? MBrain.spell(q.toLowerCase()) : q.toLowerCase();
     if (/classic/.test(l)) return go("#/classic", zh, "Classic Backup");
     if (/not backed|unbacked|没备份/.test(l)) return go("#/unbacked", zh, "Not backed up", "没备份列表");
     if (/calendar|日历|行事历|日程/.test(l)) return go("#/calendar", zh, "Calendar", "日历");
@@ -2935,6 +2949,81 @@ function localM(q) {
   return zh ? "没有 AI 我也可以帮你：\n- 没备份的（「Mun 还有哪些没备份」）\n- 拍摄（「下周拍什么」）\n- 找 job（「Rinjani 在哪」）\n- 加拍摄（「12月5日 在 Ipoh 拍 Lim 婚礼」）\n- 硬盘（「M1 有什么」）、某人的 job（「Mun 剪了哪些」）\n- 统计（「今年几个 job」）、谁有空（「周六谁有空」）、生日\n- 最近的 job、新增 job、打开页面（「打开日历」）、换深色/浅色"
     : "Without the AI I can still:\n- list what isn't backed up (\"what has Mun not backed up?\")\n- show shoots (\"shoots next week\")\n- find a job (\"where is Rinjani?\")\n- set up a shoot (\"Lim wedding on 5 Dec at Ipoh\")\n- show a drive (\"what's on M1\") or someone's jobs (\"Mun's jobs\")\n- give a summary (\"how many jobs this year\"), who's free (\"who's free Saturday\"), birthdays\n- latest jobs, a new job, open a page (\"open calendar\"), dark / light mode";
 }
+// ---- answers with cards: a job, a drive, a person or what isn't backed up is looked up here, at once, and shown as Backup cards
+// under one line that says it all. Everything else goes to the AI, with the same jobs to work from.
+const askJobs = rows => jobsOf([...new Set(rows.flatMap(r => [r, twinOf(r)]).filter(Boolean))]);   // Video and Photo together
+const askIds = js => js.map(j => j.main.id);
+// the language to answer in: the one written, or for a bare name the one used just before
+function askZh(q) {
+  if (isZh(q)) return true; if (/\b(where|which|what|who|is|are|not|backed|show|find|link|edited|jobs?|how|open)\b/i.test(q)) return false;
+  for (const c of chats) for (let i = c.msgs.length - 1; i >= 0; i--) { const m = c.msgs[i]; if (m.role === "user" && m.content !== q && /[a-z]{2}|[一-鿿]/i.test(m.content)) return isZh(m.content); }
+  return false;
+}
+const FOLLOW = /哪|谁|几时|什么时候|几号|日期|链接|备份了|备份好|剪的|where|which|who|when|link|backed up|\b(it|that|this)\b|mana|siapa|bila/i;
+function askPlan(q, prev) {   // { rows: jobs it is about, answer: { content, jobs } when no AI is needed, cards }
+  if (!window.MBrain || q.split(/\n/).length > 2) return { rows: [] };
+  const R = MBrain.route(q, askCtx(), askRows()), zh = askZh(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear()), who = namesIn(q);
+  const n = (k, a, b) => zh ? `${k} ${a}` : `${k} ${k === 1 ? b : b + "s"}`;
+  const left = js => { const u = js.filter(j => j.un).length; return !u ? (zh ? "全部备份好了 👍" : "all backed up 👍") : zh ? (u === js.length ? "都还没备份" : `${u} 个还没备份`) : u === js.length ? "not backed up yet" : `${u} not backed up`; };
+  const unFirst = js => js.slice().sort((a, b) => b.un - a.un || byDate(a.main, b.main));
+  const before = (prev || []).map(id => (data.rows || []).find(r => r.id === id)).filter(Boolean);
+  if (R.bare && before.length && FOLLOW.test(q) && !/有什么|哪些|what'?s? (?:on|in)|没(有)?备份的/i.test(q)) { const js = askJobs(before); return { rows: before, answer: { content: askLine(js, q, zh), jobs: askIds(js) } }; }
+  if (R.do === "jobs") {
+    let js = askJobs(R.hits.map(x => x.r)); const all = js; if (R.un) js = js.filter(j => j.un);
+    if (!js.length) return { rows: [], answer: { content: zh ? `找到 ${all.length} 个，${left(all)}` : `${n(all.length, "", "job")} found, ${left(all)}`, jobs: askIds(all) } };
+    const ds = ymd(new Date()), names = new Set(js.map(j => normName(j.main.name)).filter(Boolean)), up = shoots.filter(s => names.has(normName(s.name)) && datesOf(s).some(d => d >= ds)).slice(0, 2);
+    return { rows: R.hits.map(x => x.r), answer: { jobs: askIds(js), content: (js.length === 1 ? askLine(js, q, zh) : zh ? `找到 ${js.length} 个，${left(js)}：` : `Found ${n(js.length, "", "job").replace("  ", " ")}, ${left(js)}:`)
+      + up.map(s => `\n\n📅 ${zh ? "接下来有拍摄" : "Coming up"}: [${fmtDay(datesOf(s).find(d => d >= ds))}](#/calendar/${datesOf(s).find(d => d >= ds)}) ${s.name}`).join("") } };
+  }
+  if (R.do === "drive" && drivesNamed(q).length) {
+    const d = drivesNamed(q)[0], js = unFirst(askJobs((data.rows || []).filter(r => drivesOf(r).includes(d))));
+    if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `**${dName(d)}** 有 ${js.length} 个 job，${left(js)}：` : `**${dName(d)}** has ${js.length} job${js.length === 1 ? "" : "s"}, ${left(js)}:` } };
+  }
+  if (R.do === "editor") {
+    const e = who[0] || session.name, js = unFirst(askJobs(rowsOf(year).filter(r => edsOf(r).includes(e))));
+    if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `**${e}** ${year} 年剪了 ${js.length} 个 job，${left(js)}：` : `**${e}** has ${js.length} job${js.length === 1 ? "" : "s"} in ${year}, ${left(js)}:` } };
+  }
+  if (R.do === "unbacked") {
+    const d = drivesNamed(q)[0], js = askJobs(rowsOf(d ? (d.match(/20\d\d/) || [year])[0] : year).filter(unbacked)).filter(j => (!who.length || j.rows.some(r => edsOf(r).some(e => who.includes(e)))) && (!d || j.rows.some(r => drivesOf(r).includes(d)))).sort((a, b) => byDate(a.main, b.main));
+    const of = [who.join(", "), d && dName(d)].filter(Boolean).join(", ");
+    if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `${of ? of + "：" : year + " 年"}还有 ${js.length} 个没备份：` : `${js.length} job${js.length === 1 ? "" : "s"} not backed up${of ? " (" + of + ")" : " in " + year}:` } };
+  }
+  if (R.do) return { rows: [], answer: { content: localM(q, R.do) } };
+  return { rows: R.hits.map(x => x.r), cards: R.cards, bare: R.bare, before };
+}
+// one job in a sentence: the thing asked about comes first
+function askLine(js, q, zh) {
+  if (js.length > 1) return js.map(j => `- **${splitJob(j.main).title}**: ${askLine([j], q, zh).replace(/^\*\*.*?\*\*[：:]? ?/, "")}`).join("\n");
+  const j = js[0], r = j.main, ds = [...new Set(j.rows.flatMap(drivesOf))].map(dName).join(", "), es = [...new Set(j.rows.flatMap(edsOf))].join(", "), miss = ["video", "photo"].filter(k => j[k] && selfUnbacked(j[k])), part = j.video && j.photo && miss.length === 1;
+  const F = { drive: ds ? (zh ? `在 **${ds}**` : `on **${ds}**`) : zh ? "还没写硬盘" : "no drive yet", ed: es ? (zh ? `${es} 剪` : `edited by ${es}`) : zh ? "还没写谁剪" : "no editor yet",
+    up: !j.un ? (zh ? "已备份 ✓" : "backed up ✓") : part ? (zh ? `**${miss[0] === "photo" ? "Photo" : "Video"} 还没备份**` : `**${miss[0]} not backed up**`) : zh ? "**还没备份**" : "**not backed up yet**", when: whenOf(r).when };
+  const k = /谁|who|siapa|edit|剪/i.test(q) ? "ed" : /几时|什么时候|几号|日期|when|date|bila/i.test(q) ? "when" : /备份|back/i.test(q) ? "up" : "drive";
+  return `**${splitJob(r).title}**${zh ? "：" : ": "}` + [k, ...["drive", "ed", "up", "when"].filter(x => x !== k)].map(x => F[x]).filter(Boolean).join(zh ? "，" : ", ") + (zh ? "。" : ".");
+}
+// the cards under an answer: always today's data (a job backed up since then shows as backed up)
+const ASK_SHOW = 4;
+function askCards(ids) {
+  const by = new Map((data.rows || []).map(r => [r.id, r])), js = askJobs(ids.map(id => by.get(id)).filter(Boolean)), box = document.createElement("div"); if (!js.length) return null;
+  box.className = "mj-list"; let shown = 0;
+  const more = document.createElement("button"); more.type = "button"; more.className = "btn ghost mj-more";
+  const add = n => { js.slice(shown, shown + n).forEach((j, i) => { const t = document.createElement("div"); t.innerHTML = askCard(j, i); more.before(t.firstElementChild); }); shown = Math.min(js.length, shown + n);
+    const l = js.length - shown; more.hidden = !l; more.textContent = `Show ${Math.min(l, 20)} more${l > 20 ? " of " + l : ""}`; };
+  box.append(more); add(js.length === ASK_SHOW + 1 ? ASK_SHOW + 1 : ASK_SHOW); more.onclick = () => { fx("open"); add(20); };
+  return box;
+}
+function askCard(j, i) {
+  const r = j.main, w = whenOf(r), ds = [...new Set(j.rows.flatMap(drivesOf))], es = [...new Set(j.rows.flatMap(edsOf))], links = jobLinks(j);
+  const st = k => j[k] ? `<span class="mt ${selfUnbacked(j[k]) ? "no" : "ok"}">${k === "video" ? "Video" : "Photo"}${selfUnbacked(j[k]) ? "" : " ✓"}</span>` : "";
+  const cell = (k, v) => `<span class="mj-c"><small>${k}</small><b>${v}</b></span>`;
+  return `<article class="mj${j.un ? " un" : ""}" data-mj="${esc(r.id)}" tabindex="0" role="link" aria-label="${esc(splitJob(r).title)}" style="--i:${i}">
+    <header><b>${esc(splitJob(r).title)}</b><em>${j.un ? "Not backed up" : "Backed up"}</em></header>
+    <div class="mj-g">${cell("Date", esc(w.when || r.year || "-"))}${cell("Drive", ds.map(d => `<a href="#/drive/${encodeURIComponent(d)}">${esc(dName(d))}</a>`).join(", ") || "-")}${cell("Editor", es.map(e => team.includes(e) ? `<a href="#/editor/${encodeURIComponent(e)}">${esc(e)}</a>` : esc(e)).join(", ") || "-")}</div>
+    ${w.parts.length > 1 ? `<ul class="mj-d">${w.parts.slice(0, 4).map(p => `<li>${esc(fmtPart(p))}</li>`).join("")}${w.parts.length > 4 ? `<li>+ ${w.parts.length - 4} more</li>` : ""}</ul>` : w.place ? `<p class="mj-n">${esc(w.place)}</p>` : ""}${r.notes ? `<p class="mj-n">${esc(String(r.notes).slice(0, 140))}</p>` : ""}
+    <footer><span class="mj-m">${st("video")}${st("photo")}</span>${links.slice(0, 3).map(l => linkA(l, "bk-link")).join("")}${j.un ? `<button type="button" class="btn sm" data-job-edit="${esc(r.id)}">Back up</button>` : ""}</footer></article>`;
+}
+const mjOpen = el => { location.hash = "#/job/" + encodeURIComponent(el.dataset.mj); if (innerWidth < 900) closeM(); };
+$("chat").addEventListener("click", e => { const c = e.target.closest(".mj"); if (!c) return; if (e.target.closest("a[href^='#']")) { if (innerWidth < 900) closeM(); return; } if (!e.target.closest("a, button")) mjOpen(c); });
+$("chat").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("mj")) { e.preventDefault(); mjOpen(e.target); } });
 // what each of M's skills is called when M offers its guesses
 const TEACH = { unbacked: ["没备份的", "What isn't backed up"], shoots: ["看拍摄", "Shoots"], find: ["找 job", "Find a job"], add: ["加拍摄", "Add a shoot"],
   drive: ["硬盘里有什么", "What's on a drive"], editor: ["某人的 job", "Someone's jobs"], count: ["统计", "A summary"], go: ["打开页面", "Open a page"],
@@ -3412,6 +3501,7 @@ function fillBot(d, m, i, live) {
         all.remove(); };
       box.appendChild(all); }
   }
+  if (m.jobs && !live) { const c = askCards(m.jobs); if (c) box.appendChild(c); }
   if (m.error) { const b = document.createElement("div"); b.className = "actions"; b.style.justifyContent = "flex-start"; b.innerHTML = '<a class="btn ghost" href="#/settings">AI settings</a><button type="button" class="btn ghost">+ Shoot by hand</button>';
     b.children[1].onclick = () => openShoot({ dates: ymd(new Date()) }); box.appendChild(b); }
 }
@@ -3420,6 +3510,7 @@ async function ask(text) {
   if (rec) { const r = rec; rec = null; r.onend = null; r.abort(); $("micBtn").classList.remove("on"); }
   if (streaming) return;
   $("hits").hidden = true;
+  const lastBot = cur && cur.msgs[cur.msgs.length - 1], plan = askPlan(text, lastBot && lastBot.jobs);
   if (!cur) { cur = { id: uid(), title: text.slice(0, 60), at: Date.now(), msgs: [] }; chats.unshift(cur); }
   cur.at = Date.now(); chats = [cur, ...chats.filter(c => c !== cur)];
   cur.msgs.push({ role: "user", content: text });
@@ -3427,6 +3518,9 @@ async function ask(text) {
   $("empty").hidden = true;
   addMsg(cur.msgs[cur.msgs.length - 2]);
   const i = cur.msgs.length - 1, d = addMsg(bot, i); fillBot(d, bot, i, true); scrollEnd();
+  if (plan.answer) {   // the studio's own data has the whole answer: no waiting, nothing made up
+    Object.assign(bot, plan.answer, { local: true }); fillBot(d, bot, i, false); mood("happy"); saveChats(); drawChats(); scrollEnd(); return;
+  }
   mood("think"); setSending(true);
   const ctl = new AbortController(); streaming = ctl;
   try {
@@ -3434,14 +3528,14 @@ async function ask(text) {
     if (navigator.onLine === false || (session && session.offline)) throw Object.assign(new Error("offline"), { local: true });
     // a pasted schedule: M reads it here at once (no AI needed, same cards)
     if ((text.split(/\n/).filter(l => l.trim()).length >= 3 && scheduleOf(text).length >= 2) || (text.length < 40 && /重复|duplicate/i.test(text))) throw Object.assign(new Error("schedule"), { mOnly: true });
-    await callModel([{ role: "system", content: aiSystem(text) }, ...history], t => {
+    await callModel([{ role: "system", content: aiSystem(text, [...plan.rows, ...(plan.before || [])], plan.cards) }, ...history], t => {
       bot.content = t; fillBot(d, bot, i, true);
       const th = $("thread"); if (th.scrollHeight - th.scrollTop - th.clientHeight < 160) th.scrollTop = th.scrollHeight;
     }, ctl.signal);
     // a long schedule can run past the reply limit and stop inside a block: ask for the rest (up to 3 more times)
     for (let n = 0; n < 3 && /```(?:shoot|json)(?![\s\S]*```)/.test(bot.content.replace(/```(?:shoot|json)[\s\S]*?```/g, "")); n++) {
       const cut = bot.content.lastIndexOf("```"), head = bot.content.slice(0, cut);
-      await callModel([{ role: "system", content: aiSystem(text) }, ...history, { role: "assistant", content: head },
+      await callModel([{ role: "system", content: aiSystem(text, [...plan.rows, ...(plan.before || [])], plan.cards) }, ...history, { role: "assistant", content: head },
         { role: "user", content: "Your reply was cut off. Continue with the remaining shoots only: the shoot blocks, nothing else, starting from the one that was cut." }], t => {
         bot.content = head.trimEnd() + "\n" + t; fillBot(d, bot, i, true);
       }, ctl.signal);
@@ -3456,6 +3550,7 @@ async function ask(text) {
     }
   }
   streaming = null; setSending(false);
+  if (plan.cards && !bot.error && !/```shoot/.test(bot.content)) bot.jobs = askIds(askJobs(plan.rows));
   fillBot(d, bot, i, false); saveChats(); drawChats(); scrollEnd();
 }
 function setSending(on) { $("sendBtn").classList.toggle("stop", on); $("sendBtn").setAttribute("aria-label", on ? "Stop" : "Send"); }
