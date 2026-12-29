@@ -1543,23 +1543,35 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
   border-radius: 3px 3px 7px 7px; background: var(--b); color: #fff; border: 1px solid var(--l); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 22px 50px -14px rgba(0, 0, 0, .8), 0 4px 12px rgba(0, 0, 0, .35); text-align: left; bottom: calc(7vh + 20px + env(safe-area-inset-bottom, 0px)) }
 :root.ui1 .toast[hidden] { display: none }
 :root.ui1 .toast.ok { --k: var(--ok); --ki: #06210f } :root.ui1 .toast:is(.err, .cut) { --k: var(--danger); --ki: #2a0606 }
-:root.ui1 .toast.in { animation: v1SubIn .38s var(--spring) both }
-@keyframes v1SubIn { from { opacity: 0; transform: translate(-50%, 26px) } to { opacity: 1; transform: translate(-50%, 0) } }
+:root.ui1 .toast.in { animation: tbIn .72s both } :root.ui1 .toast.in.next { animation: tbKnock .72s both } :root.ui1 .toast.out { animation: tbOut .3s cubic-bezier(.5, 0, .9, .5) both; pointer-events: none }
+@keyframes tbIn { 0% { opacity: 0; transform: translate(var(--tx, -50%), 44px) rotate(-7deg); animation-timing-function: cubic-bezier(.2, .8, .3, 1) } 22% { opacity: 1 } 42% { transform: translate(var(--tx, -50%), -3px) rotate(1.2deg) } 54% { transform: translate(var(--tx, -50%), 0) rotate(0) } 60% { transform: translate(var(--tx, -50%), 4px) rotate(.9deg) } 74% { transform: translate(var(--tx, -50%), -1px) rotate(-.4deg) } 100% { opacity: 1; transform: translate(var(--tx, -50%), 0) } }
+@keyframes tbKnock { 0%, 54% { transform: translate(var(--tx, -50%), 0) } 60% { transform: translate(var(--tx, -50%), 4px) rotate(.9deg) } 74% { transform: translate(var(--tx, -50%), -1px) rotate(-.4deg) } 100% { transform: translate(var(--tx, -50%), 0) } }
+@keyframes tbOut { from { transform: translate(var(--tx, -50%), 0) } to { opacity: 0; transform: translate(var(--tx, -50%), 46px) rotate(5deg) } }
+/* in the sidebar: as wide as it is, and a button goes under the words */
+:root.ui1 .toast.aside { --tx: 0px; transform: none; min-width: 0; max-width: none }
+.toast.aside .tb-body { flex-wrap: wrap } :root.ui1 .toast.aside .v1-sub { flex: 1 1 calc(100% - 40px); font-size: 14px }
+.toast.aside .toast-act { order: 3; flex: 1 1 100% !important; margin: 0 5px 2px 0 !important }
 .tb-clap { position: relative; display: block; height: 9px }
 .tb-clap i { position: absolute; left: -1px; right: -1px; height: 9px; border: 1px solid #0c0c0e; box-sizing: border-box; background: repeating-linear-gradient(115deg, #f4f2ec 0 12px, #141417 12px 24px) }
 .tb-lo { top: 0; background: repeating-linear-gradient(65deg, #f4f2ec 0 12px, #141417 12px 24px) !important }
 .tb-up { bottom: 100%; border-radius: 4px 4px 0 0; transform-origin: 5px 100% }
 .tb-clap::after { content: ""; position: absolute; left: 3px; top: -3px; width: 5px; height: 5px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 1.5px #0c0c0e }
-.toast.in .tb-up { animation: tbClap .62s both }
-@keyframes tbClap { 0%, 42% { transform: rotate(-17deg); animation-timing-function: cubic-bezier(.7, 0, 1, .6) } 62% { transform: rotate(0); animation-timing-function: ease-out } 76% { transform: rotate(-2.6deg); animation-timing-function: ease-in } 90%, 100% { transform: rotate(0) } }
+.toast.in .tb-up { animation: tbClap .72s both } .toast.out .tb-up { animation: tbOpen .2s ease-out both }
+@keyframes tbOpen { to { transform: rotate(-20deg) } }
+@keyframes tbClap { 0%, 38% { transform: rotate(-19deg); animation-timing-function: cubic-bezier(.7, 0, 1, .6) } 55% { transform: rotate(0); animation-timing-function: ease-out } 68% { transform: rotate(-3deg); animation-timing-function: ease-in } 80%, 100% { transform: rotate(0) } }
+.tb-dust { position: absolute; top: 0; width: var(--z); height: var(--z); border-radius: 50%; background: #f4f2ec; opacity: 0; pointer-events: none } .toast.in .tb-dust { animation: tbDust .55s ease-out .39s both }
+:root.ui1:not([data-theme="dark"]) .tb-dust { background: #77736a }
+@keyframes tbDust { 0% { opacity: 0; transform: none } 12% { opacity: .95 } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.5) } }
+.tb-n { display: inline-block } .toast.in .tb-n { animation: tbNum .3s var(--spring) .4s both } @keyframes tbNum { from { opacity: 0; transform: translateY(-9px) } }
+:root.ui1 .toast.in .v1-ti { animation: tbStamp .28s cubic-bezier(.3, 0, .2, 1) .42s both } @keyframes tbStamp { from { opacity: 0; transform: scale(1.7) rotate(-6deg) } }
 .tb-head { display: flex; align-items: center; gap: 5px; padding: 0 0 0 10px; height: 19px; border-bottom: 1px solid var(--l); font-size: 10px; white-space: nowrap }
 .tb-head b { font-size: 8px; font-weight: 700; letter-spacing: .12em; opacity: .55 }
-.tb-head .tb-v { font-weight: 700; margin-right: 8px; overflow: hidden; text-overflow: ellipsis }
+.tb-head .tb-v { min-width: 0; font-weight: 700; margin-right: 8px; overflow: hidden; text-overflow: ellipsis }
 :root.ui1 .toast .v1-ti { flex: none; align-self: stretch; display: grid; place-items: center; width: auto; height: auto; margin-left: auto; padding: 0 9px; border-radius: 0; background: var(--k); color: var(--ki); font-size: 9px; font-weight: 800; letter-spacing: .12em }
 .tb-body { display: flex; align-items: center; gap: 8px; padding: 7px 5px 9px 10px }
 :root.ui1 .toast .v1-sub { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; line-height: 1.32; overflow-wrap: anywhere }
-:root.ui1 .toast.in .v1-sub { animation: tbInk .22s ease-out .36s both }
-@keyframes tbInk { from { opacity: 0; transform: translateY(4px) } }
+:root.ui1 .toast.in .v1-sub { animation: tbInk .42s cubic-bezier(.3, 0, .3, 1) .44s both }
+@keyframes tbInk { from { clip-path: inset(-10% 100% -10% 0) } to { clip-path: inset(-10% 0 -10% 0) } }   /* written from left to right */
 :root.ui1 .toast .v1-tl { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; margin: 0; border-radius: 0 0 0 7px; background: var(--k); opacity: 1 }
 :root.ui1 .toast.hold .v1-tl { animation-play-state: paused }
 :root.ui1 .toast-act { flex: none; margin: 0; padding: 5px 12px; font-size: 13px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); border: 0; cursor: pointer }

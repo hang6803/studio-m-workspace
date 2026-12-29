@@ -418,16 +418,21 @@ function toast(text, label, fn, keep) {
   if (label && !keep) { if (!on.keep && !on.label && seen < 3000) TOASTS.unshift(on); toastShow(m); return; }   // one with a button (Undo) can't wait: the one it covers comes back after
   TOASTS.splice(TOASTS.filter(x => !x.keep).length, 0, m); clearTimeout(toast.t); toast.t = setTimeout(toastNext, on.keep ? 0 : Math.max(0, 3000 - seen));
 }
-function toastNext() { clearTimeout(toast.t); const m = TOASTS.shift(); if (m) toastShow(m); else { toast.on = null; $("toast").hidden = true; } }
+function toastNext() { clearTimeout(toast.t); const m = TOASTS.shift(); if (m) toastShow(m); else {
+  toast.on = null; const t = $("toast"); if (STILL || t.hidden) { t.hidden = true; return; }
+  t.classList.remove("in", "next"); t.classList.add("out"); clearTimeout(toast.out); toast.out = setTimeout(() => { t.hidden = true; t.classList.remove("out"); }, 300);   // the stick opens and the board drops away
+} }
 function toastShow(m) {
   const { text, label, fn, keep } = m, t = $("toast"), sound = /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text);
   const kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|didn't (save|delete)|offline/i.test(text) ? "err" : / rejected$| removed$/.test(text) ? "cut" : sound || /approved|^(New PIN|Marked|PIN reset|Removed|List copied)| on$/.test(text) ? "ok" : "info";
+  clearTimeout(toast.out); const more = !t.hidden && !t.classList.contains("out");   // one after another: the board stays, only the stick claps again
   t.textContent = ""; t.className = "toast " + kind; toast.on = m; toast.at = performance.now();
   // a clapperboard: the stick is up as it comes in, and claps shut
   const el = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const clap = el("span", "tb-clap"); clap.setAttribute("aria-hidden", "true"); clap.append(el("i", "tb-up"), el("i", "tb-lo"));
+  for (let k = 0; k < 9; k++) { const c = el("u", "tb-dust"), a = Math.random(); c.style.cssText = `left:${12 + k * 10.5}%;--x:${Math.round((a - .4) * 34)}px;--y:${-Math.round(10 + Math.random() * 20)}px;--z:${(1.5 + Math.random() * 2).toFixed(1)}px`; clap.append(c); }   // chalk dust
   const head = el("span", "tb-head"); head.setAttribute("aria-hidden", "true"); toast.n = (toast.n || 0) + 1;
-  head.append(el("b", "", "SCENE"), el("span", "tb-v", $("shell").hidden ? "Sign in" : route.name === "home" ? "Home" : $("topTitle").textContent || "Home"), el("b", "", "TAKE"), el("span", "tb-v", toast.n), el("span", "v1-ti", keep ? "NEW" : { ok: "GOOD ✓", err: "ERROR", cut: "CUT", info: "CUE" }[kind]));
+  head.append(el("b", "", "SCENE"), el("span", "tb-v", $("shell").hidden ? "Sign in" : route.name === "home" ? "Home" : $("topTitle").textContent || "Home"), el("b", "", "TAKE"), el("span", "tb-v tb-n", toast.n), el("span", "v1-ti", keep ? "NEW" : { ok: "GOOD ✓", err: "ERROR", cut: "CUT", info: "CUE" }[kind]));
   const s = el("span", "v1-sub", text), body = el("span", "tb-body"); body.append(s); t.append(clap, head, body);
   V1.letterbox(kind === "cut" ? "info" : kind);
   if (kind === "ok" && sound) fx("ok");
@@ -436,8 +441,18 @@ function toastShow(m) {
   if (/^(Couldn't|Can't|Failed|Error|No connection)|failed|not saved/i.test(text)) fx("err");
   const ms = label ? 12000 : clamp(3500 + text.length * 70, 5000, 10000) + (kind === "err" ? 2000 : 0);
   if (!keep) { const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", ms / 1000 + "s"); t.append(ln); }
-  t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.left = ms; toast.from = performance.now(); if (!keep) toast.t = setTimeout(toastNext, ms);
+  t.hidden = false; toastPlace(); t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); t.classList.toggle("next", more); clearTimeout(toast.t); toast.left = ms; toast.from = performance.now(); if (!keep) toast.t = setTimeout(toastNext, ms);
 }
+// It stands in the empty part of the sidebar, under the editors, where it covers nothing. No sidebar (a phone) or no room left
+// there (a small window, a long list): at the bottom in the middle.
+function toastPlace() {
+  const t = $("toast"), side = $("side"), a = side.getBoundingClientRect(), last = $("sideEds").lastElementChild; t.classList.remove("aside"); t.style.left = t.style.bottom = t.style.width = "";
+  if (t.hidden || a.width < 180 || !last) return;
+  const foot = side.querySelector(".side-me").getBoundingClientRect().top; t.classList.add("aside");
+  t.style.left = Math.round(a.left + 12) + "px"; t.style.width = Math.round(a.width - 24) + "px"; t.style.bottom = Math.round(innerHeight - foot + 10) + "px";
+  if (foot - 10 - t.offsetHeight - 9 < last.getBoundingClientRect().bottom + 4) { t.classList.remove("aside"); t.style.left = t.style.bottom = t.style.width = ""; }
+}
+addEventListener("resize", toastPlace);
 $("toast").addEventListener("click", toastNext);
 $("toast").addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || !toast.on || toast.on.keep || $("toast").classList.contains("hold")) return;   // move, not enter: the next message can come up under a pointer that is already there
   clearTimeout(toast.t); toast.left -= performance.now() - toast.from; $("toast").classList.add("hold"); });
