@@ -406,17 +406,42 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
 const crewOf = s => String(s.crew || "").split(",").map(x => x.trim()).filter(Boolean);
-function toast(text, label, fn) {
-  const t = $("toast"), kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|offline/i.test(text) ? "err" : /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text) ? "ok" : "info";
-  t.textContent = ""; t.className = "toast " + kind;
-  const i = document.createElement("span"); i.className = "v1-ti " + kind; i.setAttribute("aria-hidden", "true"); i.textContent = { ok: "TAKE ✓", err: "NO SIGNAL", info: "CUE" }[kind];
-  const s = document.createElement("span"); s.className = "v1-sub"; s.textContent = text; s.style.setProperty("--n", Math.min(60, text.length)); t.append(i, s);
-  V1.letterbox(kind);
-  const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", (label ? 10 : 2.4) + "s"); t.append(ln);
-  if (kind === "ok") fx("ok");
-  if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
+// A message on a clapperboard at the bottom: it stays as long as it takes to read, waits while the pointer is on it, and closes with a
+// click. One that comes while another has only just appeared waits its turn, so none is lost. keep: stays until it is answered.
+const TOASTS = [];
+function toast(text, label, fn, keep) {
+  const m = { text: String(text == null ? "" : text), label, fn, keep }, on = toast.on;
+  if (on && on.text === m.text && on.label === m.label) { TOASTS.length = 0; toastShow(m); return; }
+  if (!on) { toastShow(m); return; }
+  if (on.keep && !TOASTS.includes(on)) TOASTS.push(on);   // back again after this one
+  const seen = performance.now() - toast.at;
+  if (label && !keep) { if (!on.keep && !on.label && seen < 3000) TOASTS.unshift(on); toastShow(m); return; }   // one with a button (Undo) can't wait: the one it covers comes back after
+  TOASTS.splice(TOASTS.filter(x => !x.keep).length, 0, m); clearTimeout(toast.t); toast.t = setTimeout(toastNext, on.keep ? 0 : Math.max(0, 3000 - seen));
+}
+function toastNext() { clearTimeout(toast.t); const m = TOASTS.shift(); if (m) toastShow(m); else { toast.on = null; $("toast").hidden = true; } }
+function toastShow(m) {
+  const { text, label, fn, keep } = m, t = $("toast"), sound = /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text);
+  const kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|didn't (save|delete)|offline/i.test(text) ? "err" : / rejected$| removed$/.test(text) ? "cut" : sound || /approved|^(New PIN|Marked|PIN reset|Removed|List copied)| on$/.test(text) ? "ok" : "info";
+  t.textContent = ""; t.className = "toast " + kind; toast.on = m; toast.at = performance.now();
+  // a clapperboard: the stick is up as it comes in, and claps shut
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const clap = el("span", "tb-clap"); clap.setAttribute("aria-hidden", "true"); clap.append(el("i", "tb-up"), el("i", "tb-lo"));
+  const head = el("span", "tb-head"); head.setAttribute("aria-hidden", "true"); toast.n = (toast.n || 0) + 1;
+  head.append(el("b", "", "SCENE"), el("span", "tb-v", $("shell").hidden ? "Sign in" : route.name === "home" ? "Home" : $("topTitle").textContent || "Home"), el("b", "", "TAKE"), el("span", "tb-v", toast.n), el("span", "v1-ti", keep ? "NEW" : { ok: "GOOD ✓", err: "ERROR", cut: "CUT", info: "CUE" }[kind]));
+  const s = el("span", "v1-sub", text), body = el("span", "tb-body"); body.append(s); t.append(clap, head, body);
+  V1.letterbox(kind === "cut" ? "info" : kind);
+  if (kind === "ok" && sound) fx("ok");
+  if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = e => { e.stopPropagation(); toastNext(); fn(); }; body.append(b); }
+  const x = document.createElement("button"); x.type = "button"; x.className = "toast-x"; x.setAttribute("aria-label", "Close"); x.textContent = "×"; body.append(x);
   if (/^(Couldn't|Can't|Failed|Error|No connection)|failed|not saved/i.test(text)) fx("err");
-  t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, label ? 10000 : 2400); }
+  const ms = label ? 12000 : clamp(3500 + text.length * 70, 5000, 10000) + (kind === "err" ? 2000 : 0);
+  if (!keep) { const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", ms / 1000 + "s"); t.append(ln); }
+  t.hidden = false; t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); clearTimeout(toast.t); toast.left = ms; toast.from = performance.now(); if (!keep) toast.t = setTimeout(toastNext, ms);
+}
+$("toast").addEventListener("click", toastNext);
+$("toast").addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || !toast.on || toast.on.keep || $("toast").classList.contains("hold")) return;   // move, not enter: the next message can come up under a pointer that is already there
+  clearTimeout(toast.t); toast.left -= performance.now() - toast.from; $("toast").classList.add("hold"); });
+$("toast").addEventListener("pointerleave", () => { if (!$("toast").classList.contains("hold")) return; $("toast").classList.remove("hold"); if (!toast.on || toast.on.keep) return; clearTimeout(toast.t); toast.from = performance.now(); toast.left = Math.max(toast.left, 1500); toast.t = setTimeout(toastNext, toast.left); });
 function range(from, to) {   // every day from..to (max 31), as YYYY-MM-DD
   const a = parseYmd(from), b = parseYmd(to || from); if (!a || !b || b < a) return a ? [from] : [];
   const out = []; for (const d = new Date(a); d <= b && out.length < 31; d.setDate(d.getDate() + 1)) out.push(ymd(d));
@@ -929,7 +954,7 @@ function unlock() {
   route = parse(location.hash); drawAll(); render(true);
   if (session.fast) { loaded(); takeShare(); festAfterData(); }
   else refresh().then(() => { loaded(); takeShare(); });   // festivals / birthdays start once the first refresh brings the birthdays (festAfterData)
-  if (updFound) setTimeout(() => { if (updFound && !$("shell").hidden) toast(`M Workspace ${updFound.version} is ready`, "Update", updInstall); }, 1200);
+  if (updFound) setTimeout(() => { if (updFound && !$("shell").hidden) toast(`M Workspace ${updFound.version} is ready`, "Update", updInstall, true); }, 1200);
 }
 // the 3D graph is made the first time a computer-sized Home needs it; on a phone Home is Ask M and the graph is never built
 function makeGraph() {
@@ -3695,19 +3720,21 @@ const seasonArt = {
   shade(x, c) { const g = x.createLinearGradient(-.35, -.4, .35, .45); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); return g; }
 };
 const SEASON = {
-  newyear: { n: 38, size: [10, 20], fall: [30, 62], sway: 30, sky: () => startFireworks(), art: [["strip", ["#ffe08a", "#f2b01e"]], ["strip", ["#ffa552", "#f0701a"]], ["dot", ["#ff8fa0", "#e23b57"]], ["strip", ["#8fdcff", "#2f9fe0"]], ["curl", ["#ffd166", "#f08a1e"]], ["dot", ["#a8efad", "#3fae5a"]], ["strip", ["#d9b8ff", "#8f5be0"]], ["curl", ["#ff8fa0", "#d93a55"]]] },
-  spring: { n: 15, size: [9, 17], fall: [20, 40], sway: 26, art: [["petal", ["#ffe3ec", "#f7a8c0"]], ["petal", ["#ffd0de", "#ee8fae"]], ["petal", ["#fff4f7", "#f9c2d2"]]], light: [["petal", ["#ffc3d5", "#ea7a9f"]], ["petal", ["#ffb0c8", "#dd6690"]], ["petal", ["#ffd3e0", "#f090ae"]]] },
-  summer: { n: 11, size: [13, 24], fall: [22, 42], sway: 34, art: [["leaf", ["#b4dc6c", "#5c9a34"]], ["leaf", ["#8fcb5a", "#3f8238"]], ["leaf", ["#d6e88a", "#7fae3c"]]] },
-  autumn: { n: 13, size: [15, 30], fall: [26, 50], sway: 40, art: [["maple", ["#ff9a3c", "#c8481c"]], ["maple", ["#f2603a", "#a42a1c"]], ["leaf", ["#f3b64a", "#b0691e"]], ["maple", ["#ffc24d", "#d97a1c"]], ["leaf", ["#d98a4a", "#8a4a22"]]] },
-  winter: { n: 52, size: [4, 13], fall: [20, 54], sway: 14, art: [["snow", ["#ffffff"]]], light: [["snow", ["#9db7d3"]]] }   // light: white and pale pink can't be seen on the light theme
+  newyear: { n: 22, size: [10, 20], fall: [30, 62], sway: 30, sky: () => startFireworks(), art: [["strip", ["#ffe08a", "#f2b01e"]], ["strip", ["#ffa552", "#f0701a"]], ["dot", ["#ff8fa0", "#e23b57"]], ["strip", ["#8fdcff", "#2f9fe0"]], ["curl", ["#ffd166", "#f08a1e"]], ["dot", ["#a8efad", "#3fae5a"]], ["strip", ["#d9b8ff", "#8f5be0"]], ["curl", ["#ff8fa0", "#d93a55"]]] },
+  spring: { n: 12, size: [9, 17], fall: [20, 40], sway: 26, art: [["petal", ["#ffe3ec", "#f7a8c0"]], ["petal", ["#ffd0de", "#ee8fae"]], ["petal", ["#fff4f7", "#f9c2d2"]]], light: [["petal", ["#ffc3d5", "#ea7a9f"]], ["petal", ["#ffb0c8", "#dd6690"]], ["petal", ["#ffd3e0", "#f090ae"]]] },
+  summer: { n: 9, size: [13, 24], fall: [22, 42], sway: 34, art: [["leaf", ["#b4dc6c", "#5c9a34"]], ["leaf", ["#8fcb5a", "#3f8238"]], ["leaf", ["#d6e88a", "#7fae3c"]]] },
+  autumn: { n: 11, size: [15, 30], fall: [26, 50], sway: 40, art: [["maple", ["#ff9a3c", "#c8481c"]], ["maple", ["#f2603a", "#a42a1c"]], ["leaf", ["#f3b64a", "#b0691e"]], ["maple", ["#ffc24d", "#d97a1c"]], ["leaf", ["#d98a4a", "#8a4a22"]]] },
+  winter: { n: 34, size: [4, 13], fall: [20, 54], sway: 14, art: [["snow", ["#ffffff"]]], light: [["snow", ["#9db7d3"]]] }   // light: white and pale pink can't be seen on the light theme
 };
-const LEDGES = ".side, .v1-tile, .monitor, .cal-box, .day, .bk-hero, .bk-rows, .drive-card, .tm, .view .card, .tabs";
+const LEDGES = ".side, .v1-tile, .monitor, .cal-box, .day, .bk-hero, .bk-rows, .drive-card, .tm, .view .card";   // not the phone's tab bar: the list runs right down to it
 function startSeason(name) {
   const K = SEASON[name]; if (!K || STILL) return () => {};
   const root = document.documentElement, snowy = name === "winter", PX = 64, R = 40, COL = 4, rnd = (a, b) => a + Math.random() * (b - a), clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   const skyStop = K.sky ? K.sky() : () => {};   // the fireworks go behind the confetti
   const layer = () => { const c = document.createElement("canvas"); c.className = "season"; c.dataset.season = name; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); return c; };
   const pcv = layer(), pg = pcv.getContext("2d"), cv = layer(), g = cv.getContext("2d");   // what has settled (drawn only when it changes), and what is in the air
+  // it falls in front of the top of the page only (the title, the year strip, the search, the tabs) and is gone where the lists begin
+  const low = () => Math.min(H * .36, 320), fade = y => { const k = clampN((y / low() - .5) / .5, 0, 1); return 1 - k * k * (3 - 2 * k); };
   let W = 0, H = 0, d = 1, list = [], fly = [], pics = [], ledges = [], raf = 0, last = 0, tick = 0, alive = true, dark = null, dirty = true, hold = 0, was = [], ptr = null;
   const piles = new Map();   // page + place -> what lies there, so it is still there when you come back to the page
   const away = () => document.hidden || root.classList.contains("away") || root.classList.contains("cele-open");
@@ -3716,24 +3743,24 @@ function startSeason(name) {
     pics = (!dark && K.light || K.art).map(([shape, c]) => { const o = document.createElement("canvas"); o.width = o.height = PX; const x = o.getContext("2d"); x.translate(PX / 2, PX / 2); x.scale(PX * .94, PX * .94); seasonArt[shape](x, c); return o; });
   }
   const born = fresh => { const z = Math.random(), s = K.size[0] + (K.size[1] - K.size[0]) * z * z;   // most are small and far, a few near
-    return { i: Math.random() * 60 | 0, s, x: rnd(-.05, 1.05) * W, y: fresh ? rnd(-.1, .9) * H : -s - rnd(0, 60), vy: K.fall[0] + (K.fall[1] - K.fall[0]) * (.3 * Math.random() + .7 * z), o: .4 + .45 * z, bx: 0,
+    return { i: Math.random() * 60 | 0, s, x: rnd(-.05, 1.05) * W, y: fresh ? rnd(-.2, 1) * low() : -s - rnd(0, 60), vy: K.fall[0] + (K.fall[1] - K.fall[0]) * (.3 * Math.random() + .7 * z), o: .4 + .45 * z, bx: 0,
       a: rnd(0, 6.28), va: rnd(-.7, .7), t: rnd(0, 6.28), vt: rnd(.7, 1.5), f: rnd(0, 6.28), vf: rnd(.8, 1.9) }; };
 
-  // ---- where it can settle: the top edge of the cards on this page, and the bottom of the window (on a phone, the tab bar)
+  // ---- where it can settle: the top edge of the cards on this page, and the bottom of the window (not on a phone: the tab bar is there)
   function measure() {
-    const view = $("views").getBoundingClientRect(), out = []; let n = 0, floor = true;
+    const view = $("views").getBoundingClientRect(), out = [], floor = !$("tabs").offsetWidth; let n = 0;
     document.querySelectorAll(LEDGES).forEach(e => {
-      const key = e.id === "side" || e.id === "tabs" ? e.id : location.hash + ":" + n++, r = e.getBoundingClientRect(); if (r.width < 120 || r.height < 20) return;
-      const inPage = e.id !== "side" && e.id !== "tabs"; if (e.id === "tabs") floor = false;
-      if (inPage && (r.top < view.top + 4 || r.top > view.bottom - 6)) return;   // scrolled out of sight
-      out.push({ key, x: Math.round(r.left) + 8, y: Math.round(r.top) + 1, w: Math.round(r.width) - 16, max: inPage ? 9 : 7 });
+      const key = e.id === "side" ? e.id : location.hash + ":" + n++, r = e.getBoundingClientRect(); if (r.width < 120 || r.height < 20) return;
+      const inPage = e.id !== "side";
+      if (inPage && (r.top < view.top + 4 || r.top > view.bottom - 6 || r.top > low() + 40)) return;   // scrolled out of sight, or down where the lists are
+      out.push({ key, x: Math.round(r.left) + 8, y: Math.round(r.top) + 1, w: Math.round(r.width) - 16, max: inPage ? 9 : 7, o: inPage ? Math.min(1, (low() + 40 - r.top) / 70) : 1 });
     });
-    if (floor) out.push({ key: "floor", x: 0, y: H, w: W, max: 24, floor: true });
+    if (floor) out.push({ key: "floor", x: 0, y: H, w: W, max: 24, o: 1, floor: true });
     if (out.length !== ledges.length || out.some((l, i) => { const o = ledges[i]; return o.key !== l.key || o.x !== l.x || o.y !== l.y || o.w !== l.w; })) dirty = true;
     ledges = out.map(l => { const cols = Math.max(2, Math.ceil(l.w / COL) + 1); let p = piles.get(l.key); if (!p || p.cols !== cols) { p = { cols, h: new Float32Array(cols), top: Float32Array.from({ length: cols }, (_, i) => .62 + .2 * Math.sin(i * .11 + cols) + .18 * Math.sin(i * .037 + 2)), bits: [], rest: 0 }; piles.set(l.key, p); } l.p = p; return l; });
   }
   const room = l => Math.round(l.w / (l.floor ? 17 : 34));
-  const lay = (l, q, x) => l.p.bits.push({ i: q.i, s: q.s, x: clampN(x - l.x, 4, l.w - 4), up: rnd(0, l.floor ? 13 : 3), a: q.a % 6.28, sq: rnd(.45, .75), o: Math.min(.95, q.o + .2), in: q.in || 0 });
+  const lay = (l, q, x) => l.p.bits.push({ i: q.i, s: q.s, x: clampN(x - l.x, 4, l.w - 4), up: rnd(0, l.floor ? 5 : 3), a: q.a % 6.28, sq: rnd(.45, .75), o: Math.min(.95, q.o + .2), in: q.in || 0 });
   function land(q, l) {
     if (snowy) { const c = Math.round((q.x - l.x) / COL), n = 3; for (let k = -n; k <= n; k++) { const i = c + k; if (i >= 0 && i < l.p.cols) l.p.h[i] += (q.s * .22) * (1 - Math.abs(k) / (n + 1)) * Math.max(0, 1 - l.p.h[i] / (l.max * l.p.top[i])); } }
     else if (l.p.bits.length < room(l)) lay(l, q, q.x); else return false;
@@ -3751,10 +3778,10 @@ function startSeason(name) {
       if (snowy) {
         const end = i => l.floor ? 1 : Math.min(1, Math.min(i, p.cols - 1 - i) * COL / 16), Y = i => l.y - p.h[i] * Math.sqrt(end(i)), X = i => l.x + Math.min(l.w, i * COL);
         pg.beginPath(); pg.moveTo(l.x, l.y + 1); pg.lineTo(l.x, Y(0)); for (let i = 0; i < p.cols - 1; i++) pg.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2); pg.lineTo(l.x + l.w, Y(p.cols - 1)); pg.lineTo(l.x + l.w, l.y + 1); pg.closePath();
-        const gr = pg.createLinearGradient(0, l.y - l.max, 0, l.y + 1); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, dark ? "#d6e2f0" : "#b4c9e0"); pg.fillStyle = gr; pg.globalAlpha = dark ? .95 : 1; pg.fill();
-        if (!dark) { pg.strokeStyle = "#a9c0d9"; pg.lineWidth = .8; pg.globalAlpha = .7; pg.stroke(); }
+        const gr = pg.createLinearGradient(0, l.y - l.max, 0, l.y + 1); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, dark ? "#d6e2f0" : "#b4c9e0"); pg.fillStyle = gr; pg.globalAlpha = (dark ? .95 : 1) * l.o; pg.fill();
+        if (!dark) { pg.strokeStyle = "#a9c0d9"; pg.lineWidth = .8; pg.globalAlpha = .7 * l.o; pg.stroke(); }
       } else for (const b of p.bits) { const u = b.s * d, c = Math.cos(b.a), s = Math.sin(b.a);
-        pg.setTransform(c * u, s * b.sq * u, -s * u, c * b.sq * u, (l.x + b.x) * d, (l.y - b.up - b.s * b.sq * .3) * d); pg.globalAlpha = b.o * (1 - b.in); pg.drawImage(pics[b.i % pics.length], -.5, -.5, 1, 1); pg.setTransform(d, 0, 0, d, 0, 0); if (b.in > 0) { b.in = Math.max(0, b.in - .06); dirty = true; } }
+        pg.setTransform(c * u, s * b.sq * u, -s * u, c * b.sq * u, (l.x + b.x) * d, (l.y - b.up - b.s * b.sq * .3) * d); pg.globalAlpha = b.o * (1 - b.in) * l.o; pg.drawImage(pics[b.i % pics.length], -.5, -.5, 1, 1); pg.setTransform(d, 0, 0, d, 0, 0); if (b.in > 0) { b.in = Math.max(0, b.in - .06); dirty = true; } }
       pg.globalAlpha = 1; }
   }
 
@@ -3789,10 +3816,10 @@ function startSeason(name) {
     for (let i = 0; i < list.length; i++) {
       let p = list[i]; const y0 = p.y; p.t += p.vt * dt; p.a += p.va * dt; p.f += p.vf * dt; p.bx *= Math.exp(-1.8 * dt);
       const sway = Math.cos(p.t); p.sw = sway * .5; p.x += (sway * K.sway + wind + p.bx) * dt; p.y += p.vy * (1 - .35 * Math.abs(sway)) * dt;   // slower at the wide ends of a swing, as a leaf is
-      let gone = p.y > H + p.s || p.x > W + 60 || p.x < -60;
+      let gone = p.y > low() + p.s || p.x > W + 60 || p.x < -60;
       if (!gone && dt) for (const l of ledges) if (y0 < l.y - 2 && p.y >= l.y - 2 && p.x > l.x && p.x < l.x + l.w && (l.floor || Math.random() < .4)) { gone = land(p, l); break; }
       if (gone) p = list[i] = born(false);
-      put(p, p.o * (1 - .35 * p.y / H));
+      const al = p.o * fade(p.y); if (al > .02) put(p, al);
     }
     for (let i = fly.length; i--;) { const p = fly[i]; p.life -= dt / 1.3; if (p.life <= 0) { fly.splice(i, 1); continue; } p.vy += (p.snow ? 420 : 300) * dt; p.vx *= Math.exp(-1.5 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; p.f += p.vf * dt; put(p, p.o * Math.min(1, p.life * 2)); }
     g.globalAlpha = 1;
@@ -3810,48 +3837,65 @@ function startSeason(name) {
   return () => { if (!alive) return; alive = false; skyStop(); cancelAnimationFrame(raf); mo.disconnect(); on.forEach(([t, k, f, c]) => t.removeEventListener(k, f, { capture: !!c }));
     for (const c of [cv, pcv]) c.animate([{ opacity: 0 }], { duration: 500, fill: "forwards" }).onfinish = () => c.remove(); };
 }
-// New Year's Eve and New Year's Day, all day: confetti (it settles and sweeps like the leaves) and fireworks over the top half of
-// the page. A show of a dozen when it starts, then one or two every so often; between them nothing is drawn at all.
+// New Year's Eve and New Year's Day, all day: confetti (it settles and sweeps like the leaves) and fireworks. Each time you
+// come in (after the greeting, if there is one) they go off sharp in front of the page for 10 seconds; from then on they go off
+// behind it, out of focus. The far ones are drawn at a quarter of the size, so blurring them is cheap.
 function startFireworks() {
-  const root = document.documentElement, cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.className = "season"; cv.dataset.season = "fireworks"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
+  const root = document.documentElement, FAR = .25;
+  const layers = [false, true].map(far => { const cv = document.createElement("canvas"); cv.className = far ? "season back" : "season"; cv.dataset.season = far ? "fireworks-far" : "fireworks"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); return { cv, g: cv.getContext("2d"), far, d: 1, used: false }; });
   const rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0], timers = new Set();
   const away = () => document.hidden || root.classList.contains("away") || root.classList.contains("cele-open");
   const COLS = { dark: [["#ffd166", "#fff3c4"], ["#ff8a2a", "#ffd9a0"], ["#ff5d73", "#ffc2cb"], ["#5ec8ff", "#d6f1ff"], ["#8be28b", "#e2ffd9"], ["#c79bff", "#eedfff"]], light: [["#e08a00", "#f4b740"], ["#f06a10", "#ff9d4d"], ["#dc2f4b", "#f47388"], ["#1684c9", "#58b4ea"], ["#2f9a4a", "#6cc981"], ["#7d4bd0", "#ac86ec"]] };
-  let W = 0, H = 0, d = 1, raf = 0, last = 0, alive = true, rockets = [], bits = [], glow = [];
-  const size = () => { W = innerWidth; H = innerHeight; d = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); cv.width = Math.round(W * d); cv.height = Math.round(H * d); };
+  let W = 0, H = 0, raf = 0, last = 0, alive = true, want = true, soon = 0, nearTill = 0, rockets = [], bits = [], glow = [];
+  const size = () => { W = innerWidth; H = innerHeight; for (const l of layers) { l.d = l.far ? FAR : Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); l.cv.width = Math.round(W * l.d); l.cv.height = Math.round(H * l.d); } };
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) f(); }, ms); timers.add(t); };
-  function shoot() {
-    if (away()) return; const y = rnd(.12, .4) * H, up = rnd(.55, .8), x = rnd(.1, .9) * W;   // rises for `up` seconds and stops where it bursts
-    rockets.push({ x: x + rnd(-40, 40), x1: x, y: Math.min(H, y + H * .5), y1: y, t: 0, up, c: any(COLS[root.getAttribute("data-theme") === "dark" ? "dark" : "light"]), kind: any(["ball", "ball", "ring", "willow"]) });
+  function shoot(far) {
+    if (away()) return; const y = rnd(.12, far ? .5 : .4) * H, up = rnd(.55, .8), x = rnd(.1, .9) * W;   // rises for `up` seconds and stops where it bursts
+    rockets.push({ x: x + rnd(-40, 40), x1: x, y: Math.min(H, y + H * .5), y1: y, t: 0, up, c: any(COLS[root.getAttribute("data-theme") === "dark" ? "dark" : "light"]), kind: any(["ball", "ball", "ring", "willow"]), far });
     if (!raf) { last = 0; raf = requestAnimationFrame(step); }
   }
   function burst(r) {
-    const R = clamp(Math.min(W, H) * rnd(.16, .27), 70, 230), n = r.kind === "ring" ? 48 : r.kind === "willow" ? 66 : 105, tilt = rnd(.35, 1), turn = rnd(0, 6.28);
-    glow.push({ x: r.x1, y: r.y1, r: R * .9, c: r.c[0], t: 0 });
+    const R = clamp(Math.min(W, H) * rnd(.16, .27), 70, 230) * (r.far ? 1.25 : 1), n = r.kind === "ring" ? 48 : r.kind === "willow" ? 66 : 105, tilt = rnd(.35, 1), turn = rnd(0, 6.28);
+    glow.push({ x: r.x1, y: r.y1, r: R * .9, c: r.c[0], t: 0, far: r.far });
     for (let i = 0; i < n; i++) { let vx, vy; if (r.kind === "ring") { const a = i / n * 6.283, c = Math.cos(a), s = Math.sin(a) * tilt; vx = c * Math.cos(turn) - s * Math.sin(turn); vy = c * Math.sin(turn) + s * Math.cos(turn); }
       else { const z = rnd(-1, 1), a = rnd(0, 6.283), q = Math.sqrt(1 - z * z) * rnd(.86, 1); vx = Math.cos(a) * q; vy = Math.sin(a) * q; }   // a ball seen from the front, not a flat disc
       const w = r.kind === "willow", v = R * 2.9 * (r.kind !== "ring" && i % 3 === 0 ? .55 : 1);   // a smaller ball inside the big one
-      bits.push({ x: r.x1, y: r.y1, vx: vx * v, vy: vy * v, t: 0, life: w ? rnd(2, 2.7) : rnd(1.3, 1.9), c: r.c[i % 3 === 0 ? 1 : 0], w: w ? 1.6 : 2.2, fall: w ? 46 : 30, tail: w ? .5 : .24, tw: Math.random() < .35 }); }
+      bits.push({ x: r.x1, y: r.y1, vx: vx * v, vy: vy * v, t: 0, life: w ? rnd(2, 2.7) : rnd(1.3, 1.9), c: r.c[i % 3 === 0 ? 1 : 0], w: w ? 1.6 : 2.2, fall: w ? 46 : 30, tail: w ? .5 : .24, tw: Math.random() < .35, far: r.far }); }
   }
   // where a spark is `t` seconds after the burst: quick at first, slowed by the air, then sinking
   const at = (p, t) => { const k = (1 - Math.exp(-2.9 * t)) / 2.9; return [p.x + p.vx * k, p.y + p.vy * k + p.fall * t * t]; };
   function step(now) {
-    raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-    if (!alive || away()) { rockets = []; bits = []; glow = []; return; }
-    const dark = root.getAttribute("data-theme") === "dark"; g.globalCompositeOperation = dark ? "lighter" : "source-over"; g.lineCap = "round";
-    glow = glow.filter(f => (f.t += dt / .55) < 1); for (const f of glow) { const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, f.c + "66"); gr.addColorStop(1, f.c + "00"); g.globalAlpha = (1 - f.t) * (1 - f.t) * (dark ? .55 : .35); g.fillStyle = gr; g.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
-    rockets = rockets.filter(r => { r.t += dt / r.up; if (r.t >= 1) { burst(r); return false; } const pos = t => { const e = 1 - Math.pow(1 - Math.max(0, t), 2.2); return [r.x + (r.x1 - r.x) * e, r.y + (r.y1 - r.y) * e]; }, a = pos(r.t), b = pos(r.t - .08);
-      g.globalAlpha = .75 * (1 - r.t * .5); g.strokeStyle = r.c[1]; g.lineWidth = 1.8; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); return true; });
-    bits = bits.filter(p => { p.t += dt / p.life; if (p.t >= 1) return false; const t = p.t * p.life, a = at(p, t), m = at(p, Math.max(0, t - p.tail * .45)), b = at(p, Math.max(0, t - p.tail));
-      const al = (p.t < .5 ? 1 : (1 - p.t) * 2) * (p.tw && p.t > .5 ? .35 + .65 * Math.abs(Math.sin(p.t * 34)) : 1), w = p.w * (1 - p.t * .4); g.strokeStyle = p.c;
-      g.globalAlpha = al * .4; g.lineWidth = w * .6; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(m[0], m[1]); g.stroke();   // a trail that thins out behind the spark
-      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); return true; });
-    g.globalAlpha = 1; if (rockets.length || bits.length || glow.length) raf = requestAnimationFrame(step);
+    raf = 0; const dt = last ? Math.min(.25, (now - last) / 1000) : 0; last = now; const stop = !alive || away(); if (stop) { rockets = []; bits = []; glow = []; }
+    rockets = rockets.filter(r => (r.t += dt / r.up) < 1 || (burst(r), false)); glow = glow.filter(f => (f.t += dt / .55) < 1); bits = bits.filter(p => (p.t += dt / p.life) < 1);
+    const dark = root.getAttribute("data-theme") === "dark";
+    for (const l of layers) { const any = rockets.concat(glow, bits).some(p => p.far === l.far); if (any || l.used) draw(l, dark); l.used = any; }
+    if (!stop && (rockets.length || bits.length || glow.length)) raf = requestAnimationFrame(step);
   }
-  const show = () => { for (let i = 0; i < 12; i++) later(shoot, 900 + i * 620 + rnd(0, 300)); };
-  const now_and_then = () => later(() => { shoot(); if (Math.random() < .4) later(shoot, rnd(250, 700)); now_and_then(); }, rnd(7000, 14000));
-  size(); addEventListener("resize", size); show(); later(now_and_then, 9000);
-  return () => { alive = false; timers.forEach(clearTimeout); removeEventListener("resize", size); cv.animate([{ opacity: 0 }], { duration: 500, fill: "forwards" }).onfinish = () => { cancelAnimationFrame(raf); cv.remove(); }; };
+  function draw({ g, d, far }, dark) {
+    const mine = p => p.far === far, fat = far ? 2.6 : 1; g.setTransform(d, 0, 0, d, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, W + 9, H + 9); g.globalCompositeOperation = dark ? "lighter" : "source-over"; g.lineCap = "round";
+    for (const f of glow.filter(mine)) { const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, f.c + "66"); gr.addColorStop(1, f.c + "00"); g.globalAlpha = (1 - f.t) * (1 - f.t) * (dark ? .55 : .35); g.fillStyle = gr; g.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+    for (const r of rockets.filter(mine)) { const pos = t => { const e = 1 - Math.pow(1 - Math.max(0, t), 2.2); return [r.x + (r.x1 - r.x) * e, r.y + (r.y1 - r.y) * e]; }, a = pos(r.t), b = pos(r.t - .08);
+      g.globalAlpha = .75 * (1 - r.t * .5); g.strokeStyle = r.c[1]; g.lineWidth = 1.8 * fat; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); }
+    for (const p of bits) { if (p.far !== far) continue; const t = p.t * p.life, a = at(p, t), m = at(p, Math.max(0, t - p.tail * .45)), b = at(p, Math.max(0, t - p.tail));
+      const al = (p.t < .5 ? 1 : (1 - p.t) * 2) * (p.tw && p.t > .5 ? .35 + .65 * Math.abs(Math.sin(p.t * 34)) : 1), w = p.w * fat * (1 - p.t * .4); g.strokeStyle = p.c;
+      g.globalAlpha = al * .4; g.lineWidth = w * .6; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(m[0], m[1]); g.stroke();   // a trail that thins out behind the spark
+      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  const behind = () => later(() => { shoot(true); if (Math.random() < .4) later(() => shoot(true), rnd(250, 700)); behind(); }, rnd(2500, 6000));
+  function enter() {   // 10 seconds in front, then behind
+    if (!alive) return; if (away()) { want = true; return; }
+    want = false; timers.forEach(clearTimeout); timers.clear(); nearTill = performance.now() + 10000;
+    for (let i = 0; i < 13; i++) later(() => shoot(false), i * 620 + rnd(0, 250)); later(() => shoot(true), 10300); later(behind, 10300);
+  }
+  // coming in = signing in, opening the app again, or the greeting closing. Clicking away to another window and back isn't.
+  const look = () => { if (!alive) return; if (document.hidden || root.classList.contains("cele-open") || (away() && performance.now() < nearTill)) { want = true; nearTill = 0; }
+    clearTimeout(soon); if (want && !away()) soon = setTimeout(() => { if (want) enter(); }, 700); };
+  const mo = new MutationObserver(look); mo.observe(root, { attributes: true, attributeFilter: ["class"] }); document.addEventListener("visibilitychange", look);
+  FX.fireworks = enter;
+  size(); addEventListener("resize", size); look();
+  return () => { alive = false; FX.fireworks = null; clearTimeout(soon); timers.forEach(clearTimeout); mo.disconnect(); document.removeEventListener("visibilitychange", look); removeEventListener("resize", size);
+    for (const { cv } of layers) cv.animate([{ opacity: 0 }], { duration: 500, fill: "forwards" }).onfinish = () => { cancelAnimationFrame(raf); cv.remove(); }; };
 }
 // one season at a time; on a festival's own day its particles have the sky, in the days before it they go first (8 s). Christmas
 // snow is the season's own, so it settles too, and so are New Year's confetti and fireworks.
@@ -3886,6 +3930,7 @@ function scenesRun(on, replay) {
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
   if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celeShow(c); }   // every open plays today's greeting once (1.0.3)
+  else if (replay && FX.fireworks) FX.fireworks();   // New Year's Eve has no greeting: "Play today again" plays its fireworks
 }
 function celeOptimize(stage) {
   if (!stage) return;
@@ -4243,7 +4288,7 @@ async function updCheck(manual) {
     const u = await UPD.check();
     if (!u) { if (manual) $("updMsg").textContent = `You have the newest version (v${APP_VER}).`; return; }
     updFound = u; $("updMsg").textContent = `Version ${u.version} is ready (you have v${APP_VER}).`; $("updBtn").textContent = `Update to ${u.version}`;
-    if (!manual) toast(`M Workspace ${u.version} is ready`, "Update", updInstall);
+    if (!manual) toast(`M Workspace ${u.version} is ready`, "Update", updInstall, true);
   } catch (e) { if (manual) $("updMsg").textContent = "Couldn't check for updates: " + (e && e.message || e); }
 }
 if (UPD) { $("updCard").hidden = false; $("updBtn").addEventListener("click", () => updFound ? updInstall() : updCheck(true)); setTimeout(() => updCheck(false), 8000); }
