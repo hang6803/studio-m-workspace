@@ -1625,3 +1625,6 @@ html.away :is(.m25, .mbtn, .lock-m, .mp-av) *::before, html.away :is(.m25, .mbtn
 @media (prefers-reduced-motion: reduce) {
   :root.ui1 .cele :is(.v1-cb, .cele-box, .v1-ccue, .cele-t, .cele-s) { animation-duration: .01ms; animation-delay: 0s; animation-iteration-count: 1 }
 }
+/* the four seasons (startSeason in app.js): above the page, below menus, 小M and sheets, like the festival particles */
+.season { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 14; transition: opacity .6s ease }
+.season.wait { opacity: 0; transition-duration: .12s }

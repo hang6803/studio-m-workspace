@@ -1,5 +1,7 @@
 # Changelog
 
+- 1.0.16 — The four seasons: cherry petals (March to May), green leaves (June to August), maple leaves (September to November) and snow (December to February) drift down the app. They settle on the cards and along the bottom of the window, and the pointer sweeps them off. A festival's own day keeps its own particles. Confetti and fireworks on 31 December and all of 1 January. Settings → Seasons turns it off. 小M's speech bubbles are in English only.
+
 - 1.0.15 — A job edited by two people ("Mun, Hang") now counts for each of them, in the sidebar, the Home graph, their pages, the Team page and 小M's answers. It used to make a third editor with both names. Date boxes no longer change what you are typing: 10/12/20 turned into 10/12/2020 before you could finish 2026, and deleting made the year jump (0202, 0200).
 
 - 1.0.14 — Michael's birthday on the Mac and iPhone: the big MICHAEL on the cinema screen shows whole. Its first and last letters were cut off.

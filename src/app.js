@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.15";
+const APP_VER = "1.0.16";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -3055,14 +3055,15 @@ function trick() {
 // 小M's personality: cheeky, giggly, easily excited, a bit clumsy, loyal to the team. He says it in his bubble: a giggle
 // when tapped, a sulk when poked again and again (that never lasts), a yawn or a hum or a stumble when nobody's doing
 // anything, a cheer when something is saved, a fret about jobs not backed up. His own little words, no sound for them.
-const SAY = {
-  tap: ["嘻嘻～", "做咩啦？", "Hello hello!", "嘿嘿 我在这里！", "Wah~", "lai lai lai!", "好痒啦！", "叫我？📸"],
-  poke: ["哼！别再戳了！😤", "Aiyo 很痛咧！", "我生气了哦…", "再戳我就咬你！"],
-  forgive: ["嘻嘻 骗你的～", "好啦好啦 原谅你！", "其实不痛啦 嘿嘿"],
-  yawn: ["呼啊～ 好困…", "zzz… 啊？我没睡！"], hum: ["♪ 啦啦啦～", "♪ 嘟嘟嘟～", "♪ 拍拍拍～"],
-  trip: ["哎哟！", "没事没事…😅", "我故意的！"], peek: ["偷看一下 👀", "你在做什么呀？", "嗯…？"],
-  done: ["耶！搞定！🎉", "Yeay! 好棒！", "Steady lah!", "哇 好厉害！", "又完成一个！"],
-  unbacked: n => [`还有 ${n} 个没备份啦 😱`, `${n} 个工作在等备份哦…`, `Aiyo ${n} 个还没备份！`]
+const SAY = {   // English only (JHang, 1.0.16)
+  tap: ["Hehe~", "What's up?", "Hello hello!", "Hehe, I'm right here!", "Wow~", "Come, come, come!", "That tickles!", "You called? 📸"],
+  poke: ["Hmph! Stop poking me! 😤", "Ouch, that hurts!", "I'm getting angry…", "Poke me again and I'll bite!"],
+  forgive: ["Hehe, just kidding~", "Okay okay, I forgive you!", "It didn't really hurt, hehe"],
+  yawn: ["Yaaawn~ so sleepy…", "zzz… huh? I wasn't asleep!"], hum: ["♪ La la la~", "♪ Doo doo doo~", "♪ Snap snap snap~"],
+  trip: ["Oops!", "I'm fine, I'm fine… 😅", "I meant to do that!"], peek: ["Just peeking 👀", "What are you up to?", "Hmm…?"],
+  done: ["Yay! Done! 🎉", "Yay! Well done!", "Nice and steady!", "Wow, amazing!", "Another one done!"],
+  unbacked: n => n === 1 ? ["1 job isn't backed up yet 😱", "1 job is waiting for a backup…", "Oh no, 1 job still needs a backup!"]
+    : [`${n} jobs aren't backed up yet 😱`, `${n} jobs are waiting for a backup…`, `Oh no, ${n} jobs still need a backup!`]
 };
 const pickOf = a => a[Math.floor(Math.random() * a.length)];
 const mSay = t => { if (session && !MBTN.hidden && !mOpen) status(t); };
@@ -3670,6 +3671,202 @@ function startFestParticles(s, z, opt) {
     cv.remove();
   }
 }
+// 1.0.16: the four seasons drift down the top of the app the way Christmas snow does: cherry petals (Mar to May), green leaves
+// (Jun to Aug), maple and brown leaves (Sep to Nov), snow (Dec to Feb). It settles on the cards and along the bottom of the
+// window, and the pointer sweeps it off. It never catches a click. Each piece is drawn once into a small picture, then only moved, turned and tipped, so a
+// whole day of it costs next to nothing.
+const SEASONS = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
+const seasonSet = () => { const v = store.get("mSeason", "auto"); return v === "off" || (isDev() && SEASONS.includes(v)) ? v : "auto"; };
+const newYear = () => /-(12-31|01-01)$/.test(simDate() || ymd(new Date()));
+const seasonNow = () => { const v = seasonSet(); return v !== "auto" ? v : newYear() ? "newyear" : SEASONS[(+simDate().slice(5, 7) || new Date().getMonth() + 1) - 1]; };
+const seasonArt = {
+  strip(x, c) { x.fillStyle = seasonArt.shade(x, c); x.fillRect(-.2, -.42, .4, .84); },
+  dot(x, c) { x.fillStyle = seasonArt.shade(x, c); x.beginPath(); x.arc(0, 0, .32, 0, 6.283); x.fill(); },
+  curl(x, c) { x.strokeStyle = seasonArt.shade(x, c); x.lineWidth = .15; x.lineCap = "round"; x.beginPath(); x.moveTo(-.16, -.4); x.bezierCurveTo(.42, -.24, -.42, .02, .12, .14); x.bezierCurveTo(.34, .2, .12, .36, -.1, .4); x.stroke(); },
+  // unit shapes, about 1 wide, middle at 0,0; c = [light side, dark side]
+  petal(x, c) { x.fillStyle = seasonArt.shade(x, c); x.beginPath(); x.moveTo(0, .5); x.bezierCurveTo(-.5, .2, -.42, -.38, -.13, -.5); x.lineTo(0, -.36); x.lineTo(.13, -.5); x.bezierCurveTo(.42, -.38, .5, .2, 0, .5); x.fill(); },
+  leaf(x, c) { x.fillStyle = seasonArt.shade(x, c); x.beginPath(); x.moveTo(0, -.5); x.bezierCurveTo(.34, -.24, .3, .2, 0, .4); x.bezierCurveTo(-.3, .2, -.34, -.24, 0, -.5); x.fill();
+    x.strokeStyle = c[1]; x.lineWidth = .03; x.lineCap = "round"; x.beginPath(); x.moveTo(0, -.38); x.lineTo(0, .5); for (const y of [-.14, .04, .2]) { x.moveTo(0, y); x.lineTo(.13, y - .11); x.moveTo(0, y); x.lineTo(-.13, y - .11); } x.stroke(); },
+  maple(x, c) { x.fillStyle = seasonArt.shade(x, c); x.beginPath();
+    const half = [[0, -.5], [.08, -.33], [.17, -.37], [.14, -.14], [.27, -.27], [.31, -.2], [.46, -.22], [.41, -.07], [.48, -.01], [.25, .14], [.28, .22], [.03, .2]];
+    half.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); half.slice(1).reverse().forEach(([a, b]) => x.lineTo(-a, b)); x.closePath(); x.lineJoin = "round"; x.lineWidth = .035; x.strokeStyle = c[0]; x.fill();
+    x.strokeStyle = c[1]; x.lineWidth = .025; x.lineCap = "round"; x.beginPath(); x.moveTo(0, .5); x.lineTo(0, -.34); x.moveTo(0, .14); x.lineTo(.32, -.12); x.moveTo(0, .14); x.lineTo(-.32, -.12); x.stroke(); },
+  snow(x, c) { const g = x.createRadialGradient(0, 0, 0, 0, 0, .5); g.addColorStop(0, c[0]); g.addColorStop(.55, c[0]); g.addColorStop(1, c[0] + "00"); x.fillStyle = g; x.fillRect(-.5, -.5, 1, 1); },
+  shade(x, c) { const g = x.createLinearGradient(-.35, -.4, .35, .45); g.addColorStop(0, c[0]); g.addColorStop(1, c[1]); return g; }
+};
+const SEASON = {
+  newyear: { n: 38, size: [10, 20], fall: [30, 62], sway: 30, sky: () => startFireworks(), art: [["strip", ["#ffe08a", "#f2b01e"]], ["strip", ["#ffa552", "#f0701a"]], ["dot", ["#ff8fa0", "#e23b57"]], ["strip", ["#8fdcff", "#2f9fe0"]], ["curl", ["#ffd166", "#f08a1e"]], ["dot", ["#a8efad", "#3fae5a"]], ["strip", ["#d9b8ff", "#8f5be0"]], ["curl", ["#ff8fa0", "#d93a55"]]] },
+  spring: { n: 15, size: [9, 17], fall: [20, 40], sway: 26, art: [["petal", ["#ffe3ec", "#f7a8c0"]], ["petal", ["#ffd0de", "#ee8fae"]], ["petal", ["#fff4f7", "#f9c2d2"]]], light: [["petal", ["#ffc3d5", "#ea7a9f"]], ["petal", ["#ffb0c8", "#dd6690"]], ["petal", ["#ffd3e0", "#f090ae"]]] },
+  summer: { n: 11, size: [13, 24], fall: [22, 42], sway: 34, art: [["leaf", ["#b4dc6c", "#5c9a34"]], ["leaf", ["#8fcb5a", "#3f8238"]], ["leaf", ["#d6e88a", "#7fae3c"]]] },
+  autumn: { n: 13, size: [15, 30], fall: [26, 50], sway: 40, art: [["maple", ["#ff9a3c", "#c8481c"]], ["maple", ["#f2603a", "#a42a1c"]], ["leaf", ["#f3b64a", "#b0691e"]], ["maple", ["#ffc24d", "#d97a1c"]], ["leaf", ["#d98a4a", "#8a4a22"]]] },
+  winter: { n: 52, size: [4, 13], fall: [20, 54], sway: 14, art: [["snow", ["#ffffff"]]], light: [["snow", ["#9db7d3"]]] }   // light: white and pale pink can't be seen on the light theme
+};
+const LEDGES = ".side, .v1-tile, .monitor, .cal-box, .day, .bk-hero, .bk-rows, .drive-card, .tm, .view .card, .tabs";
+function startSeason(name) {
+  const K = SEASON[name]; if (!K || STILL) return () => {};
+  const root = document.documentElement, snowy = name === "winter", PX = 64, R = 40, COL = 4, rnd = (a, b) => a + Math.random() * (b - a), clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  const skyStop = K.sky ? K.sky() : () => {};   // the fireworks go behind the confetti
+  const layer = () => { const c = document.createElement("canvas"); c.className = "season"; c.dataset.season = name; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); return c; };
+  const pcv = layer(), pg = pcv.getContext("2d"), cv = layer(), g = cv.getContext("2d");   // what has settled (drawn only when it changes), and what is in the air
+  let W = 0, H = 0, d = 1, list = [], fly = [], pics = [], ledges = [], raf = 0, last = 0, tick = 0, alive = true, dark = null, dirty = true, hold = 0, was = [], ptr = null;
+  const piles = new Map();   // page + place -> what lies there, so it is still there when you come back to the page
+  const away = () => document.hidden || root.classList.contains("away") || root.classList.contains("cele-open");
+  function art() {   // the pictures, again when the theme changes
+    const now = root.getAttribute("data-theme") === "dark"; if (now === dark) return; dark = now; dirty = true;
+    pics = (!dark && K.light || K.art).map(([shape, c]) => { const o = document.createElement("canvas"); o.width = o.height = PX; const x = o.getContext("2d"); x.translate(PX / 2, PX / 2); x.scale(PX * .94, PX * .94); seasonArt[shape](x, c); return o; });
+  }
+  const born = fresh => { const z = Math.random(), s = K.size[0] + (K.size[1] - K.size[0]) * z * z;   // most are small and far, a few near
+    return { i: Math.random() * 60 | 0, s, x: rnd(-.05, 1.05) * W, y: fresh ? rnd(-.1, .9) * H : -s - rnd(0, 60), vy: K.fall[0] + (K.fall[1] - K.fall[0]) * (.3 * Math.random() + .7 * z), o: .4 + .45 * z, bx: 0,
+      a: rnd(0, 6.28), va: rnd(-.7, .7), t: rnd(0, 6.28), vt: rnd(.7, 1.5), f: rnd(0, 6.28), vf: rnd(.8, 1.9) }; };
+
+  // ---- where it can settle: the top edge of the cards on this page, and the bottom of the window (on a phone, the tab bar)
+  function measure() {
+    const view = $("views").getBoundingClientRect(), out = []; let n = 0, floor = true;
+    document.querySelectorAll(LEDGES).forEach(e => {
+      const key = e.id === "side" || e.id === "tabs" ? e.id : location.hash + ":" + n++, r = e.getBoundingClientRect(); if (r.width < 120 || r.height < 20) return;
+      const inPage = e.id !== "side" && e.id !== "tabs"; if (e.id === "tabs") floor = false;
+      if (inPage && (r.top < view.top + 4 || r.top > view.bottom - 6)) return;   // scrolled out of sight
+      out.push({ key, x: Math.round(r.left) + 8, y: Math.round(r.top) + 1, w: Math.round(r.width) - 16, max: inPage ? 9 : 7 });
+    });
+    if (floor) out.push({ key: "floor", x: 0, y: H, w: W, max: 24, floor: true });
+    if (out.length !== ledges.length || out.some((l, i) => { const o = ledges[i]; return o.key !== l.key || o.x !== l.x || o.y !== l.y || o.w !== l.w; })) dirty = true;
+    ledges = out.map(l => { const cols = Math.max(2, Math.ceil(l.w / COL) + 1); let p = piles.get(l.key); if (!p || p.cols !== cols) { p = { cols, h: new Float32Array(cols), top: Float32Array.from({ length: cols }, (_, i) => .62 + .2 * Math.sin(i * .11 + cols) + .18 * Math.sin(i * .037 + 2)), bits: [], rest: 0 }; piles.set(l.key, p); } l.p = p; return l; });
+  }
+  const room = l => Math.round(l.w / (l.floor ? 17 : 34));
+  const lay = (l, q, x) => l.p.bits.push({ i: q.i, s: q.s, x: clampN(x - l.x, 4, l.w - 4), up: rnd(0, l.floor ? 13 : 3), a: q.a % 6.28, sq: rnd(.45, .75), o: Math.min(.95, q.o + .2), in: q.in || 0 });
+  function land(q, l) {
+    if (snowy) { const c = Math.round((q.x - l.x) / COL), n = 3; for (let k = -n; k <= n; k++) { const i = c + k; if (i >= 0 && i < l.p.cols) l.p.h[i] += (q.s * .22) * (1 - Math.abs(k) / (n + 1)) * Math.max(0, 1 - l.p.h[i] / (l.max * l.p.top[i])); } }
+    else if (l.p.bits.length < room(l)) lay(l, q, q.x); else return false;
+    dirty = true; return true;
+  }
+  function grow(dt) {   // it gathers a little faster than what you see fall: about two minutes to a full edge
+    const now = performance.now();
+    for (const l of ledges) { const p = l.p; if (now < p.rest) continue;
+      if (snowy) { for (let i = 0; i < p.cols; i++) { const m = l.max * p.top[i]; if (p.h[i] < m) p.h[i] += (m - p.h[i]) * dt / 45 * rnd(.6, 1.4); } for (let i = 1; i < p.cols - 1; i++) p.h[i] += ((p.h[i - 1] + p.h[i + 1]) / 2 - p.h[i]) * .12; dirty = true; }
+      else if (p.bits.length < room(l) && Math.random() < dt * room(l) / 90) { const q = born(true); q.in = 1; lay(l, q, l.x + rnd(0, l.w)); dirty = true; } }
+  }
+  function drawPiles() {
+    dirty = false; pg.setTransform(d, 0, 0, d, 0, 0); pg.clearRect(0, 0, W, H);
+    for (const l of ledges) { const p = l.p;
+      if (snowy) {
+        const end = i => l.floor ? 1 : Math.min(1, Math.min(i, p.cols - 1 - i) * COL / 16), Y = i => l.y - p.h[i] * Math.sqrt(end(i)), X = i => l.x + Math.min(l.w, i * COL);
+        pg.beginPath(); pg.moveTo(l.x, l.y + 1); pg.lineTo(l.x, Y(0)); for (let i = 0; i < p.cols - 1; i++) pg.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2); pg.lineTo(l.x + l.w, Y(p.cols - 1)); pg.lineTo(l.x + l.w, l.y + 1); pg.closePath();
+        const gr = pg.createLinearGradient(0, l.y - l.max, 0, l.y + 1); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, dark ? "#d6e2f0" : "#b4c9e0"); pg.fillStyle = gr; pg.globalAlpha = dark ? .95 : 1; pg.fill();
+        if (!dark) { pg.strokeStyle = "#a9c0d9"; pg.lineWidth = .8; pg.globalAlpha = .7; pg.stroke(); }
+      } else for (const b of p.bits) { const u = b.s * d, c = Math.cos(b.a), s = Math.sin(b.a);
+        pg.setTransform(c * u, s * b.sq * u, -s * u, c * b.sq * u, (l.x + b.x) * d, (l.y - b.up - b.s * b.sq * .3) * d); pg.globalAlpha = b.o * (1 - b.in); pg.drawImage(pics[b.i % pics.length], -.5, -.5, 1, 1); pg.setTransform(d, 0, 0, d, 0, 0); if (b.in > 0) { b.in = Math.max(0, b.in - .06); dirty = true; } }
+      pg.globalAlpha = 1; }
+  }
+
+  // ---- the pointer sweeps: whatever lies near its path flies off the way it is moving
+  function sweep(x0, y0, x1, y1, vx, vy) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16)), kx = clampN(vx * .35, -420, 420), ky = clampN(vy * .25, -260, 120);
+    for (let k = 1; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+      for (const l of ledges) { if (x < l.x - R || x > l.x + l.w + R || y > l.y + R * .7 || y < l.y - l.max - R * .7) continue; const p = l.p; let hit = false;
+        if (snowy) { const c = (x - l.x) / COL, r = R / COL; for (let i = Math.max(0, Math.ceil(c - r)); i <= Math.min(p.cols - 1, c + r); i++) { const q = Math.abs(i - c) / r, left = p.h[i] * (q < .7 ? 0 : (q - .7) / .3), off = p.h[i] - left; if (off < .15) continue; p.h[i] = left; hit = true;
+          if (fly.length < 220 && Math.random() < off * .13) fly.push({ snow: true, i: 0, s: rnd(2.5, 7), x: l.x + i * COL, y: l.y - rnd(0, off), vx: kx * rnd(.4, 1) + rnd(-45, 45), vy: ky * .6 - rnd(50, 150), o: .95, life: 1, a: 0, va: 0, f: 0, vf: 0 }); } }
+        else p.bits = p.bits.filter(b => { if (Math.abs(l.x + b.x - x) > R) return true; hit = true; fly.push({ i: b.i, s: b.s, x: l.x + b.x, y: l.y - b.up, vx: kx * rnd(.5, 1.1) + rnd(-60, 60), vy: ky - rnd(70, 210), o: b.o, life: 1, a: b.a, va: rnd(-7, 7), f: 1, vf: rnd(3, 8) }); return false; });
+        if (hit) { p.rest = performance.now() + 7000; dirty = true; } }
+      for (const q of list) { const dx = q.x - x, dy = q.y - y; if (dx * dx + dy * dy < R * R) q.bx = clampN(q.bx + kx * .25, -260, 260); } }   // and pushes what is still falling
+    wake();
+  }
+  const move = e => { const t = e.timeStamp, x = e.clientX, y = e.clientY, o = ptr; ptr = { x, y, t }; if (!o || away() || t - o.t > 200 || t <= o.t) return; const s = 1000 / Math.max(8, t - o.t); sweep(o.x, o.y, x, y, (x - o.x) * s, (y - o.y) * s); };
+  const touch = e => { const f = e.touches[0]; if (f) move({ timeStamp: e.timeStamp, clientX: f.clientX, clientY: f.clientY }); };
+
+  function size() {
+    const w = innerWidth, h = innerHeight; if (!w || !h) return;
+    W = w; H = h; d = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); for (const c of [cv, pcv]) { c.width = Math.round(W * d); c.height = Math.round(H * d); } was = [];
+    const want = Math.round(K.n * Math.min(1.4, Math.max(.5, W / 1280))); list.length = Math.min(list.length, want); while (list.length < want) list.push(born(true));
+    measure(); drawPiles(); paint(0);
+  }
+  function paint(dt) {
+    g.setTransform(1, 0, 0, 1, 0, 0); for (const [x, y, s] of was) g.clearRect(x, y, s, s); was = [];   // only where something was: the rest of the screen isn't touched
+    const wind = Math.sin(performance.now() / 5200) * 9 + 5;
+    const put = (p, al) => { const u = p.s * d, b = Math.ceil(u * 1.5) + 4, X = p.x * d, Y = p.y * d; was.push([Math.floor(X - b / 2), Math.floor(Y - b / 2), b, b]); g.globalAlpha = al;
+      const pic = pics[p.i % pics.length]; if (snowy) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(pic, X - u / 2, Y - u / 2, u, u); return; }
+      const r = p.a + (p.sw || 0), c = Math.cos(r), s = Math.sin(r), k = Math.cos(p.f), tip = (k < 0 ? -1 : 1) * Math.max(.16, Math.abs(k));   // tipping over: narrow, never a gap
+      g.setTransform(c * tip * u, s * tip * u, -s * u, c * u, X, Y); g.drawImage(pic, -.5, -.5, 1, 1); };
+    for (let i = 0; i < list.length; i++) {
+      let p = list[i]; const y0 = p.y; p.t += p.vt * dt; p.a += p.va * dt; p.f += p.vf * dt; p.bx *= Math.exp(-1.8 * dt);
+      const sway = Math.cos(p.t); p.sw = sway * .5; p.x += (sway * K.sway + wind + p.bx) * dt; p.y += p.vy * (1 - .35 * Math.abs(sway)) * dt;   // slower at the wide ends of a swing, as a leaf is
+      let gone = p.y > H + p.s || p.x > W + 60 || p.x < -60;
+      if (!gone && dt) for (const l of ledges) if (y0 < l.y - 2 && p.y >= l.y - 2 && p.x > l.x && p.x < l.x + l.w && (l.floor || Math.random() < .4)) { gone = land(p, l); break; }
+      if (gone) p = list[i] = born(false);
+      put(p, p.o * (1 - .35 * p.y / H));
+    }
+    for (let i = fly.length; i--;) { const p = fly[i]; p.life -= dt / 1.3; if (p.life <= 0) { fly.splice(i, 1); continue; } p.vy += (p.snow ? 420 : 300) * dt; p.vx *= Math.exp(-1.5 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; p.f += p.vf * dt; put(p, p.o * Math.min(1, p.life * 2)); }
+    g.globalAlpha = 1;
+  }
+  const step = now => { raf = 0; if (!alive || away()) { last = 0; return; } const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
+    if (now - tick > 400) { const q = Math.min(1, (now - tick) / 1000); tick = now; if (now > hold) { if (hold) { hold = 0; pcv.classList.remove("wait"); } measure(); grow(q); } }
+    paint(dt); if (dirty && !hold) drawPiles(); raf = requestAnimationFrame(step); };
+  const wake = () => { if (!alive) return; art(); if (!away() && !raf) raf = requestAnimationFrame(step); };
+  const scroll = () => { if (!hold) measure(); };
+  const page = () => { hold = performance.now() + 750; ledges = []; pcv.classList.add("wait"); };   // a page is sliding in: settle again once it stands still
+  const mo = new MutationObserver(wake); mo.observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
+  const on = [[window, "resize", size], [document, "visibilitychange", wake], [window, "focus", wake], [window, "pointermove", move], [window, "touchmove", touch], [document, "scroll", scroll, true], [window, "hashchange", page]];
+  on.forEach(([t, k, f, c]) => t.addEventListener(k, f, { passive: true, capture: !!c }));
+  art(); size(); for (const c of [cv, pcv]) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1600, easing: "ease-out" }); wake();
+  return () => { if (!alive) return; alive = false; skyStop(); cancelAnimationFrame(raf); mo.disconnect(); on.forEach(([t, k, f, c]) => t.removeEventListener(k, f, { capture: !!c }));
+    for (const c of [cv, pcv]) c.animate([{ opacity: 0 }], { duration: 500, fill: "forwards" }).onfinish = () => c.remove(); };
+}
+// New Year's Eve and New Year's Day, all day: confetti (it settles and sweeps like the leaves) and fireworks over the top half of
+// the page. A show of a dozen when it starts, then one or two every so often; between them nothing is drawn at all.
+function startFireworks() {
+  const root = document.documentElement, cv = document.createElement("canvas"), g = cv.getContext("2d"); cv.className = "season"; cv.dataset.season = "fireworks"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv);
+  const rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0], timers = new Set();
+  const away = () => document.hidden || root.classList.contains("away") || root.classList.contains("cele-open");
+  const COLS = { dark: [["#ffd166", "#fff3c4"], ["#ff8a2a", "#ffd9a0"], ["#ff5d73", "#ffc2cb"], ["#5ec8ff", "#d6f1ff"], ["#8be28b", "#e2ffd9"], ["#c79bff", "#eedfff"]], light: [["#e08a00", "#f4b740"], ["#f06a10", "#ff9d4d"], ["#dc2f4b", "#f47388"], ["#1684c9", "#58b4ea"], ["#2f9a4a", "#6cc981"], ["#7d4bd0", "#ac86ec"]] };
+  let W = 0, H = 0, d = 1, raf = 0, last = 0, alive = true, rockets = [], bits = [], glow = [];
+  const size = () => { W = innerWidth; H = innerHeight; d = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); cv.width = Math.round(W * d); cv.height = Math.round(H * d); };
+  const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) f(); }, ms); timers.add(t); };
+  function shoot() {
+    if (away()) return; const y = rnd(.12, .4) * H, up = rnd(.55, .8), x = rnd(.1, .9) * W;   // rises for `up` seconds and stops where it bursts
+    rockets.push({ x: x + rnd(-40, 40), x1: x, y: Math.min(H, y + H * .5), y1: y, t: 0, up, c: any(COLS[root.getAttribute("data-theme") === "dark" ? "dark" : "light"]), kind: any(["ball", "ball", "ring", "willow"]) });
+    if (!raf) { last = 0; raf = requestAnimationFrame(step); }
+  }
+  function burst(r) {
+    const R = clamp(Math.min(W, H) * rnd(.16, .27), 70, 230), n = r.kind === "ring" ? 48 : r.kind === "willow" ? 66 : 105, tilt = rnd(.35, 1), turn = rnd(0, 6.28);
+    glow.push({ x: r.x1, y: r.y1, r: R * .9, c: r.c[0], t: 0 });
+    for (let i = 0; i < n; i++) { let vx, vy; if (r.kind === "ring") { const a = i / n * 6.283, c = Math.cos(a), s = Math.sin(a) * tilt; vx = c * Math.cos(turn) - s * Math.sin(turn); vy = c * Math.sin(turn) + s * Math.cos(turn); }
+      else { const z = rnd(-1, 1), a = rnd(0, 6.283), q = Math.sqrt(1 - z * z) * rnd(.86, 1); vx = Math.cos(a) * q; vy = Math.sin(a) * q; }   // a ball seen from the front, not a flat disc
+      const w = r.kind === "willow", v = R * 2.9 * (r.kind !== "ring" && i % 3 === 0 ? .55 : 1);   // a smaller ball inside the big one
+      bits.push({ x: r.x1, y: r.y1, vx: vx * v, vy: vy * v, t: 0, life: w ? rnd(2, 2.7) : rnd(1.3, 1.9), c: r.c[i % 3 === 0 ? 1 : 0], w: w ? 1.6 : 2.2, fall: w ? 46 : 30, tail: w ? .5 : .24, tw: Math.random() < .35 }); }
+  }
+  // where a spark is `t` seconds after the burst: quick at first, slowed by the air, then sinking
+  const at = (p, t) => { const k = (1 - Math.exp(-2.9 * t)) / 2.9; return [p.x + p.vx * k, p.y + p.vy * k + p.fall * t * t]; };
+  function step(now) {
+    raf = 0; const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+    if (!alive || away()) { rockets = []; bits = []; glow = []; return; }
+    const dark = root.getAttribute("data-theme") === "dark"; g.globalCompositeOperation = dark ? "lighter" : "source-over"; g.lineCap = "round";
+    glow = glow.filter(f => (f.t += dt / .55) < 1); for (const f of glow) { const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); gr.addColorStop(0, f.c + "66"); gr.addColorStop(1, f.c + "00"); g.globalAlpha = (1 - f.t) * (1 - f.t) * (dark ? .55 : .35); g.fillStyle = gr; g.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+    rockets = rockets.filter(r => { r.t += dt / r.up; if (r.t >= 1) { burst(r); return false; } const pos = t => { const e = 1 - Math.pow(1 - Math.max(0, t), 2.2); return [r.x + (r.x1 - r.x) * e, r.y + (r.y1 - r.y) * e]; }, a = pos(r.t), b = pos(r.t - .08);
+      g.globalAlpha = .75 * (1 - r.t * .5); g.strokeStyle = r.c[1]; g.lineWidth = 1.8; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); return true; });
+    bits = bits.filter(p => { p.t += dt / p.life; if (p.t >= 1) return false; const t = p.t * p.life, a = at(p, t), m = at(p, Math.max(0, t - p.tail * .45)), b = at(p, Math.max(0, t - p.tail));
+      const al = (p.t < .5 ? 1 : (1 - p.t) * 2) * (p.tw && p.t > .5 ? .35 + .65 * Math.abs(Math.sin(p.t * 34)) : 1), w = p.w * (1 - p.t * .4); g.strokeStyle = p.c;
+      g.globalAlpha = al * .4; g.lineWidth = w * .6; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(m[0], m[1]); g.stroke();   // a trail that thins out behind the spark
+      g.globalAlpha = al; g.lineWidth = w; g.beginPath(); g.moveTo(m[0], m[1]); g.lineTo(a[0], a[1] + .1); g.stroke(); return true; });
+    g.globalAlpha = 1; if (rockets.length || bits.length || glow.length) raf = requestAnimationFrame(step);
+  }
+  const show = () => { for (let i = 0; i < 12; i++) later(shoot, 900 + i * 620 + rnd(0, 300)); };
+  const now_and_then = () => later(() => { shoot(); if (Math.random() < .4) later(shoot, rnd(250, 700)); now_and_then(); }, rnd(7000, 14000));
+  size(); addEventListener("resize", size); show(); later(now_and_then, 9000);
+  return () => { alive = false; timers.forEach(clearTimeout); removeEventListener("resize", size); cv.animate([{ opacity: 0 }], { duration: 500, fill: "forwards" }).onfinish = () => { cancelAnimationFrame(raf); cv.remove(); }; };
+}
+// one season at a time; on a festival's own day its particles have the sky, in the days before it they go first (8 s). Christmas
+// snow is the season's own, so it settles too, and so are New Year's confetti and fireworks.
+let seasonStop = () => {}, seasonOn = "", seasonT = 0;
+const festKind = s => { const t = s && s.theme, T = window.XiaoMFestTheme; return t && T && T.KIND && T.KIND[t.id] || ""; };
+const ownSky = s => { const n = STILL ? "off" : seasonNow(); return n === "newyear" || n === "winter" && festKind(s) === "snow"; };
+function drawSeason(s) {
+  clearTimeout(seasonT); const lv = festKind(s) && !ownSky(s) ? window.XiaoMFestTheme.level(s.theme) : 0, name = !session || lv === 3 ? "off" : seasonNow();
+  const go = () => { if (name === seasonOn) return; seasonStop(); seasonOn = name === "off" ? "" : name; seasonStop = name === "off" ? () => {} : startSeason(name); };
+  if (name !== "off" && !seasonOn && lv) seasonT = setTimeout(go, 9000); else go();
+}
+function drawSeasonSet() {
+  const v = seasonSet(); $("seasonSeg").querySelectorAll("button").forEach(b => { b.hidden = !isDev() && SEASONS.includes(b.dataset.v); b.classList.toggle("on", b.dataset.v === v); });
+  $("seasonMsg").textContent = STILL ? "Off while this device asks for less motion." : "Petals, leaves or snow by the month, confetti and fireworks for New Year. They settle on the cards; sweep them off with the pointer.";
+}
 function scenes(on, replay) {
   try { scenesRun(on, replay); }
   catch (e) { festErrOf(on ? "greeting" : "greeting off", e); if (route.name === "settings") drawFest(); if (replay) toast("Couldn't play it: " + festErr); }
@@ -3677,10 +3874,10 @@ function scenes(on, replay) {
 function scenesRun(on, replay) {
   clearTimeout(FX.wait); FX.stop(); FX.stop = () => {}; clearTimeout(FX.t);
   const T = window.XiaoMFestTheme;
-  if (!on) { if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) { Pet.wear(face(false)); $("mpAv").innerHTML = face(false); } return; }
-  const s = festStatus(); if (!s || !T) return;
+  if (!on) { drawSeason(null); if (T) T.clear(); celeClose(true); if (window.XiaoMSfx && XiaoMSfx.stop) XiaoMSfx.stop(); if (X) { Pet.wear(face(false)); $("mpAv").innerHTML = face(false); } return; }
+  const s = festStatus(); drawSeason(s); if (!s || !T) return;
   T.apply(s);
-  FX.stop = startFestParticles(s, 15);   // above the page, below menus (20), 小M (26) and sheets
+  if (!ownSky(s)) FX.stop = startFestParticles(s, 15);   // above the page, below menus (20), 小M (26) and sheets
   const [hat, hold] = T.outfit(s);
   if (X) Pet.wear(hat || hold ? (MC && MC.supports(hat, hold) ? MC.html(false, "M", hat, hold) : X.camSVG(hat, hold, "M")) : face(false));
   // 1.1: the Ask M avatar is the same 小M as the button, so he wears the same festival outfit (one 小M everywhere, and the one
@@ -3928,6 +4125,7 @@ function drawFest(s) {
   try {
     s = s || festStatus(); const t = s && s.theme;
     el.textContent = (simDate() && s ? "Pretending today is " + (isoToDmyPad(s.date) || s.date) + ". " : "") + (!t ? "No festival coming up in the next 14 days." : t.daysLeft ? t.en + " in " + t.daysLeft + " day" + (t.daysLeft > 1 ? "s" : "") + "." : "Today: " + t.en + "!");
+    drawSeasonSet();
     $("simBox").hidden = $("simClear").hidden = !isDev();
     $("simDate").value = simDate(); syncDmy($("simDate"));
   } catch (e) { festErrOf("festival card", e); }
@@ -3936,6 +4134,7 @@ function drawFest(s) {
 }
 $("simDate").addEventListener("change", e => { store.set("mSimDate", e.target.value || ""); festKey = festKeyNow(); scenes(true, true); });
 $("simClear").addEventListener("click", () => { store.set("mSimDate", ""); festKey = festKeyNow(); scenes(true); });
+$("seasonSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; store.set("mSeason", b.dataset.v); drawSeasonSet(); scenes(true); });
 $("festReplay").addEventListener("click", () => scenes(true, true));
 // a new day while the app stays open (left open past midnight): look at the date every minute, not only when data changes
 setInterval(() => { if (session && festKey && !document.hidden) festAfterData(); }, 60000);
