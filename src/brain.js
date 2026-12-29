@@ -36,7 +36,7 @@
     let t = " " + spell(String(q || "").toLowerCase().replace(/[’`]/g, "'")) + " ";
     t = t.replace(/\d{4}-\d{1,2}-\d{1,2}/g, " @t ").replace(/\d{1,2}月\d{1,2}[日号]?/g, " @t ").replace(/\d{1,2}[号日]/g, " @t ")
       .replace(new RegExp(`\\b\\d{1,2}\\s*(?:${MONTHS})[a-z]*\\b`, "g"), " @t ").replace(new RegExp(`\\b(?:${MONTHS})[a-z]*\\s*\\d{1,2}\\b`, "g"), " @t ")
-      .replace(/\b(?:19|20)\d\d\s*年?|\b(?:19|20)\d\d\b/g, " @y ");
+      .replace(/\b(?:19|20)\d\d\s*年?|\b(?:19|20)\d\d\b|\blast year\b|\btahun (?:lepas|lalu)\b|去年|前年|上一年/g, " @y ");
     (ctx.drives || []).filter(d => d && d.length > 1).sort((a, b) => b.length - a.length).forEach(d => {
       t = t.replace(new RegExp((/^[a-z0-9]/i.test(d) ? "\\b" : "") + esc(d.toLowerCase()) + (/[a-z0-9]$/i.test(d) ? "\\b" : ""), "g"), " @d "); });
     t = t.replace(/\bm\s?\d{1,2}\b/g, " @d ");
@@ -111,7 +111,7 @@
     words(low).forEach(w => { if (/^[一-鿿]/.test(w)) w.replace(ZHFILL, " ").split(" ").filter(Boolean).forEach(x => toks.push({ w: x, zh: true })); else { const b = w.replace(/'s$|'/g, ""); if (b.length > 1 || /\d/.test(b)) toks.push({ w: b, look: LOOK.has(b) }); } });
     const R = rows.map(r => r._ix && r._ix.k === r.name + r.more + r.side ? r : Object.assign(r, { _ix: { k: r.name + r.more + r.side, nw: words(r.name).flatMap(x => /'s$/.test(x) ? [x.replace(/'/g, ""), x.slice(0, -2)] : [x.replace(/'/g, "")]), nf: flat(r.name), mw: words(r.more), mf: flat(r.more), sw: words(r.side), sf: String(r.side || "").toLowerCase() } }));
     // how well one word fits one job: in its name (whole, start, inside, misspelt), then its notes and place; drive, editor and year only narrow it down
-    const fit = (t, x) => { const a = fit1(t, x), o = SAME[t.w]; return a || (o ? .9 * fit1({ w: o, zh: /^[一-鿿]/.test(o) }, x) : 0); };
+    const fit = (t, x) => { const a = fit1(t, x), o = SAME[t.w]; return o && a < 2.7 ? Math.max(a, .9 * fit1({ w: o, zh: /^[一-鿿]/.test(o) }, x)) : a; };
     const fit1 = (t, x) => { const w = t.w; if (/^(?:19|20)\d\d$|^m\d{1,2}(?:20\d\d)?$/.test(w) || who.has(w)) return 0;
       if (t.zh) { const n = lcs(w, x.nf), ok = n >= 2 && (n >= w.length * .5 || n >= 3); if (ok) return n === w.length ? 3 : 2.4; return w.length >= 2 && x.mf.includes(w) ? 1.6 : 0; }
       if (x.nw.includes(w)) return 3; if (w.length >= 3 && x.nw.some(n => n.startsWith(w))) return 2.8; if (w.length >= 4 && (x.nf.includes(w) || x.nw.some(n => n.length >= 4 && w.startsWith(n) && w.length - n.length >= 3 && x.nw.some(m => m !== n && (m.startsWith(w.slice(n.length)) || m === SAME[w.slice(n.length)] || near(w.slice(n.length), m)))))) return 2.6;

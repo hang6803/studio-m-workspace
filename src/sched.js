@@ -3,6 +3,9 @@
 //   nameLike(a, b)                 two shoot names are the same shoot (case, spaces, small differences don't matter)
 //   sameIn(shoots, s)              the shoot already saved that is s (a shared day and a name like it)
 //   dupsOf(shoots)                 copies: the same shoot saved more than once (the first one saved stays)
+//   dates(text, today)             the days in a sentence, English / 中文 / Malay: { days, rest: the text without them }
+//   time(text)                     the time in it, "3pm - 5pm": { time, rest }
+//   yearIn(text, today)            the year it names ("last year", 去年, 2025), or ""
 //   timeOf(s) / notesOf(s) / pack(time, notes)
 //                                  a shoot's time lives in its notes as a first line "⏰ 2.30pm – 8.30pm", so it is kept by
 //                                  every version of the server (no new column) and still reads fine in the sheet
@@ -33,6 +36,83 @@
     return extra;
   }
 
+  // ---- days and times in plain words (1.0.18: one reader for the chat, the shoot cards and pasted schedules)
+  const MNAME = "jan(?:uary|uari)?|feb(?:ruary|ruari)?|mar(?:ch)?|mac|apr(?:il)?|may|mei|june?|july?|julai|aug(?:ust)?|ogos|sept?(?:ember)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dis(?:ember)?";   // whole words: Maybank isn't May, Marathon isn't March
+  const MNUM = { jan: 0, feb: 1, mar: 2, mac: 2, apr: 3, may: 4, mei: 4, jun: 5, jul: 6, aug: 7, ogo: 7, sep: 8, oct: 9, okt: 9, nov: 10, dec: 11, dis: 11 }, monthNo = w => MNUM[w.slice(0, 3).toLowerCase()];
+  const noon = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); return x; };
+  const at = (y, m, d) => { const x = new Date(y, m, d, 12); return x.getMonth() === ((m % 12) + 12) % 12 && x.getDate() === d ? x : null; };
+  const DAY_MS = 864e5;
+  function yearIn(q, today) {
+    const y = new Date(today || Date.now()).getFullYear(), l = String(q || "").toLowerCase(), m = l.match(/(?:^|\D)(20\d\d)(?!\d)/); if (m) return m[1];
+    if (/前年|year before last/.test(l)) return String(y - 2); if (/去年|上一年|last year|tahun (?:lepas|lalu)/.test(l)) return String(y - 1);
+    if (/明年|next year(?!'?s? eve)|tahun depan/.test(l)) return String(y + 1); if (/今年|this year|tahun (?:ni|ini)/.test(l)) return String(y); return "";
+  }
+  // a day and month with no year: the coming one, or one just past (30 days in the same year, two weeks across New Year)
+  function near(m, d, t0) { const y = t0.getFullYear(); let last = null;
+    for (const yy of [y - 1, y, y + 1, y + 2, y + 3, y + 4]) { const x = at(yy, m, d); if (!x) continue; last = x; if (t0 - x <= (yy < y ? 14 : 30) * DAY_MS + 36e5) return x; } return last; }
+  const NUMS = "\\d{1,2}(?:st|nd|rd|th)?(?![\\d\\u6708]|[.:]\\d|\\s*(?:am|pm)\\b)", SEP = "\\s*(?:,\\s*(?:and|&)?|，|、|&|\\+|and|dan|to|until|till|hingga|sampai|-|–|—|~|和|跟|到|至)\\s*", LIST = `${NUMS}(?:${SEP}${NUMS})*`;
+  const ZD = "\\d{1,2}(?:\\s*[日号號])?(?![\\d\\u6708]|[.:]\\d|\\s*(?:am|pm|点)\\b)", ZLIST = `${ZD}(?:${SEP}${ZD})*`;
+  const TO = /^\s*(?:to|until|till|hingga|sampai|-|–|—|~|到|至)\s*$/i;
+  // "5, 12 and 19", "5-7" -> [[5, 5], [12, 12], [19, 19]], [[5, 7]]
+  function spans(l) { const out = []; let last = 0, m; const re = /\d{1,2}/g;
+    while ((m = re.exec(l))) { const gap = l.slice(last, m.index).replace(/^\s*(?:st|nd|rd|th|[日号號])/i, ""); if (out.length && TO.test(gap)) out[out.length - 1][1] = +m[0]; else out.push([+m[0], +m[0]]); last = re.lastIndex; } return out; }
+  const WK = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, aha: 0, isn: 1, sel: 2, rab: 3, kha: 4, jum: 5, sab: 6, 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+  const WNAME = "sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|mon|tues?|wed|weds|thu|thurs?|fri|sat|ahad|isnin|selasa|rabu|khamis|jumaat|sabtu";
+  function dates(q, today) {
+    const t0 = noon(today || Date.now()), src = String(q || ""), found = []; let t = src;
+    const plus = n => { const x = new Date(t0); x.setDate(x.getDate() + n); return x; };
+    const scan = (re, f) => { t = t.replace(new RegExp(re, "gi"), (...a) => { const i = a.findIndex((x, k) => k && typeof x === "number"), r = f(a.slice(0, i)); if (!r) return a[0]; found.push({ i: a[i], e: a[i] + a[0].length, ...r }); return "\u0001".repeat(a[0].length); }); };
+    const list = (l, m, y) => { const ds = []; for (const [a, b] of spans(l)) { const x = y ? at(y, m, a) : near(m, a, t0), z = x && at(x.getFullYear(), m, b); if (!x || !z || z < x) return null; ds.push([x, z]); } return { ds, m, y }; };
+    const zy = w => w ? +(/^\d/.test(w) ? parseInt(w, 10) : yearIn(w, t0)) : 0, full = y => y ? (+y < 100 ? 2000 + +y : +y) : 0;
+    scan("(20\\d\\d)[-/.](\\d{1,2})[-/.](\\d{1,2})(?!\\d)", m => { const x = at(+m[1], m[2] - 1, +m[3]); return x && { ds: [[x, x]] }; });
+    scan("\\b(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?(?![\\d/])", m => { if (+m[2] > 12 || !+m[2] || !+m[1] || (!m[3] && m[1] === "24" && m[2] === "7")) return null; const x = m[3] ? at(full(m[3]), m[2] - 1, +m[1]) : near(m[2] - 1, +m[1], t0); return x && { ds: [[x, x]] }; });
+    scan(`(?:(20\\d\\d\\s*年?|今年|明年|去年|前年)\\s*的?)?(\\d{1,2})月份?\\s*(${ZLIST})`, m => +m[2] >= 1 && +m[2] <= 12 && list(m[3], m[2] - 1, zy(m[1])));
+    scan(`\\b(${LIST})\\s*(?:of\\s+)?(${MNAME})\\b\\.?(?:,?\\s*(20\\d\\d)\\b)?`, m => list(m[1], monthNo(m[2]), +m[3] || 0));
+    scan(`\\b(${MNAME})\\b\\.?\\s*(${LIST})(?:,?\\s*(20\\d\\d)\\b)?`, m => m[1].toLowerCase() !== "mac" && list(m[2], monthNo(m[1]), +m[3] || 0));
+    // a day with no month: this month, or the next one when it has passed
+    const loose = l => { const ds = []; let m0 = t0.getMonth() + (spans(l)[0][0] < t0.getDate() ? 1 : 0); for (const [a, b] of spans(l)) { const x = at(t0.getFullYear(), m0, a); if (!x) return null; let z = at(t0.getFullYear(), m0, b); if (z && z < x) z = at(t0.getFullYear(), ++m0, b); if (!z) return null; ds.push([x, z]); } return { ds }; };
+    scan(`\\d{1,2}(?:${SEP}\\d{1,2}(?=[\\s,，、&\\-–~和跟到至]*\\d*\\s*[日号號])|\\s*[日号號](?:${SEP}\\d{1,2}\\s*[日号號])?|${SEP}\\d{1,2}\\s*[日号號])+`, m => /[日号號]/.test(m[0]) && loose(m[0]));
+    scan(`\\b\\d{1,2}(?:st|nd|rd|th)(?:${SEP}\\d{1,2}(?:st|nd|rd|th))*\\b(?!\\s*(?:anniversary|birthday|edition|floor|place|draft|annual|year|month|generation|gen)\\b)`, m => loose(m[0]));
+    scan("大后天", () => ({ ds: [[plus(3), plus(3)]] })); scan("\\bday after (?:tomorrow|tmr)\\b|后天|後天|\\blusa\\b", () => ({ ds: [[plus(2), plus(2)]] }));
+    scan("\\b(?:tomorrow|tomorow|tommorow|tommorrow|tmr|tmrw|tml|tmw|esok|besok)\\b|明天|明日|明早|明晚", m => ({ ds: [[plus(1), plus(1)]], keep: /早|晚/.test(m[0]) }));
+    scan("\\b(?:today|tonight|hari (?:ini|ni))\\b|今天|今日|今晚|今早", () => ({ ds: [[plus(0), plus(0)]] })); scan("\\b(?:yesterday|semalam)\\b|昨天|昨日", () => ({ ds: [[plus(-1), plus(-1)]] }));
+    // weekdays: the coming one; "next" / 下 is the one in next week (Monday first)
+    const wd = (w, wk) => { const mon = -((t0.getDay() + 6) % 7), idx = (w + 6) % 7; return wk == null ? plus((w - t0.getDay() + 7) % 7) : plus(mon + 7 * wk + idx); };
+    const exact = found.length > 0 && found.some(f => f.m != null || f.ds[0][0]); const week = r => exact ? { ds: [] } : r;   // "Sat 5 Dec": the weekday only repeats the date
+    scan("(?:(next|this|coming)\\s+)?\\bweekend\\b|(下|这|這|本)?(?:个|個)?周末|\\b(?:hujung minggu)(\\s+depan)?", m => { const n = /next|下|depan/.test(m[0]) ? 1 : 0, a = wd(6, n); return week({ ds: [[a, new Date(+a + DAY_MS)]] }); });
+    scan(`(?:\\b(next|this|coming)\\s+)?\\b(${WNAME})\\b(\\s+(?:depan|ni|ini))?`, m => { const w = WK[m[2].slice(0, 3).toLowerCase()], x = wd(w, /next/i.test(m[1] || "") || /depan/i.test(m[3] || "") ? 1 : null); return week({ ds: [[x, x]] }); });
+    scan("(?:\\b(next|this|coming|on)\\s+)\\bsun\\b|\\bsun\\b(?=\\s*(?:$|[,.?!]|\\d|at\\b|@))", m => { const x = wd(0, /next/i.test(m[1] || "") ? 1 : null); return week({ ds: [[x, x]] }); });   // Sun Life isn't a Sunday
+    scan("(下下|下|这|這|本|上)?(?:个|個)?(?:周|週|星期|礼拜|禮拜)(六日|六天|[日天一二三四五六])", m => { const k = { 下下: 2, 下: 1, 上: -1 }[m[1]], a = wd(WK[m[2][0]], k == null ? null : k); return week({ ds: [[a, m[2].length > 1 ? new Date(+a + DAY_MS) : a]] }); });
+    found.sort((a, b) => a.i - b.i);
+    // "31 Dec to 2 Jan", "Fri to Sun", 12月31日到1月2日: a range between two of them
+    const out = []; let rest = "", last = 0;
+    found.forEach((f, k) => { const gap = src.slice(last, f.i), p = k && found[k - 1], join = p && TO.test(gap) && p.ds.length && f.ds.length;
+      if (join) { const a = out[out.length - 1]; let b = f.ds[0][1]; for (let n = 0; b < a[0] && n < 60; n++) b = f.m != null ? new Date(b.getFullYear() + 1, b.getMonth(), b.getDate(), 12) : new Date(+b + 7 * DAY_MS); a[1] = b; out.push(...f.ds.slice(1)); }
+      else { rest += (k && /^\s*(?:,|，|、|&|and|dan|和|跟)\s*$/i.test(gap) ? "" : gap) + " "; f.ds.forEach(x => out.push(x.slice())); }
+      last = f.e; });
+    rest += src.slice(last);
+    const days = new Set(); out.forEach(([a, b]) => { for (let x = new Date(a), n = 0; x <= b && n < 92; n++, x.setDate(x.getDate() + 1)) days.add(ymd(x)); });
+    return { days: [...days].sort(), rest: rest.replace(/[ \t]{2,}/g, " ").trim() };
+  }
+  // the time: "3-5pm", "9am to 1pm", 下午3点半, "14:00"
+  function time(q) {
+    const src = String(q || ""), T = "(\\d{1,2})(?:[.:](\\d{2}))?\\s*(am|pm)?", E = "(\\d{1,2})(?:[.:](\\d{2}))?\\s*(am|pm)\\b", say = (h, m, p) => `${+h}${m && m !== "00" ? "." + m : ""}${p}`;
+    const cut = (m, time) => ({ time, rest: (src.slice(0, m.index) + " " + src.slice(m.index + m[0].length)).replace(/[ \t]{2,}/g, " ").trim() });
+    let m = src.match(new RegExp(`(?:^|[^\\d.:/])()${T}\\s*(?:-|–|—|~|to|until|till|到|至)\\s*${E}`, "i")), before = m && src.slice(0, m.index + 1);
+    if (m && !m[4] && new RegExp(`(?:^|[^\\d\\s]|\\d{3})\\s*(?:\\b(?:${MNAME})\\.?|\\d{1,2}(?:月|/))\\s*$`, "i").test(before + (/^\d/.test(m[0]) ? "" : m[0][0]))) m = null;   // "Jan 5 - 10am": the 5 is the day
+    if (m) { const lead = /^\d/.test(m[0]) ? 0 : 1, p2 = m[7].toLowerCase(), p1 = (m[4] || (+m[2] === 12 || +m[2] < +m[5] && +m[5] !== 12 ? p2 : p2 === "pm" ? "am" : "pm")).toLowerCase();
+      return cut({ index: m.index + lead, 0: m[0].slice(lead) }, `${say(m[2], m[3], p1)} - ${say(m[5], m[6], p2)}`); }
+    m = src.match(new RegExp(`(?:^|[^\\d.:/])${E}`, "i"));
+    if (m) { const lead = /^\d/.test(m[0]) ? 0 : 1; return cut({ index: m.index + lead, 0: m[0].slice(lead) }, say(m[1], m[2], m[3].toLowerCase())); }
+    const Z = "(上午|早上|早|中午|下午|傍晚|晚上|晚)?\\s*(\\d{1,2})\\s*[点點](?:\\s*(半|\\d{1,2})\\s*分?)?";
+    m = src.match(new RegExp(`${Z}(?:\\s*(?:-|–|~|到|至)\\s*${Z})?`));
+    if (m && +m[2] < 25) { const one = (w, h, x, was) => { h = +h; const pm = h > 12 || (w ? !/早|上午/.test(w) && !(h === 12 && /晚/.test(w)) : was ? was === "pm" || h === 12 : h < 7 || h === 12), hh = h > 12 ? h - 12 : h; return [say(hh, x === "半" ? "30" : x ? pad(x) : "", pm ? "pm" : "am"), pm ? "pm" : "am"]; };
+      const a = one(m[1], m[2], m[3]); return cut(m, a[0] + (m[5] ? " - " + one(m[4], m[5], m[6], a[1])[0] : "")); }
+    m = src.match(/(?:^|[^\d.:/])([01]?\d|2[0-3]):([0-5]\d)(?:\s*(?:-|–|~|to|到|至)\s*([01]?\d|2[0-3]):([0-5]\d))?(?![\d:])/);
+    if (m) { const lead = /^\d/.test(m[0]) ? 0 : 1, f = (h, x) => say(h % 12 || 12, x, h > 11 ? "pm" : "am"); return cut({ index: m.index + lead, 0: m[0].slice(lead) }, f(+m[1], m[2]) + (m[3] ? " - " + f(+m[3], m[4]) : "")); }
+    return { time: "", rest: src };
+  }
+
   // ---- a pasted schedule
   // "18 - Livestream test, 11am", or a day on its own line ("20th") with its jobs below, a time line ("2.30pm - 8.30pm")
   // before a name, notes and @mentions under it, "Venue: …" / "Location: …" / "地点：…" for the place.
@@ -46,14 +126,26 @@
     const lines = String(q).replace(/[⁦-⁩‎‏]/g, "").split(/\r?\n/).map(l => l.trim());
     // a day: "20th" alone, "18 - text", "21st text"; not "1 Photo" (a count) or "2-3min" (a range)
     const DAY = /^(\d{1,2})(?:(st|nd|rd|th)\b\s*[-–—:.)]?|\s*[-–—:)]|\s*$)\s*(.*)$/i;
-    const MM = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec", mon = (String(q).toLowerCase().match(new RegExp(`\\b(${MM})[a-z]*\\b(?![ \\t]*\\d)`)) || [])[1];
-    const dayOf = d => { let y = t0.getFullYear(), m = mon ? MM.split("|").indexOf(mon) : t0.getMonth();
-      if (!mon && d < t0.getDate() - 3) m++; if (mon && (m < t0.getMonth() || (m === t0.getMonth() && d < t0.getDate() - 3))) y++; if (m > 11) { m = 0; y++; } const x = new Date(y, m, d, 12); return x.getDate() === d ? ymd(x) : ""; };
+    // the month: a header line ("Feb", "January schedule", 2月行程) counts from there on; before the first one, any month named above the first day
+    const HEAD = new RegExp(`(?:\\b(${MNAME})\\b|(?:^|\\D)(\\d{1,2})月(?:份)?(?!\\d))(?:\\s*(20\\d\\d))?|(20\\d\\d)\\s*年?\\s*(\\d{1,2})月(?!\\d)`, "i");
+    const head = l => { const m = l.match(HEAD); if (!m) return null; const mo = m[1] ? monthNo(m[1]) : (m[5] || m[2]) - 1; return mo >= 0 && mo < 12 ? { mo, y: +(m[3] || m[4] || (l.match(/20\d\d/) || [])[0]) || 0, bare: !l.replace(m[0], " ").replace(/20\d\d|\b(?:schedules?|shoots?|updates?|list|calendar|jadual|plan|for|the|of|studio|m)\b|拍摄|行程|日程|安排|年|份|的|表/gi, " ").replace(/[^\p{L}\p{N}]+/gu, "") } : null; };
+    const firstDay = lines.findIndex(l => DAY.test(l)), top = lines.slice(0, Math.max(0, firstDay)).map(head).find(Boolean) || lines.map(head).find(h => h && h.bare);
+    let mo = top || null, prev = 0;
+    const dayOf = d => {
+      if (mo) { const nm = t0.getMonth(), back = (nm - mo.mo + 12) % 12 === 1 || (nm === mo.mo), y = mo.y || t0.getFullYear() + (back ? (nm === 0 && mo.mo === 11 ? -1 : 0) : mo.mo < nm ? 1 : 0); const x = at(y, mo.mo, d); return x ? ymd(x) : ""; }
+      const x = at(t0.getFullYear(), t0.getMonth() + (d < t0.getDate() - 3 ? 1 : 0), d); return x ? ymd(x) : ""; };
+    // numbers that run on past the end of the month with no new header ("30, 31, 2, 3"): the next month
+    const step = d => { if (mo && prev && d < prev - 15) mo = { mo: (mo.mo + 1) % 12, y: mo.y ? mo.y + (mo.mo === 11 ? 1 : 0) : 0 }; prev = d; return dayOf(d); };
+    // 1) 2) 3) is a list of things, not the 1st, 2nd and 3rd
+    const nums = lines.map(l => (l.match(/^(\d{1,2})\s*\)/) || [])[1]).filter(Boolean).map(Number), listed = nums.length > 1 && nums.every((n, i) => n === i + 1);
     const lower = Object.fromEntries(team.map(n => [n.toLowerCase(), n]));
     const crewOfText = t => { const out = new Set(); (t.match(/@\s?([^@\n,，]+?)(?=\s*(?:@|$|,|，|\n))/g) || []).forEach(m => {
         const w = m.replace(/^@\s?/, "").replace(/\(.*?\)/g, "").trim().toLowerCase(); if (!w) return;
         if (/^(all|everyone|team|全部|大家)$/.test(w)) team.filter(n => n !== "M").forEach(n => out.add(n));
         else { const hit = lower[w] || team.find(n => w.includes(n.toLowerCase()) || n.toLowerCase().includes(w)); if (hit) out.add(hit); } }); return [...out]; };
+    const OWN = new RegExp(`^((?:${LIST})\\s*(?:of\\s+)?(?:${MNAME})\\b\\.?(?:,?\\s*20\\d\\d\\b)?|(?:${MNAME})\\b\\.?\\s*(?:${LIST})(?:,?\\s*20\\d\\d\\b)?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?(?![\\d/]))\\s*(?:\\((?:${WNAME}|sun)\\)|(?:${WNAME}|sun)\\b)?\\s*[-–—:.)]?\\s*(.*)$`, "i");
+    const OWNZ = new RegExp(`^((?:20\\d\\d\\s*年\\s*)?\\d{1,2}月\\s*${ZLIST})\\s*(?:[(（]?(?:周|星期|礼拜)?[日天一二三四五六][)）]|(?:周|星期|礼拜)[日天一二三四五六])?\\s*[-–—:：.)]?\\s*(.*)$`);
+    const run = (a, b) => { const o = []; for (let x = new Date(a + "T12:00:00"), n = 0; ymd(x) <= b && n < 92; n++, x.setDate(x.getDate() + 1)) o.push(ymd(x)); return o; };
     const out = []; let day = "", cur = null;
     const close = () => { if (cur && cur.name) out.push(cur); cur = null; };
     const start = (d, text) => { close(); cur = { day: d, name: "", time: "", place: "", notes: [], raw: [] }; if (text) addLine(text); };
@@ -70,8 +162,14 @@
       cur.notes.push(l);
     };
     lines.forEach(l => {
+      if (listed && /^\d{1,2}\s*\)/.test(l)) l = l.replace(/^\d{1,2}\s*\)\s*/, "");
+      // a line that starts with its own date: "5 Jan - …", "1月5日 …", "5-7 - …", "5 & 6 Jan (Mon) …"
+      const own = l.match(OWN) || l.match(OWNZ), od = own && dates(own[1], t0).days; if (od && od.length) { close(); day = od; if (own[2]) start(day, own[2]); return; }
+      const rg = l.match(/^(\d{1,2})(?:st|nd|rd|th)?\s*(-|–|~|to|&|,|and|到|至|和)\s*(\d{1,2})(?:st|nd|rd|th|[日号])?\s*(?:[-–—:]\s*(.*)|)$/i);
+      if (rg && +rg[1] && +rg[3] <= 31 && (+rg[3] > +rg[1] || +rg[1] > 25) && !(rg[4] === undefined && false)) { close(); const a = step(+rg[1]), b = step(+rg[3]); if (a && b) { day = TO.test(rg[2]) ? run(a, b) : [a, b]; if (rg[4]) start(day, rg[4]); return; } }
+      const hd = !/^\d{1,2}(?!月|\d)/.test(l) && head(l); if (hd && hd.bare) { close(); day = ""; prev = 0; mo = hd; return; }
       const m = l.match(DAY);
-      if (m && +m[1] >= 1 && +m[1] <= 31 && !(m[3] && !m[2] && /^\d/.test(m[3])) && !/^\d{1,2}\s*(?:am|pm)\b/i.test(l) && !/^\d{1,2}[.:]\d{2}/.test(l)) { close(); day = dayOf(+m[1]); if (m[3]) start(day, m[3]); return; }
+      if (m && +m[1] >= 1 && +m[1] <= 31 && !(m[3] && !m[2] && /^\d/.test(m[3])) && !/^\d{1,2}\s*(?:am|pm)\b/i.test(l) && !/^\d{1,2}[.:]\d{2}/.test(l)) { close(); day = step(+m[1]); if (m[3]) start(day, m[3]); return; }
       if (!day) return;
       if (!l) { if (cur && cur.name) close(); return; }
       if (!cur) start(day, l); else addLine(l);
@@ -79,10 +177,10 @@
     close();
     return out.filter(e => e.day).map(e => {
       const all = e.raw.join(" "), hasP = /photo|照片|拍照|摄影/i.test(all), hasV = /video|livestream|live stream|视频|录像|摄像/i.test(all);
-      return { name: e.name.slice(0, 120), dates: [e.day], location: e.place.slice(0, 200), type: hasP && !hasV ? "photo" : hasV && !hasP ? "video" : "both",
+      return { name: e.name.slice(0, 120), dates: [].concat(e.day), location: e.place.slice(0, 200), type: hasP && !hasV ? "photo" : hasV && !hasP ? "video" : "both",
         crew: crewOfText(all), time: e.time, notes: e.notes.join("\n") };
     });
   }
 
-  g.MSched = { parse, nameLike, sameIn, dupsOf, timeOf, notesOf, pack };
+  g.MSched = { dates, time, yearIn, monthNames: MNAME, parse, nameLike, sameIn, dupsOf, timeOf, notesOf, pack };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -60,11 +60,19 @@ html:not(.m-scenes) .bd-ov, html:not(.m-scenes) .fx-layer { display: none !impor
 const M_WRITE = `<script>
 // The Workspace's Export: this page's own styled Excel file (the original Studio M_Backup layout) for one year, handed back
 // as a file for the Workspace to save
-window.mExport = async function (y) {
+window.mExport = async function (y, shell) {
   await loadXlsx();
+  // the Workspace's rows, read the way this page reads the Sheet: this page's own copy can be empty or minutes old
+  const own = rows;
+  if (shell) rows = JSON.parse(shell).map(function (o) { const r = {}; Object.keys(o).forEach(function (k) { const v = o[k]; if (v === "" || v == null) return;
+    if (k === "sec" || k === "ord" || k === "no") r[k] = Number(v); else if ((k === "parts" || k === "history") && typeof v === "string") { try { r[k] = JSON.parse(v); } catch (e) {} }
+    else r[k] = k === "backedUp" ? !/^(false|0|no)$/i.test(String(v)) : typeof v === "object" ? v : String(v); }); return r; }).sort(byExcelNo);
+  try {
   const wb = new ExcelJS.Workbook(); wb.creator = "Studio M Backup"; wb.created = new Date();
-  yearSheets(String(y)).forEach(function (s) { addStyledSheet(wb, s.sheet, s.blocks); });
-  return { name: "Studio M_Backup " + y + ".xlsx", data: await wb.xlsx.writeBuffer() };
+  let n = 0;
+  yearSheets(String(y)).forEach(function (s) { s.blocks.forEach(function (b) { n += b.list.length; }); addStyledSheet(wb, s.sheet, s.blocks); });
+  return { n: n, name: "Studio M_Backup " + y + ".xlsx", data: await wb.xlsx.writeBuffer() };
+  } finally { rows = own; }
 };
 window.mReady = function () {
   try {
