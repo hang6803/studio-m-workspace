@@ -406,7 +406,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const uid = () => "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const datesOf = s => String(s.dates || "").split(",").map(x => x.trim()).filter(Boolean);
 const crewOf = s => String(s.crew || "").split(",").map(x => x.trim()).filter(Boolean);
-// A message on a clapperboard at the bottom: it stays as long as it takes to read, waits while the pointer is on it, and closes with a
+// A message on a clapperboard. One that must be seen (an error, a rejection, an update) stands in the middle over a blurred page, and a
+// click beside it puts it away; the rest are small and out of the way (toastPlace). It stays as long as it takes to read, waits while the pointer is on it, and closes with a
 // click. One that comes while another has only just appeared waits its turn, so none is lost. keep: stays until it is answered.
 const TOASTS = [];
 function toast(text, label, fn, keep) {
@@ -418,15 +419,16 @@ function toast(text, label, fn, keep) {
   if (label && !keep) { if (!on.keep && !on.label && seen < 3000) TOASTS.unshift(on); toastShow(m); return; }   // one with a button (Undo) can't wait: the one it covers comes back after
   TOASTS.splice(TOASTS.filter(x => !x.keep).length, 0, m); clearTimeout(toast.t); toast.t = setTimeout(toastNext, on.keep ? 0 : Math.max(0, 3000 - seen));
 }
-function toastNext() { clearTimeout(toast.t); const m = TOASTS.shift(); if (m) toastShow(m); else {
-  toast.on = null; const t = $("toast"); if (STILL || t.hidden) { t.hidden = true; return; }
+function toastNext() { clearTimeout(toast.t); $("toast").classList.remove("hold"); const m = TOASTS.shift(); if (m) toastShow(m); else {
+  toast.on = null; const t = $("toast"); $("toastVeil").classList.remove("on"); if (STILL || t.hidden) { t.hidden = true; return; }
   t.classList.remove("in", "next"); t.classList.add("out"); clearTimeout(toast.out); toast.out = setTimeout(() => { t.hidden = true; t.classList.remove("out"); }, 300);   // the stick opens and the board drops away
 } }
 function toastShow(m) {
   const { text, label, fn, keep } = m, t = $("toast"), sound = /^(Saved|Added|Deleted|Moved|Copied|Done|Updated|Backed up|Sent|Approved|Changed|Exported|Restored|All )|saved\b|backed up\.?$/i.test(text);
   const kind = /not backed up/i.test(text) ? "info" : /^(Couldn't|Can't|Failed|Error|No connection|Wrong|Too many)|failed|not saved|didn't (save|delete)|offline/i.test(text) ? "err" : / rejected$| removed$/.test(text) ? "cut" : sound || /approved|^(New PIN|Marked|PIN reset|Removed|List copied)| on$/.test(text) ? "ok" : "info";
-  clearTimeout(toast.out); const more = !t.hidden && !t.classList.contains("out");   // one after another: the board stays, only the stick claps again
-  t.textContent = ""; t.className = "toast " + kind; toast.on = m; toast.at = performance.now();
+  clearTimeout(toast.out); const mid = keep ? !m.shown : kind === "cut" || (kind === "err" && !/^Offline/.test(text)); m.shown = true;   // an update that comes back after another message is a small one
+  const more = !t.hidden && !t.classList.contains("out") && t.classList.contains("mid") === mid;   // one after another: the board stays, only the stick claps again
+  t.textContent = ""; t.className = "toast " + kind + (mid ? " mid" : ""); $("toastVeil").classList.toggle("on", mid); toast.on = m; toast.at = performance.now();
   // a clapperboard: the stick is up as it comes in, and claps shut
   const el = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const clap = el("span", "tb-clap"); clap.setAttribute("aria-hidden", "true"); clap.append(el("i", "tb-up"), el("i", "tb-lo"));
@@ -447,13 +449,17 @@ function toastShow(m) {
 // there (a small window, a long list): at the bottom in the middle.
 function toastPlace() {
   const t = $("toast"), side = $("side"), a = side.getBoundingClientRect(), last = $("sideEds").lastElementChild; t.classList.remove("aside"); t.style.left = t.style.bottom = t.style.width = "";
-  if (t.hidden || a.width < 180 || !last) return;
+  if (t.hidden || t.classList.contains("mid") || a.width < 180 || !last) return;
   const foot = side.querySelector(".side-me").getBoundingClientRect().top; t.classList.add("aside");
   t.style.left = Math.round(a.left + 12) + "px"; t.style.width = Math.round(a.width - 24) + "px"; t.style.bottom = Math.round(innerHeight - foot + 10) + "px";
   if (foot - 10 - t.offsetHeight - 9 < last.getBoundingClientRect().bottom + 4) { t.classList.remove("aside"); t.style.left = t.style.bottom = t.style.width = ""; }
 }
 addEventListener("resize", toastPlace);
 $("toast").addEventListener("click", toastNext);
+// Beside the one in the middle: the click only puts it away and presses nothing behind it. A click already on its way as it came up doesn't count.
+$("toastVeil").addEventListener("pointerdown", e => e.preventDefault()); $("toastVeil").addEventListener("mousedown", e => e.preventDefault());   // what was being typed in keeps the cursor
+$("toastVeil").addEventListener("click", e => { e.stopPropagation(); if (toast.on && performance.now() - toast.at > 400) toastNext(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && toast.on && $("toast").classList.contains("mid") && $("cele").hidden) { e.stopImmediatePropagation(); e.preventDefault(); toastNext(); } }, true);
 $("toast").addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || !toast.on || toast.on.keep || $("toast").classList.contains("hold")) return;   // move, not enter: the next message can come up under a pointer that is already there
   clearTimeout(toast.t); toast.left -= performance.now() - toast.from; $("toast").classList.add("hold"); });
 $("toast").addEventListener("pointerleave", () => { if (!$("toast").classList.contains("hold")) return; $("toast").classList.remove("hold"); if (!toast.on || toast.on.keep) return; clearTimeout(toast.t); toast.from = performance.now(); toast.left = Math.max(toast.left, 1500); toast.t = setTimeout(toastNext, toast.left); });
