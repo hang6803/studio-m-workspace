@@ -37,6 +37,8 @@ window.Cele2D = (function () {
 
   const CSS = `
 #cele.c2d, #cele.c2d .cele-card, :root.ui1 #cele.c2d .cele-box { animation: none }
+/* 1.0.13: no black behind the scene's own layers: it hid the app while they fade in and out, so a scene cut in and out hard */
+#cele.c2d { background: none }
 #cele.c2d::before { animation: c2In .5s ease-out both }
 #cele.c2d.out { animation: none }
 #cele.c2d.out::before, #cele.c2d.out .c2-back, #cele.c2d.out .c2-front, #cele.c2d.out > .fest-particles, #cele.c2d.out .cele-t, #cele.c2d.out .cele-s,
@@ -494,6 +496,20 @@ window.Cele2D = (function () {
       });
     }));
   }
+  // 1.0.13: the scene's layers that aren't in .c2-back / .c2-front (sky, ground, props) come and go with the rest; 小M himself
+  // never fades. Only one end of each fade is given, so a layer's own opacity and movement carry on underneath
+  // Layers near him turn solid first and go last, the ones far behind the other way round, so nothing behind the sea or the
+  // ground shows through it on the way
+  function fade(out) {
+    if (!cur || still()) return;
+    const L = [];
+    for (let e = cur.root; e && e !== cur.stage; e = e.parentElement) {
+      const ns = [...e.parentElement.children].filter(n => n !== e && !n.matches(".c2-back, .c2-front, .c2-probe, style")); if (ns.length) L.push(ns);
+    }
+    const D = out ? BACK - 100 : 500, one = L.length < 2;
+    L.forEach((ns, i) => { const far = one ? 0 : i / (L.length - 1), late = out ? 1 - far : far, dur = one ? D : D * .5;
+      ns.forEach(n => n.animate(out ? [{ offset: 1, opacity: 0 }] : [{ offset: 0, opacity: 0 }], { delay: one ? 0 : late * D * .5, duration: dur, easing: out ? "ease-in" : "ease-out", fill: out ? "forwards" : "backwards" })); });
+  }
   // flies back to his spot from wherever the scene has him; returns how long that takes
   function close() {
     if (!cur) return 0;
@@ -535,5 +551,5 @@ window.Cele2D = (function () {
     if (conf) conf.remove();
     if (res) { sync(root, res); res.style.visibility = ""; MC.redraw(res); }
   }
-  return { pick, has, html, open, close, done, active: () => !!cur, H, rect };
+  return { pick, open, close, done, fade, active: () => !!cur, H, rect };
 })();

@@ -27,6 +27,10 @@ let bridge = read("vendor/backup/bridge.html");
 const CALL = /const call = \(fn, \.\.\.args\) => new Promise\(\(ok, fail\) =>[\s\S]*?\[fn\]\(\.\.\.args\)\);/;
 must(CALL.test(bridge), "bridge: transport line not found");
 bridge = bridge.replace(CALL, "const call = (fn, ...args) => window.parent.M.api(fn, args);");
+// its Export: in the Mac app the shell saves the file (the window can't download)
+const SAVE = "async save({ filename, data }) {\n";
+must(bridge.includes(SAVE), "bridge: download not found");
+bridge = bridge.replace(SAVE, () => SAVE + `      if (window.parent.__TAURI__) { await window.parent.mSaveFile(data instanceof Blob ? data : new Blob([data]), filename); return { status: "saved" }; }\n`);
 
 // 2) text rewrites (same as the Google page)
 const LOGIN = 'login_needed: "Sign in to claude.ai to open this page and see or save records."';
@@ -42,39 +46,18 @@ must(page.includes('id="calBtn"') && page.includes('id="meBtn"'), "page: calBtn 
 const first = page.indexOf("<script>"), i = page.indexOf("<script>", first + 1);
 must(first >= 0 && i >= 0 && page.slice(i, i + 200000).includes("claude.use"), "page: main script not found");
 // 小M is one: the Backup page's own 小M is hidden (above) and whatever it does (moods, hops, shrugs) is copied onto the shell's 小M
-// The same page also runs a second time as backup.html?scenes, a see-through layer over the whole app: only its birthday and
-// festival scenes and the festival effects (snow…) show, so they play on the home screen and across every page.
-// That copy sends 小M's festival / birthday outfit to the shell's 小M; the Backup page itself doesn't show them again.
 const M_MIRROR = `<script>
 (function () {
   const cam = document.getElementById("cam"), P = window.parent; if (!cam || !P.Pet) return;
-  if (/[?&]scenes\\b/.test(location.search)) {
-    let last = "";
-    const wear = () => { const s = cam.querySelector(".cam-svg"); if (!s) return; const c = s.cloneNode(true); c.className = "cam-svg m25s m25";
-      const h = c.outerHTML; if (h !== last) { last = h; P.Pet.wear(h); } };
-    new MutationObserver(wear).observe(cam, { childList: true }); wear();
-    new MutationObserver(() => P.scenesOpen(!!document.querySelector(".bd-ov"))).observe(document.body, { childList: true });
-    return;
-  }
   const send = () => { const s = cam.querySelector(".cam-svg"); P.Pet.mirror(s ? [...s.classList] : []); };
   new MutationObserver(send).observe(cam, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   send();
 })();
 </script>\n`;
-const M_SCENES = `<script>if (/[?&]scenes\\b/.test(location.search)) document.documentElement.classList.add("m-scenes");</script>
-<style>
+const M_SCENES = `<style>
 html:not(.m-scenes) .bd-ov, html:not(.m-scenes) .fx-layer { display: none !important }
-html.m-scenes, html.m-scenes body { background: transparent !important }
-html.m-scenes body::before, html.m-scenes body::after { display: none !important }
-html.m-scenes body > *:not(.bd-ov):not(.fx-layer):not(script):not(style) { display: none !important }   /* the rest of the page is not drawn at all (was only invisible, and still animating) */
-html.m-scenes body > .bd-ov, html.m-scenes body > .fx-layer { visibility: visible !important }
-html.m-scenes .fx-layer { position: fixed !important; inset: 0 !important; height: auto !important; -webkit-mask-image: none !important; mask-image: none !important }
-/* phones: the greeting card's blur of the whole app behind it was redrawn every frame of the scene (it stuttered); a deeper tint instead */
-@media (pointer: coarse) { html.m-scenes .bd-ov { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg) 86%, transparent) !important } }
 </style>\n`;
 const M_WRITE = `<script>
-// The Workspace's own job form saves through this page: it fills this page's form and presses this page's Save,
-// so adding, editing, backing up, deleting, the outbox and history are this page's own code, exactly as before.
 // The Workspace's Export: this page's own styled Excel file (the original Studio M_Backup layout) for one year, handed back
 // as a file for the Workspace to save
 window.mExport = async function (y) {
@@ -88,122 +71,6 @@ window.mReady = function () {
     if (document.body.classList.contains("booting") || typeof openForm !== "function" || typeof rows === "undefined" || !db) return { ready: false };
     return { ready: true, canWrite: typeof canWrite === "undefined" || !!canWrite, me: me || "", cats: catList() };
   } catch (e) { return { ready: false }; }
-};
-// a job as this page has it right now (the Workspace's form opens from this, not from its own older copy)
-const mSig = function (r) { const t = r && twinOf(r); return r ? [r.id, r.updatedAt || "", sectionOf(r), t ? t.id : "", t ? t.updatedAt || "" : ""].join("|") : ""; };
-window.mJob = function (id) {
-  try {
-    const r = rows.find(function (x) { return x.id === id; }); if (!r) return null;
-    const t = twinOf(r);
-    return JSON.parse(JSON.stringify({ r: r, tw: t || null, no: numOf.get(r.id) || "", sig: mSig(r) }));
-  } catch (e) { return null; }
-};
-// drives used in that year (this page's list: minus the ones removed for the year)
-window.mDrives = function (y, id) {
-  try {
-    const used = rows.filter(function (x) { return String(x.year) === String(y) && x.id !== id; }).flatMap(drivesOf).map(function (d) { return d.toUpperCase(); }).filter(function (d) { return d !== "未知"; });
-    const hid = hiddenDrives[y] || [];
-    return [...new Set(used.filter(function (d) { return !hid.includes(d); }))].sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
-  } catch (e) { return []; }
-};
-let mBusy = false;
-const mWait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
-function mStash(key) { let v = null; try { v = localStorage.getItem(key); } catch (e) {} return v; }
-function mPut(key, v) { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {} }
-const mShut = function (id) { const el = $(id); return el.hidden || el.classList.contains("closing"); };   // closed, or closing (it fades out)
-function mClose() { try { if (!$("cfmScrim").hidden) { cfmAction = null; hideScrim("cfmScrim"); } if (!$("scrim").hidden) closeForm(); } catch (e) {} }
-// this page busy with its own save / delete, or a form left open on it (its unsaved draft is kept first)
-async function mFree() {
-  if ($("saveBtn").disabled || $("form").classList.contains("saving") || $("cfmYes").disabled) return false;
-  if (!mShut("cfmScrim") || !mShut("scrim")) { await mWait(350); if ($("saveBtn").disabled || $("cfmYes").disabled) return false; mClose(); }
-  return true;
-}
-// p = { id, sig, cat, name, parts: [{date, label}], type: video|photo|both, tick: {video, photo}, drives: [], newDrives: [], editor, notes, link, no, force }
-window.mSubmit = async function (p) {
-  const fail = function (msg, more) { return Object.assign({ ok: false, msg: msg }, more || {}); };
-  const st = window.mReady();
-  if (!st.ready) return fail("Backup is still loading. Try again in a moment.");
-  if (!st.canWrite) return fail("Backup is view only right now.");
-  if (!st.me) return fail("Backup doesn't know who you are yet. Lock and sign in again.");
-  if (mBusy) return fail("Still saving the last change.");
-  mBusy = true;
-  try {
-    if (!(await mFree())) return fail("Classic Backup is saving something. Try again in a moment.");
-    const r = p.id ? rows.find(function (x) { return x.id === p.id; }) : null;
-    if (p.id && !r) return fail("This job isn't in Backup any more. It may have been deleted.", { stale: true });
-    if (r && mSig(r) !== p.sig) return fail("Someone changed this job since you opened it. Close the form and open it again.", { stale: true });
-    const key = "draft:" + (r ? "edit:" + r.id : "add:new"), kept = mStash(key);
-    if (typeof draftTimer !== "undefined") clearTimeout(draftTimer);
-    mPut(key, null);
-    const back = function () { if (typeof draftTimer !== "undefined") clearTimeout(draftTimer); mPut(key, kept); };   // a draft from before stays for later
-    openForm(r || null);
-    if ($("scrim").hidden) { back(); return fail("Backup didn't open the form."); }
-    fillCats(p.cat); if ($("f-cat").value !== p.cat) { mClose(); back(); return fail("The category " + p.cat + " isn't in the list."); }
-    $("f-name").value = p.name || "";
-    setParts(p.parts && p.parts.length ? p.parts : [{ date: "", label: "" }]);
-    $("f-date").required = formMode === "add";
-    if (formMode === "add") { $("f-video").checked = p.type !== "photo"; $("f-photo").checked = p.type !== "video"; }
-    else { jobType = p.type; $("f-video").checked = !!(p.tick && p.tick.video); $("f-photo").checked = !!(p.tick && p.tick.photo); }
-    syncMedia();
-    $("f-drive").value = (p.drives || []).join(", ");
-    (p.newDrives || []).forEach(function (d) { if ((p.drives || []).includes(d)) { $("driveNew").value = d; addDrive(); } });   // as "+ New drive" here: back on the year's list
-    $("f-editor").value = p.editor || "";
-    $("f-notes").value = p.notes || "";
-    $("f-link").value = p.link || ""; syncLinkOpen();
-    if (p.no) $("f-no").value = String(p.no); else if (formMode === "add") $("f-no").value = "";   // edit: keeps the No. this form gave it
-    updateNoHint();
-    if (p.force && formMode === "add") {
-      const y = ((getParts().find(function (x) { return x.date; }) || {}).date || "").slice(0, 4) || year;
-      dupOk = y + "|" + $("f-cat").value + "|" + normName($("f-name").value);
-    }
-    const f = $("form");
-    if (!f.checkValidity()) { const bad = f.querySelector(":invalid"); const m = bad ? (bad.id === "f-no" ? "Pick a No. from 1 to " + bad.max + "." : bad.validationMessage) : "Check the form."; mClose(); back(); return fail(m); }
-    let saved = null; const on = function (e) { saved = e.detail || {}; };
-    document.addEventListener("sm:saved", on);
-    const t0 = Date.now();
-    try {
-      f.requestSubmit();
-      // no time limit while the save runs: giving up early would let the same job be saved twice
-      for (;;) {
-        if (saved) { back(); return { ok: true, queued: queuedNow > 0, added: !!saved.added, year: saved.year }; }
-        const msg = $("formMsg").textContent, busy = $("saveBtn").disabled;
-        if (!busy && msg) { mClose(); back(); return fail(msg, { dup: /press Save again/.test(msg) }); }
-        if (!busy && Date.now() - t0 > 400) { mClose(); back(); return fail("Backup didn't save. Try again."); }
-        await mWait(60);
-      }
-    } finally { document.removeEventListener("sm:saved", on); }
-  } finally { mBusy = false; }
-};
-window.mDelete = async function (id, sig) {
-  const st = window.mReady();
-  if (!st.ready) return { ok: false, msg: "Backup is still loading. Try again in a moment." };
-  if (!st.canWrite) return { ok: false, msg: "Backup is view only right now." };
-  if (mBusy) return { ok: false, msg: "Still saving the last change." };
-  mBusy = true;
-  try {
-    if (!(await mFree())) return { ok: false, msg: "Classic Backup is saving something. Try again in a moment." };
-    const r = rows.find(function (x) { return x.id === id; });
-    if (!r) return { ok: false, msg: "This job isn't in Backup any more.", stale: true };
-    if (mSig(r) !== sig) return { ok: false, msg: "Someone changed this job since you opened it. Close the form and open it again.", stale: true };
-    const key = "draft:edit:" + id, kept = mStash(key);
-    if (typeof draftTimer !== "undefined") clearTimeout(draftTimer);
-    mPut(key, null);
-    const back = function () { if (typeof draftTimer !== "undefined") clearTimeout(draftTimer); mPut(key, kept); };
-    openForm(r);
-    if ($("scrim").hidden) { back(); return { ok: false, msg: "Backup didn't open the job." }; }
-    $("delBtn").click();
-    if ($("cfmScrim").hidden || !cfmAction) { mClose(); back(); return { ok: false, msg: "Backup didn't delete it." }; }
-    queuedNow = 0;
-    $("cfmYes").click();
-    for (;;) {   // no time limit while it runs (see mSubmit)
-      const msg = $("formMsg").textContent;
-      if (!$("cfmYes").disabled && mShut("cfmScrim")) {
-        if (mShut("scrim") && !msg) { mPut(key, null); return { ok: true, queued: queuedNow > 0 }; }
-        mClose(); back(); return { ok: false, msg: msg || "Backup didn't delete it." };
-      }
-      await mWait(60);
-    }
-  } finally { mBusy = false; }
 };
 </script>\n`;
 const end = page.lastIndexOf("</body>");

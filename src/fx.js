@@ -9,43 +9,17 @@
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---- sound
-  let ac = null, out = null, verb = null;
+  let ac = null, out = null;
   function ctx() {
     if (ac) { if (ac.state === "suspended") ac.resume().catch(() => {}); return ac; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
     try { ac = new A({ latencyHint: "interactive" }); } catch (e) { return null; }
     out = ac.createDynamicsCompressor(); out.threshold.value = -18; out.ratio.value = 4; out.connect(ac.destination);
-    // a tiny room so tones have air around them (short, made from decaying noise)
-    const len = Math.floor(ac.sampleRate * .35), ir = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-    verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .22; verb.connect(vg); vg.connect(out);
     return ac;
-  }
-  function tone(f, t0, dur, o) {
-    o = o || {};
-    const a = ac, os = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
-    os.type = o.type || "sine"; os.frequency.setValueAtTime(f, t0);
-    if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
-    lp.type = "lowpass"; lp.frequency.value = o.lp || 6000; lp.Q.value = .4;
-    const v = (o.v || .05);
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + (o.a || .004));
-    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
-    os.connect(lp); lp.connect(g); g.connect(out); if (o.wet) g.connect(verb);
-    os.start(t0); os.stop(t0 + dur + .02);
-  }
-  function noise(t0, dur, o) {
-    o = o || {};
-    const a = ac, n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const s = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
-    s.buffer = b; bp.type = "bandpass"; bp.Q.value = o.q || 1.2;
-    bp.frequency.setValueAtTime(o.f || 1200, t0); if (o.to) bp.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(o.v || .03, t0 + dur * .3); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
-    s.connect(bp); bp.connect(g); g.connect(out); s.start(t0);
   }
   // the Apps Script Backup's sound language: soft water drops (a sine that slides up into its note, with a quiet octave),
   // a breath of air for opening and closing, all through a warm low-pass and a short echo
-  const NOTE = { C4: 261.63, G4: 392, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5 };
+  const NOTE = { C4: 261.63, G4: 392, C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5 };
   let bus = null, dry = null, nbuf = null;
   function busOf() {
     if (bus) return bus; const a = ac, desk = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -131,7 +105,6 @@
     if (!pend || RANK[kind] >= RANK[pend]) pend = kind;
     if (!timer) timer = setTimeout(() => { timer = 0; const k = pend; pend = null; play(k); }, 12);
   }
-  fx.play = play; fx.feel = feel;
   fx.sound = on => { if (on === undefined) return get(MUTE) !== "1"; set(MUTE, on ? null : "1"); };
   fx.haptics = on => { if (on === undefined) return get(HAP) !== "0"; set(HAP, on ? null : "0"); };
   fx.canFeel = !!navigator.vibrate || IOS;
@@ -149,7 +122,7 @@
   addEventListener("click", e => {
     const el = e.target.closest && e.target.closest(PRESS); if (!el || el.disabled) return;
     fx("tap");
-    const rip = !still() && !el.closest(".m-host") && el.closest(RIP);   // the card 小M stands on shows no drop (it would spill past its edge)
+    const rip = !still() && el.closest(RIP);   // the card 小M stands on shows no drop (it would spill past its edge)
     if (rip) {   // a ripple of light from where the finger landed
       const el = rip, r = el.getBoundingClientRect(); if (r.width < 24 || r.width > 1400) return;
       const s = document.createElement("span"); s.className = "fx-ripple";

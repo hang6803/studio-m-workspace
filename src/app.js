@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.12";
+const APP_VER = "1.0.13";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -17,7 +17,7 @@ const APP_VER = "1.0.12";
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
 
   // ---- light under the pointer (cards, rows, tiles) and buttons that lean toward it
-  const LIT = ".v1-tile, .row, .bk-row, .card, .tm, .cal .c, .shoot";
+  const LIT = ".v1-tile, .row, .bk-row, .card, .tm, .cal .c";
   let raf = 0, ev = null, mag = null;
   document.addEventListener("pointermove", e => {
     if (!fine.matches) return;
@@ -91,7 +91,7 @@ const APP_VER = "1.0.12";
 
   // tap: an autofocus frame closes in on what you pressed and locks on it (instead of a ripple)
   let af = null;
-  const AF = ".btn, .ibtn, .seg button, .chips button, .chip, .nav-i, .tabs a, .row, .bk-row, .v1-tile, .cal .c, .shoot, .avatar, .link, .sugg button, .find, .menu button, .pc-open";
+  const AF = ".btn, .ibtn, .seg button, .chips button, .chip, .nav-i, .tabs a, .row, .bk-row, .v1-tile, .cal .c, .avatar, .link, .sugg button, .pc-open";
   document.addEventListener("pointerdown", e => {
     const t = e.target instanceof Element && e.target.closest(AF); if (!t || t.disabled || still()) return;
     if (!af) { af = document.createElement("div"); af.className = "v1-af"; af.setAttribute("aria-hidden", "true"); af.innerHTML = "<i></i><i></i><i></i><i></i>"; document.body.append(af); }
@@ -145,7 +145,7 @@ const APP_VER = "1.0.12";
     if (e.key === "/") { const q = document.getElementById("bkQ"); if (q && q.offsetParent) { e.preventDefault(); q.focus(); q.select(); } }
   }, true);
 
-  window.V1 = { count, enter, keys, letterbox, iris };
+  window.V1 = { count, enter, letterbox, iris };
 })();
 
 const MBTN = document.getElementById("mBtn");   
@@ -183,7 +183,7 @@ const SNAP = "linear(0, .25 6%, .68 15%, 1.04 26%, 1.09 32%, 1.05 40%, .995 52%,
 // card opening frame by frame doesn't fight it).
 function flipGrid(el) {
   if (STILL || !window.ResizeObserver) return;
-  const at = new Map(), key = c => c.dataset.n || c.dataset.d || c.getAttribute("href") || c;
+  const key = c => c.dataset.n || c.dataset.d || c.getAttribute("href") || c;
   const look = () => { const out = new Map(); for (const c of el.children) { const r = c.getBoundingClientRect(); out.set(key(c), [r.left, r.top, c]); } return out; };
   let last = look();
   const ro = new ResizeObserver(() => {
@@ -411,7 +411,7 @@ function toast(text, label, fn) {
   t.textContent = ""; t.className = "toast " + kind;
   const i = document.createElement("span"); i.className = "v1-ti " + kind; i.setAttribute("aria-hidden", "true"); i.textContent = { ok: "TAKE ✓", err: "NO SIGNAL", info: "CUE" }[kind];
   const s = document.createElement("span"); s.className = "v1-sub"; s.textContent = text; s.style.setProperty("--n", Math.min(60, text.length)); t.append(i, s);
-  if (window.V1) V1.letterbox(kind);
+  V1.letterbox(kind);
   const ln = document.createElement("i"); ln.className = "v1-tl"; t.style.setProperty("--t", (label ? 10 : 2.4) + "s"); t.append(ln);
   if (kind === "ok") fx("ok");
   if (label) { const b = document.createElement("button"); b.type = "button"; b.className = "toast-act"; b.textContent = label; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
@@ -423,7 +423,7 @@ function range(from, to) {   // every day from..to (max 31), as YYYY-MM-DD
   return out;
 }
 const fx = k => { if (window.UIFx) UIFx(k); else if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} };   // sound + haptic, see fx.js
-const buzz = k => fx(k || "toggle");
+const buzz = () => fx("toggle");
 
 // ---------------------------------------------------------------- Backup rules (the same as the Backup page)
 // Video and Photo of one job are two rows ("Wedding" and "Wedding · Photo", same year and name). A row counts as
@@ -725,7 +725,7 @@ function lock(msg) {
   $("lockMsg").textContent = msg || ""; drawDots();
   $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear(); celePending = null;
   undockM(); closeM(true); MBTN.hidden = true; if (graph) graph.stop();
-  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob(true);
+  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob();
   ppl = null; logRows = null; pplAt = 0; editOpen = null; if (data) data.me = null; shownView = "";
   loadWho();
 }
@@ -832,7 +832,6 @@ document.addEventListener("keydown", e => {
   if ($("lock").hidden) return;
   if (/^\d$/.test(e.key)) key(e.key); else if (e.key === "Backspace") key("del"); else if (e.key === "Enter") key("ok");
 });
-$("lockBtn").addEventListener("click", () => lock());
 
 // the cards under the PIN pad: one at a time, Back returns to the pad
 function showForm(id) {
@@ -910,10 +909,10 @@ const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) stor
 addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
-  if (!STILL && window.V1) V1.iris($("shell"));
+  if (!STILL) V1.iris($("shell"));
   try { localStorage.setItem("me", session.name); } catch (e) {}   // the Classic Backup page reads its user from here
   $("meBtn").textContent = $("meBtn2").textContent = session.name[0].toUpperCase();
-  $("menuName").textContent = $("sideName").textContent = session.name;
+  $("sideName").textContent = session.name;
   $("demoBadge").hidden = !DEMO;
   if (!DEMO && !(data.rows || []).length) { const c = offlineCopy(); if (c && c.all) useCopy(c, true); }
   if (!PHONE.matches) makeGraph();
@@ -942,10 +941,10 @@ addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); 
 // Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
   const next = parse(location.hash), prev = shownView, prevRoute = route;
-  route = next; perch.navAt = performance.now(); paint(); perch();
+  route = next; paint(); perch();
   if (!first && !STILL && prev && prev !== shownView) {
     const el = $("v-" + shownView);
-    if (el) { if (window.V1) V1.enter(el, prevRoute.name, route.name); else el.animate([{ opacity: 0, transform: "translate3d(0, 8px, 0)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" }); }
+    if (el) V1.enter(el, prevRoute.name, route.name);
   }
   if (PHONE.matches && !$("mPanel").hidden && !docked()) closeM(true);
 }
@@ -955,7 +954,6 @@ function paint() {
   const v = { home: "home", calendar: "calendar", team: "team", settings: "settings", backup: "backup", classic: "classic", job: "job" }[route.name] || "list";
   document.querySelectorAll(".view").forEach(s => { s.hidden = s.id !== "v-" + v; });
   $("main").scrollTop = 0; $("views").scrollTop = 0;
-  $("meMenu").hidden = true;
   $("topTitle").textContent = route.name === "drive" ? dName(route.key) : route.name === "editor" ? route.key : route.name === "job" ? "Job" : TITLES[route.name] || "";
   document.body.dataset.route = route.name;
   markNav();
@@ -984,7 +982,6 @@ function markNav() {
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-href]"); if (b) { location.hash = b.dataset.href; return; }
-  if (!e.target.closest("#meMenu, #meBtn, #meBtn2")) $("meMenu").hidden = true;
 });
 $("backBtn").addEventListener("click", () => { if (history.length > 1) history.back(); else location.hash = "#/home"; });
 // your profile is the Team page (you, then everyone); log out is right next to it
@@ -1041,7 +1038,7 @@ function drawAll() {
   if (["drive", "editor", "unbacked", "drives"].includes(route.name)) drawList();
   if (route.name === "job") drawJob();
   if (route.name === "team") drawTeam();
-  if (typeof perch === "function" && session) requestAnimationFrame(() => perch());   // a redraw can take 小M's spot away
+  if (session) requestAnimationFrame(() => perch());   // a redraw can take 小M's spot away
   if (route.name === "backup") drawBackup();
   clearTimeout(remind.t); remind.t = setTimeout(remind, 1500);
   if (team.length) store.set("mNames", team.slice(0, 80));   // suggested in First time / Forgot PIN on this device
@@ -1145,7 +1142,7 @@ function drawStats(year, today, next) {
     <a class="v1-tile" href="#/drives"><small>Drives</small><b data-k="d">0</b><span data-k="ds"></span></a>
     <a class="v1-tile" data-k="sh" href="#/calendar"><small>Next shoot</small><b class="word" data-k="s"></b><span data-k="ss"></span></a>`;
   const q = k => box.querySelector(`[data-k="${k}"]`);
-  if (window.V1) { V1.count(q("n"), rows.length); V1.count(q("u"), un); V1.count(q("d"), drives); } else { q("n").textContent = rows.length; q("u").textContent = un; q("d").textContent = drives; }
+  V1.count(q("n"), rows.length); V1.count(q("u"), un); V1.count(q("d"), drives);
   q("ns").textContent = `in ${year}, ${ok} backed up`;
   q("m").style.width = rows.length ? Math.round(100 * ok / rows.length) + "%" : "0";
   q("u").parentNode.classList.toggle("no", !!un); q("u").parentNode.classList.toggle("ok", !un);
@@ -1232,19 +1229,7 @@ $("pinCard").addEventListener("click", e => {
 const ICON = {
   drive: '<span class="hub drive big"></span>', unbacked: '<span class="hub red big"></span>',
   drives: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="17" cy="12" r="1.3"/><path d="M6.5 12h6"/></svg>',
-  team: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.6 3.5 6"/></svg>'
 };
-function jobRow(r, hide) {
-  const un = unbacked(r);
-  return `<div class="row" data-job="${esc(r.id)}"><i class="dot ${un ? "red" : "green"}" title="${un ? "Not backed up" : "Backed up"}"></i>
-    <a class="r-name" href="#/job/${encodeURIComponent(r.id)}">${esc(r.name)}<small>${esc(sectionOf(r))}</small></a>
-    <span class="r-links">${hide !== "drive" ? drivesOf(r).map(d => `<a href="#/drive/${encodeURIComponent(d)}">${esc(dName(d))}</a>`).join("") : ""}${hide !== "editor" && r.editor ? `<a href="#/editor/${encodeURIComponent(r.editor)}">${esc(r.editor)}</a>` : ""}</span>
-    <span class="r-date">${esc(fmtShort(r.date))}</span></div>`;
-}
-function hubRow(kind, o) {
-  return `<a class="row hubrow" href="#/${kind}/${encodeURIComponent(o.name)}"><span class="hub ${kind === "drive" ? "drive" : "ed"}">${kind === "editor" ? esc(initials(o.name)) : ""}</span>
-    <span class="r-name">${esc(kind === "drive" ? dName(o.name) : o.name)}<small>${o.n} ${o.n === 1 ? "job" : "jobs"}</small></span><span class="r-links">${o.un ? `<em class="red">${o.un} not backed up</em>` : `<em>All backed up</em>`}</span></a>`;
-}
 function setBar(n, un) {
   const b = $("listBar"); b.hidden = !n; if (!n) return;
   const [ok, no] = b.children; ok.style.flexGrow = n - un; no.style.flexGrow = un;
@@ -1300,9 +1285,6 @@ function drawList() {
     }).join("");
     sub = `${total} drives, ${ys[ys.length - 1] || ""}–${ys[0] || ""}. Open one to see its jobs.`;
     tools = ys.length > 1 ? `<div class="list-tools dv-years">${ys.map(y => `<button type="button" class="fchip" data-dy="${y}">${y}${jobsOf(rowsOf(y)).some(j => j.un) ? '<i class="dot red"></i>' : ""}</button>`).join("")}</div>` : "";
-  } else {
-    const es = editorsIn(gYear); title = "Team"; ico = ICON.team; sub = `${team.length} people. Jobs counted for ${gYear}.`;
-    html = es.map(e => hubRow("editor", e)).join("");
   }
   $("listTitle").textContent = title; $("listSub").innerHTML = sub; $("listIco").innerHTML = ico;
   setBar(n, un);
@@ -1328,8 +1310,6 @@ document.addEventListener("click", e => {   // a whole job row opens the job; it
   if (e.target.closest(".bk-det")) return;
   const k = e.target.closest(".bk-row[data-job]");
   if (k) { if (!e.target.closest("a, button:not(.bk-more)")) bkToggle(k); return; }
-  const r = e.target.closest(".row[data-job]"); if (!r || e.target.closest("a, button")) return;
-  location.hash = "#/job/" + encodeURIComponent(r.dataset.job);
 });
 
 // ---------------------------------------------------------------- job page: everything about one job, and what it links to
@@ -1652,12 +1632,6 @@ function secsIn(list) {
 }
 // one card per row of a section; its badges still show both halves (Video and its Photo twin)
 const secJobs = rs => rs.map(r => { const tw = twinOf(r), p = isPhotoSec(sectionOf(r)); return { video: p ? tw : r, photo: p ? r : tw, rows: tw ? [r, tw] : [r], main: r, un: unbacked(r) }; });
-function catsIn(list) {
-  const pos = {};
-  // the order Backup gives its sections (r.sec, or 99 + its place in SECTIONS), each category placed where its first section is
-  list.forEach(r => { const b = baseOf(sectionOf(r)), sec = r.sec != null && r.sec !== "" && isFinite(+r.sec) ? +r.sec : null, k = sec ?? 99 + SECTIONS.indexOf(sectionOf(r)); if (!(b in pos) || k < pos[b]) pos[b] = k; });
-  return Object.keys(pos).sort((a, b) => pos[a] - pos[b]);
-}
 const bkTerms = () => $("bkQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
 function matchStr(r) {
   let s = matchCache.get(r);
@@ -1677,7 +1651,7 @@ function hl(text, ts) {
 function jobCard(j, i, o) {
   o = o || {}; const ts = o.ts || [], num = o.num || numbers();
   const r = j.main, w = whenOf(r), t = splitJob(r).title, no = num.get(r.id);
-    const st = k => j[k] ? `<span class="mt ${selfUnbacked(j[k]) ? "no" : "ok"}" title="${k === "video" ? "Video" : "Photo"}: ${!j[k].backupDate && !j[k].backedUp ? "not backed up" : "backed up" + (j[k].backupDate ? " " + esc(fmtDates([j[k].backupDate])) : "")}">${k === "video" ? "Video" : "Photo"}</span>` : "";
+    const st = k => j[k] ? `<span class="mt ${selfUnbacked(j[k]) ? "no" : "ok"}" title="${k === "video" ? "Video" : "Photo"}: ${selfUnbacked(j[k]) ? "not backed up" : "backed up" + (j[k].backupDate ? " " + esc(fmtDates([j[k].backupDate])) : "")}">${k === "video" ? "Video" : "Photo"}</span>` : "";
     const drives = [...new Set(j.rows.flatMap(drivesOf))];
     const deskMeta = [w.place && hl(w.place, ts), r.notes && `<span class="bk-notes">${hl(r.notes, ts)}</span>`].filter(Boolean);
     const meta = [w.when && `<span class="bk-when-m">${hl(w.when, ts)}</span>`, ...deskMeta].filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
@@ -1772,7 +1746,7 @@ function sheetHide(sc) {
   addEventListener("click", e => { const t = e.target; if (e.detail && t.matches && t.matches(BACK) && (down !== t || up !== t)) { e.stopPropagation(); e.preventDefault(); } }, true); }
 // computer: pop-ups are dialogs in the middle (they rise in and sink back); phone: drawers from the bottom edge
 const DESK = matchMedia("(min-width: 900px)");
-const SHEET_CLOSE = { jobScrim: () => closeJob(), chkScrim: () => closeChk(), shootScrim: () => closeShoot() };
+const SHEET_CLOSE = { askScrim: () => askEnd && askEnd(false), jobScrim: () => closeJob(), chkScrim: () => closeChk(), shootScrim: () => closeShoot() };
 document.querySelectorAll(".scrim > .sheet").forEach(sh => {
   // push it down and it goes; pull it up and it stretches like rubber and springs back. A finger drags it when the drawer
   // is scrolled to its top (down) or can't scroll further (up); otherwise the finger scrolls its content as usual.
@@ -1802,8 +1776,6 @@ function drawBackup(first) {
   if (!bk.year || !ys.includes(bk.year)) bk.year = ys[0];
   const inYear = rows.filter(r => String(r.year) === bk.year), unRows = inYear.filter(unbacked);
   if (!unRows.length) bk.un = false;
-  // years: a red dot where something isn't backed up
-  setHTML($("bkYears"), ys.map(y => `<button type="button" role="tab" data-y="${esc(y)}" aria-selected="${y === bk.year}">${esc(y)}${rows.some(r => String(r.year) === y && unbacked(r)) ? '<i class="dot red"></i>' : ""}</button>`).join(""));
   { const i = ys.indexOf(bk.year), un = y => rows.some(r => String(r.year) === y && unbacked(r));   // ys is newest first: ‹ goes back in time
     $("bkPrev").disabled = i >= ys.length - 1; $("bkNext").disabled = i <= 0;
     $("bkPrev").querySelector(".dot").hidden = !ys.slice(i + 1).some(un); $("bkNext").querySelector(".dot").hidden = !ys.slice(0, Math.max(0, i)).some(un);
@@ -1843,7 +1815,7 @@ function drawBackup(first) {
     const drives = [...new Set(inCat.flatMap(drivesOf))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (bk.drive && !drives.includes(bk.drive)) bk.drive = null;
     const js = secJobs(inCat).filter(j => !bk.drive || drivesOf(j.main).includes(bk.drive));
-    filt = (drives.length > 1 ? `<span class="muted small">Drives</span>${drives.map(d => `<button type="button" class="fchip${bk.drive === d ? " on" : ""}" data-drive="${esc(d)}" aria-pressed="${bk.drive === d}">${esc(d === "未知" ? "Unknown" : d)}</button>`).join("")}` : "") + (js.length > 1 ? sortBtn : noSort);
+    filt = (drives.length > 1 ? `<span class="muted small">Drives</span>${drives.map(d => `<button type="button" class="fchip${bk.drive === d ? " on" : ""}" data-drive="${esc(d)}" aria-pressed="${bk.drive === d}">${esc(dName(d))}</button>`).join("")}` : "") + (js.length > 1 ? sortBtn : noSort);
     html = js.length ? `<div class="bk-rows">${TH}${sortJ(js).map(row).join("")}</div>` : `<div class="bk-empty">No jobs in ${esc(bk.year)} yet.</div>`;
   }
   setHTML($("bkFilters"), filt);
@@ -1855,7 +1827,6 @@ function drawBackup(first) {
 }
 const bkStep = d => { const ys = bkYears(), y = ys[ys.indexOf(bk.year) + d]; if (!y) return; bk.year = y; bk.drive = null; buzz(); drawBackup(); };
 $("bkPrev").addEventListener("click", () => bkStep(1)); $("bkNext").addEventListener("click", () => bkStep(-1));
-$("bkYears").addEventListener("click", e => { const b = e.target.closest("[data-y]"); if (!b || b.dataset.y === bk.year) return; bk.year = b.dataset.y; bk.drive = null; buzz(); drawBackup(); });
 $("bkCats").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; bk.cat = b.dataset.c; bk.drive = null; buzz(); drawBackup(); });
 $("bkUn").addEventListener("click", () => { bk.un = !bk.un; buzz(); drawBackup(); });
 $("bkScope").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { bk.scope = b.dataset.v; bk.all = false; drawBackup(); } });
@@ -1871,8 +1842,6 @@ $("bkFilters").addEventListener("click", e => {
 $("bkList").addEventListener("click", e => {
   const y = e.target.closest(".bk-jump"); if (y) { bk.year = y.dataset.y; $("bkQ").value = ""; buzz(); drawBackup(); $("views").scrollTop = 0; return; }
   if (e.target.closest("#bkAll")) { bk.all = true; return drawBackup(); }
-  if (e.target.closest("#bkNew2")) return newJob();
-  if (e.target.closest("a, [data-job-edit]")) return;
 });
 document.addEventListener("keydown", e => { const r = e.target.closest && e.target.closest(".bk-row[data-job]"); if (r && e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); bkToggle(r); } });
 // ---------------------------------------------------------------- step-by-step forms
@@ -1933,8 +1902,7 @@ function wizGo(form, i, first) {
 // the step a field is on: a check on Save that fails on an earlier step goes back to it
 function wizShow(form, el) { const u = el && el.closest("[data-wz]"); if (form.classList.contains("wiz") && u && /^\d+$/.test(u.dataset.wz)) wizGo(form, +u.dataset.wz - 1); }
 // ---------------------------------------------------------------- job form: add, edit, back up, delete
-// The form is the Workspace's own; Save hands it to Classic Backup (loaded unseen in the background), which saves it with
-// its own code: the same rows, numbers, history, twin rules and outbox as before. Nothing here writes to the Sheet itself.
+// The form is the Workspace's own; Save plans the rows (planJobWrite) and puts them in the outbox (enqueueJobWrite).
 const NOTE_PRESETS = ["FullHD", "Not yet FullHD", "Photo only", "Footage only", "No edit", "Livestream"];
 const ACT = { 新增: "Added", 更新备份: "Backed up", 修改: "Edited", 同步: "Synced" };
 let jf = null;   // { r, tw, type, tick: {video, photo}, drives: Set, extra: [], dup, busy }
@@ -2047,19 +2015,16 @@ function jfNotes() {
 function jfConn() {
   if (!jf) return;
   const off = !!(session && session.offline);
-  $("jfConn").hidden = true;
-  $("jfSave").disabled = $("jfDel").disabled = off || jf.busy || !!jf.gone;
+  $("jfSave").disabled = $("jfDel").disabled = off || !!jf.gone;
   if (off && !$("jfMsg").textContent) $("jfMsg").textContent = "You're offline. Reconnect to save changes.";
   if (!jf.catsOk) { jf.catsOk = true; jfCats(); jfDrives(); }
 }
-const sigOf = (r, tw) => r ? [r.id, r.updatedAt || "", sectionOf(r), tw ? tw.id : "", tw ? tw.updatedAt || "" : ""].join("|") : "";
 // r: the job's row to edit (null for a new job); pre: { name, dates, type } for a new one
 function openJob(r, pre) {
   if (!session) return;
   if (r && !(data.rows || []).some(x => x.id === r.id)) return toast("This job isn't in Backup any more");
-  if (jf) clearTimeout(jf.t);
   const tw = r ? twinOf(r) : null;
-  jfFill(r, tw, r ? numbers().get(r.id) || "" : "", pre, r ? sigOf(r, tw) : "");
+  jfFill(r, tw, r ? numbers().get(r.id) || "" : "", pre);
   sheetShow($("jobScrim")); fx("open");
   jfConn(); jfNoHint();
   if (!r) wizOn($("jobForm"), { titles: ["What's the job?", "Which days?", "Video or photo?", "Which No.?"],
@@ -2067,9 +2032,9 @@ function openJob(r, pre) {
     need: b => { $("jfMsg").textContent = b[0]; jfNeed(b[1]); }, enter: i => { if (i === 3) jfNoHint(); } });
   else { wizOff($("jobForm")); if (matchMedia("(hover: hover)").matches) $("jfName").focus(); }
 }
-function jfFill(r, tw, no, pre, sig) {
+function jfFill(r, tw, no, pre) {
   const j = r ? splitJob(r) : null;
-  jf = { r, tw, sig, no: no || "", type: r ? (tw ? "both" : isPhotoSec(sectionOf(r)) ? "photo" : "video") : (pre && pre.type) || "", tick: { video: false, photo: false }, drives: new Set(r ? drivesOf(r).map(d => d.toUpperCase()).filter(d => d !== "未知") : []), extra: [], busy: false, catsOk: false, touched: false };
+  jf = { r, tw, no: no || "", type: r ? (tw ? "both" : isPhotoSec(sectionOf(r)) ? "photo" : "video") : (pre && pre.type) || "", tick: { video: false, photo: false }, drives: new Set(r ? drivesOf(r).map(d => d.toUpperCase()).filter(d => d !== "未知") : []), extra: [], catsOk: false };
   $("jfTitle").textContent = r ? "Edit job" : "New job";
   $("jfCat").innerHTML = ""; $("jfCat").value = "";
   jfCats(); if (r) $("jfCat").value = baseOf(sectionOf(r));
@@ -2089,7 +2054,7 @@ function jfFill(r, tw, no, pre, sig) {
   $("jfTypeLbl").textContent = r ? "Job type" : "What does this job have?";
   jfType(); jfDrives();
 }
-function closeJob(force) { if (jf && jf.busy && !force) return; if (!$("jobScrim").hidden) fx("close"); sheetHide($("jobScrim")); if (jf) clearTimeout(jf.t); jf = null; }
+function closeJob() { if (!$("jobScrim").hidden) fx("close"); sheetHide($("jobScrim")); jf = null; }
 function normLink(v) {
   v = String(v || "").trim(); if (!v) return "";
   if (!/^https?:\/\//i.test(v)) v = "https://" + v.replace(/^\/+/, "");
@@ -2098,7 +2063,7 @@ function normLink(v) {
 function jfPayload() {
   const parts = jfParts().filter(p => p.date || p.label);
   const no = $("jfNo").value.trim();
-  return { id: jf.r ? jf.r.id : "", sig: jf.sig || "", newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
+  return { id: jf.r ? jf.r.id : "", newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
     drives: [...jf.drives], editor: $("jfEditor").value.trim(), notes: $("jfNotes").value.trim(),
     link: $("jfLinks").value.split(/\n/).map(x => x.trim()).filter(Boolean).join("\n"),
     no: no && String(no) !== String(jf.no) ? +no : null };
@@ -2208,7 +2173,7 @@ function planJobWrite(p) {
   return { ok: true, added: false, year: yr, ops, prevRows };
 }
 function jfSave(force) {
-  if (!jf || jf.busy) return;
+  if (!jf) return;
   const p = jfPayload(), bad = jfCheck(p);
   if (bad) { $("jfMsg").textContent = bad[0]; jfNeed(bad[1]); return; }
   if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to save changes."; return; }
@@ -2229,7 +2194,7 @@ function jfSave(force) {
   enqueueJobWrite(res.ops, res.prevRows, "Backup didn't save");
 }
 function jfDelete() {
-  if (!jf || jf.busy || !jf.r) return;
+  if (!jf || !jf.r) return;
   if (session && session.offline) { $("jfMsg").textContent = "You're offline. Reconnect to delete."; return; }
   const list = [jf.r, jf.tw].filter(Boolean);
   const prevRows = (data.rows || []).slice();
@@ -2247,7 +2212,7 @@ $("jfType").addEventListener("click", e => { const b = e.target.closest("[data-v
 function jfNoHint() {
   const h = $("jfNoHint"); if (!jf) return;
   const d = (jfParts().find(x => x.date) || {}).date || "", y = d.slice(0, 4) || (jf.r ? String(jf.r.year) : String(new Date().getFullYear()));
-  const cat = $("jfCat").value, sec = jf.r ? sectionOf(jf.r) : cat + (jf.type === "photo" ? " · Photo" : "");
+  const cat = $("jfCat").value, sec = jf.r ? sectionOf(jf.r) : cat + (jf.type === "photo" ? PHOTO_SFX : "");
   const n = bkRows().filter(r => (!jf.r || r.id !== jf.r.id) && String(r.year) === y && sectionOf(r) === sec).length;
   const v = parseInt($("jfNo").value, 10);
   h.textContent = !cat ? "" : v > 0 && v <= n ? `It goes in as No. ${v} in ${sec} ${y}; No. ${v} to ${n} move down one.`
@@ -2272,8 +2237,7 @@ $("jfNoteChips").addEventListener("click", e => {
   $("jfNotes").value = ps.join(" & "); jfNotes();
 });
 $("jfNotes").addEventListener("input", jfNotes);
-$("jobForm").addEventListener("click", e => { if (jf && e.target.closest("button:not(#jfCancel):not(#jfSave)")) jf.touched = true; }, true);
-$("jobForm").addEventListener("input", e => { if (jf) jf.touched = true; if (e.target.id !== "jfMsg") { $("jfMsg").textContent = ""; e.target.closest(".need")?.classList.remove("need"); } });
+$("jobForm").addEventListener("input", e => { if (e.target.id !== "jfMsg") { $("jfMsg").textContent = ""; e.target.closest(".need")?.classList.remove("need"); } });
 $("jobForm").addEventListener("submit", e => { e.preventDefault(); jfSave(false); });
 $("jfMsg").addEventListener("click", e => { if (e.target.closest("#jfDup")) jfSave(true); });
 $("jfCancel").addEventListener("click", closeJob);
@@ -2289,10 +2253,10 @@ $("jfDel").addEventListener("click", () => {
 $("jfCfmNo").addEventListener("click", () => { $("jfCfm").hidden = true; $("jfActs").hidden = false; $("jfDel").focus(); });
 $("jfCfmYes").addEventListener("click", jfDelete);
 function newJob(pre) { openJob(null, pre && pre.name != null ? pre : null); }
-$("bkNew").addEventListener("click", () => newJob());
 document.addEventListener("click", e => { const b = e.target.closest("[data-job-edit]"); if (!b) return; openJob((data.rows || []).find(x => x.id === b.dataset.jobEdit) || null);
   if (b.classList.contains("bk-fix") && jf) {   // "Back up" on a row: the form opens with the missing halves ticked, ready for the drive and Save
-    document.querySelectorAll("#jfMarks .jf-mark:not(.done):not(.on)").forEach(m => m.click());
+    // one at a time: each click draws the two buttons again (1.0.13: only Video was ticked, and Photo stayed not backed up)
+    for (let m, n = 0; n < 2 && (m = document.querySelector("#jfMarks .jf-mark:not(.done):not(.on)")); n++) m.click();
     const box = $("jfMarkBox"); if (box && !box.hidden) setTimeout(() => box.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" }), 320);
   } });
 
@@ -2323,27 +2287,30 @@ $("chkScrim").addEventListener("click", e => { if (e.target === $("chkScrim") ||
 // headers, red rows for not backed up, dates, links, print setup). If that can't run (offline: the Excel library comes from
 // the internet), a plain CSV of the Sheet's Jobs columns instead.
 const FIELDS = ["id", "year", "section", "sec", "ord", "no", "name", "parts", "date", "drive", "editor", "backupDate", "backedUp", "notes", "link", "secTitle", "sheet", "history", "createdBy", "createdAt", "updatedBy", "updatedAt"];
-const saveFile = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+// The Mac app's window can't download (it drops the file without a word), so there the shell writes it to Downloads. Also used
+// by Classic Backup's own Export (tools/build.mjs). Says where the file went, "" in a browser
+const saveFile = window.mSaveFile = async (blob, name) => {
+  const T = window.__TAURI__ && window.__TAURI__.core;
+  if (T) { await T.invoke("save_file", { name, data: [...new Uint8Array(await blob.arrayBuffer())] }); return " to Downloads"; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return ""; };
 $("bkExport").addEventListener("click", async () => {
   const b = $("bkExport"); if (b.classList.contains("busy")) return;
   const y = bk.year, rows = bkRows().filter(r => String(r.year) === y);
   b.classList.add("busy");
+  let out = null;
   try {
     if (!classicState().ready) {
       loadBackup();
       for (let i = 0; i < 66 && !classicState().ready; i++) await new Promise(r => setTimeout(r, 120));
     }
     const w = classicWin();
-    if (classicState().ready && w && w.mExport) {
-      const out = await w.mExport(y);
-      saveFile(new Blob([out.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name);
-      toast(`Exported ${rows.length} jobs from ${y}`); buzz(); return;
-    }
+    if (classicState().ready && w && w.mExport) out = await w.mExport(y);
   } catch (e) {} finally { b.classList.remove("busy"); }
+  const save = async (blob, name, msg) => { try { const at = await saveFile(blob, name); toast(msg + at); buzz(); } catch (e) { toast(`Couldn't save the file: ${e.message || e}`); } };
+  if (out) return save(new Blob([out.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name, `Exported ${rows.length} jobs from ${y}`);
   const cell = v => { v = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  saveFile(new Blob(["\ufeff" + [FIELDS.join(","), ...rows.map(r => FIELDS.map(f => cell(r[f])).join(","))].join("\r\n")], { type: "text/csv" }), `Studio M Backup ${y}.csv`);
-  toast(`Excel layout unavailable (offline?), exported ${rows.length} rows from ${y} as CSV`); buzz();
+  save(new Blob(["\ufeff" + [FIELDS.join(","), ...rows.map(r => FIELDS.map(f => cell(r[f])).join(","))].join("\r\n")], { type: "text/csv" }), `Studio M Backup ${y}.csv`, `Excel layout unavailable (offline?), exported ${rows.length} rows from ${y} as CSV`);
 });
 
 // ---------------------------------------------------------------- team
@@ -2397,7 +2364,7 @@ $("reqList").addEventListener("click", async e => {
   const row = b.closest(".rq"), p = ppl.pending.find(x => x.id === row.dataset.id), yes = b.dataset.rq === "approve";
   row.querySelectorAll("button").forEach(x => { x.disabled = true; }); $("reqMsg").textContent = "";
   try { ppl = await M.api(b.dataset.rq, [row.dataset.id]); fx(yes ? "ok" : "off"); toast(`${p.name} ${yes ? "approved. They can sign in now." : "rejected"}`);
-    drawReq(); if (yes) refresh(); else drawMembers(true); if (logRows) loadLog(); }
+    drawReq(); if (yes) refresh(); else drawTeam(); if (logRows) loadLog(); }
   catch (err) { $("reqMsg").textContent = err.message; fx("err"); row.querySelectorAll("button").forEach(x => { x.disabled = false; }); }
 });
 // one card per person, highest role first. Edit opens the card's own settings: birthday, role, a new PIN, Remove.
@@ -2444,7 +2411,6 @@ function drawTeam() {
   }).join("") + (pplOld || myRank() >= 2 ? `<form class="tm tm-add" style="--i:${people.length}"><span class="tm-av r-member" aria-hidden="true">+</span><input maxlength="40" placeholder="Add someone by name" aria-label="New member's name" autocomplete="off"><button class="btn ghost sm">Add</button></form>` : "");
   drawReq();
 }
-const drawMembers = () => drawTeam();
 async function saveTeam(members, bd, msg) {
   // never write a team list that didn't come from a good load, or one without you in it: that would wipe the list in Backup too
   if (!teamOk || !(members.includes(session.name) || session.name === "M")) { $("memMsg").textContent = "The team list hasn't loaded yet. Try again in a moment."; return; }
@@ -2509,6 +2475,20 @@ $("teamGrid").addEventListener("click", async e => {
 });
 
 // ---------------------------------------------------------------- shoot form
+// a question before something is deleted, in the app itself: the Mac app's window has no confirm() (it always answered "no",
+// so deleting a shoot and removing copies did nothing there)
+let askEnd = null;
+function askFirst(title, list, yes) {
+  if (askEnd) askEnd(false);
+  $("askT").textContent = title; $("askYes").textContent = yes;
+  $("askList").innerHTML = list.filter(Boolean).map(x => `<li><small>${esc(x)}</small></li>`).join("");
+  const from = document.activeElement; sheetShow($("askScrim")); $("askNo").focus();
+  return new Promise(ok => { askEnd = v => { askEnd = null; sheetHide($("askScrim")); if (from && from.isConnected) from.focus(); ok(v); }; });
+}
+$("askYes").addEventListener("click", () => askEnd && askEnd(true));
+$("askNo").addEventListener("click", () => askEnd && askEnd(false));
+$("askScrim").addEventListener("click", e => { if (e.target === $("askScrim") && askEnd) askEnd(false); });
+
 let editing = null, sfType = "both", sfCrew = new Set();
 function openShoot(s, onSaved) {
   editing = { ...s, onSaved };
@@ -2549,8 +2529,8 @@ $("shootForm").addEventListener("submit", e => {
     shoots = prevShoots; persistCache(); drawAll(); toast(`Shoot didn't save: ${err.message}`);
   }).finally(() => { pendingWrites--; });
 });
-$("sfDel").addEventListener("click", () => {
-  if (!confirm(`Delete "${editing.name}"?`)) return;
+$("sfDel").addEventListener("click", async () => {
+  const e0 = editing; if (!e0 || !await askFirst(`Delete "${e0.name}"?`, [datesOf(e0).map(fmtDay).join(", ")], "Delete") || editing !== e0) return;
   const id = editing.id, prevShoots = shoots.slice();
   shoots = shoots.filter(x => x.id !== id);
   persistCache(); closeShoot(); toast("Shoot deleted"); drawAll();
@@ -2966,18 +2946,17 @@ function mood(c) {
   if (c === "happy") act(host, "cheer", 1900); else if (c === "huh") act(host, "shrug");
 }
 // what M says shows in a small bubble over its head; "live" ones stay until replaced, others fade after a while
-function status(t, live) {
+function status(t) {
   const b = $("mStatus"); clearTimeout(status.t);
   if (!t || mOpen) { b.hidden = true; return; }
-  b.textContent = t; b.classList.toggle("live", !!live); b.hidden = false;
-  if (!live) status.t = setTimeout(() => { b.hidden = true; }, 2600);
+  b.textContent = t; b.hidden = false;
+  status.t = setTimeout(() => { b.hidden = true; }, 2600);
 }
 
 // ---------------------------------------------------------------- 小M ⇄ chat
 // Tap 小M: it jumps up into the top of the chat as the chat grows out of the spot where it stood.
 // Close: the chat shrinks back into that spot and 小M lands there again. ⌘K / Ctrl+K does the same; Esc closes.
 let mOpen = false, mAnim = null;
-function showM() { perch(); }
 function centerOf(el) { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }
 function openM(text) {
   if (PHONE.matches && session && route.name !== "home") { dockM.text = text; location.hash = "#/home"; return; }
@@ -2987,7 +2966,6 @@ function openM(text) {
   const b = MBTN, p = $("mPanel"), hasBtn = !b.hidden && !phoneW(), from = hasBtn ? centerOf(b) : null;
   anchorPanel(); p.hidden = false; b.setAttribute("aria-expanded", "true"); document.body.classList.add("m-open");
   drawChat(); if (text != null) setInput(text);
-  if (mAnim) mAnim.forEach(a => a.cancel());
   if (STILL || !hasBtn) {
     if (hasBtn) b.style.visibility = "hidden";
     $("mpAv").style.visibility = "";
@@ -3115,7 +3093,7 @@ function fanShow() {
   const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2 + (phoneW() ? 28 : 30);
   const a0 = Math.atan2(innerHeight * .45 - cy, innerWidth / 2 - cx), step = phoneW() ? .78 : .74;
   fan.style.left = cx + "px"; fan.style.top = cy + "px"; fan.sy = $("views").scrollTop;
-  fan.querySelectorAll("button").forEach((x, i) => { const a = a0 + (i - 1) * step; x.style.setProperty("--x", Math.cos(a) * R + "px"); x.style.setProperty("--y", Math.sin(a) * R + "px"); x.classList.toggle("tip-l", Math.cos(a) < -.3); });
+  fan.querySelectorAll("button").forEach((x, i) => { const a = a0 + (i - 1) * step; x.style.setProperty("--x", Math.cos(a) * R + "px"); x.style.setProperty("--y", Math.sin(a) * R + "px"); });
   if (fan.hidden) { fan.hidden = false; fan.classList.remove("in", "out"); void fan.offsetWidth; fan.classList.add("in"); }
   if (!matchMedia("(hover: hover)").matches) fanT = setTimeout(fanHide, 4500);
 }
@@ -3137,61 +3115,11 @@ document.addEventListener("pointerdown", e => { if (!fan.hidden && !fan.contains
 // strip, the team cards, the list, the job). When you go to another page he hops over and lands on its panel.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const phoneW = () => window.innerWidth < 900;
-const PERCH = { home: ["#monitor"], calendar: [".cal-box", true], backup: ["#bkHero"], team: ["#teamGrid"], list: ["#listRows"], job: ["#v-job .facts"], settings: ["#v-settings .card"] };
-const seat = document.createElement("div"); seat.className = "m-seat";
-// on a page of cards (Team, Drives) he has a card to stand on at a time: the one in view; scrolled out of sight, he blinks
-// to the next card, and back to the first when you go back to the top
-// stations: as you scroll, he blinks from panel to panel so he is always in view. Team and Drives are all cards (the first
-// card is his first spot); on the other pages his first spot is the page's own (PERCH), then the panels and rows below it.
 const PHONE = matchMedia("(max-width: 899px)");
 PHONE.addEventListener("change", () => { if (session) render(true); });   // turned / resized across the phone size: Home swaps between Ask M and the graph
-const STATIONS = { team: "#teamGrid > .tm", drives: "#listRows .drive-card" };
-const SCROLL = { calendar: "#day", backup: "#bkList .bk-row", settings: "#v-settings .card", job: "#v-job .facts ~ *, #v-job .bk-row",
-  list: "#listRows .bk-row, #listRows .drive-card, #listRows .row" };
-const stationSel = () => STATIONS[shownView === "list" ? route.name : shownView];
-function stationEls() {   // every spot on this page, in order; [0] is his first one
-  const sel = stationSel(); if (sel) return [...document.querySelectorAll(sel)].filter(e => e.offsetParent);
-  const w = PERCH[shownView], s = SCROLL[shownView]; if (!w || !s) return [];
-  const first = document.querySelector(w[0]); return [first, ...[...document.querySelectorAll(s)].filter(e => e.offsetParent && e !== first && !e.contains(first))].filter(Boolean);
-}
-function perchWant() {
-  const sel = stationSel();
-  if (sel) { const els = stationEls(); if (els.length) { perch.st = clamp(perch.st || 0, 0, els.length - 1); return [els[perch.st], true, true]; } }
-  if (perch.st > 0) { const els = stationEls(); if (els[perch.st]) return [els[perch.st], true, true]; perch.st = 0; }
-  if (shownView === "list" && route.name !== "drives" && document.querySelector("#listRows .bk-group")) {
-    const firstRow = document.querySelector("#listRows .bk-row");
-    if (firstRow) return [firstRow, true, true];
-  }
-  const w = PERCH[shownView]; return w && [document.querySelector(w[0]), w[1]];
-}
-// Sitting on a card, 小M lives inside the scrolling page, so a jump above the page's top edge was cut off under the top
-// bar. While he jumps (any one-off move of his), he is lifted out to the top layer on the same spot, then set back.
-let liftT = 0;
-// set back down: if his spot moved while he was up (the page finished drawing under him), he glides there instead of snapping
-function glideFrom(a) { const z = MBTN.getBoundingClientRect(), dx = a.left - z.left, dy = a.top - z.top;
-  if (!STILL && z.width && a.width && (Math.abs(dx) > 3 || Math.abs(dy) > 3) && Math.hypot(dx, dy) < 600 && !MBTN.getAnimations().some(x => x.playState === "running"))
-    (MBTN._an || MBTN.animate.bind(MBTN))([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: SNAP }); }   // a glide is not a jump: it doesn't lift him (that looped into a twitch)
-function unliftM(quiet) { clearTimeout(liftT); if (!MBTN.classList.contains("lifted")) return; const a = MBTN.getBoundingClientRect();
-  MBTN.classList.remove("lifted");
-  if (MBTN._seat && MBTN._seat.isConnected && MBTN.parentElement !== MBTN._seat && MBTN.classList.contains("perched")) MBTN._seat.appendChild(MBTN);
-  MBTN._seat = null;
-  ["position", "left", "top", "right", "bottom", "width", "height", "zIndex"].forEach(k => { MBTN.style[k] = ""; });
-  if (MBTN._right) { MBTN.style.right = MBTN._right; MBTN._right = ""; }
-  if (!quiet) glideFrom(a); }
-// after a jump lands, he looks at the page once more (it may have finished drawing under him: room above, buttons) and settles
-function landM() { if (!MBTN.classList.contains("lifted")) return;
-  if (MBTN.getAnimations().some(a => a.playState === "running" && (!a.effect || a.effect.getComputedTiming().iterations !== Infinity))) { liftT = setTimeout(landM, 150); return; }
-  const a = MBTN.getBoundingClientRect(); unliftM(true);
-  if (MBTN.classList.contains("perched") && typeof perch === "function") perch(); glideFrom(a); }
-MBTN._an = MBTN.animate.bind(MBTN);
 function perch() {
   const b = MBTN;
-  unliftM(true);
-  b.classList.remove("on-sheet", "perched", "docked", "lifted");
-  b.style.left = b.style.top = b.style.right = b.style.bottom = "";
-  seat.remove();
-  if (fitPerch.pushed) { fitPerch.pushed.style.marginTop = fitPerch.pushed.style.paddingTop = ""; fitPerch.pushed = null; }
-  const mon = session && !Pet.hide && shownView === "home" && !PHONE.matches && !docked() && $("monitor");
+  const mon = session && shownView === "home" && !PHONE.matches && !docked() && $("monitor");
   if (mon && mon.offsetParent) {
     b.hidden = false;
     b.style.visibility = mOpen ? "hidden" : "";
@@ -3310,194 +3238,6 @@ function bioBack() {
   const go = () => { if (!document.hidden) awaySync({ type: "pointerdown" }); };
   if (document.hidden) document.addEventListener("visibilitychange", go, { once: true }); else go();
 }
-// sitting on a pop-up's top edge, at its right; he follows the edge as the pop-up grows or the keyboard moves it
-let sitRO = null;
-function sitOn(b, sh) {
-  const put = () => { if (!b.classList.contains("on-sheet")) return; const r = sh.getBoundingClientRect(), w = b.offsetWidth;
-    b.style.left = Math.round(Math.min(innerWidth - w - 8, r.right - w - 22)) + "px"; b.style.top = Math.round(r.top - w + 4) + "px"; };
-  put(); if (sitRO) sitRO.disconnect(); if (window.ResizeObserver) { sitRO = new ResizeObserver(put); sitRO.observe(sh); }
-  if (window.visualViewport && !sitOn.vv) { sitOn.vv = true; visualViewport.addEventListener("resize", () => { const s = document.querySelector(".scrim:not([hidden]) > .sheet"); if (s && b.classList.contains("on-sheet")) sitOn(b, s); }); }
-}
-// 小M stays on Home only; no scroll-perching on list/card views.
-// where on the panel's edge he stands: clear of buttons and tabs right above it (tries spots from the right towards the left),
-// and with room above him inside the scrolling page so his head is never cut off
-function fitPerch(b, inside, station) {
-  seat.style.height = ""; b.style.right = ""; if (fitPerch.pushed) { fitPerch.pushed.style.marginTop = fitPerch.pushed.style.paddingTop = ""; fitPerch.pushed = null; }
-  if (station) {   // a card of his own: he stands at its right end; the first card gets room above it so his head isn't cut off
-    // on a job row he stands over the quiet middle, clear of the row above's tags, drive and Back up
-    // on a job row he looks along its top edge for the spot that hides least of the row above (its name, tags, drive, Back up)
-    const host = seat.parentElement;
-    if (host.matches(".bk-row, .row")) {
-      const prev = host.previousElementSibling, hr = host.getBoundingClientRect(), page = host.closest(".view");
-      const things = [];
-      if (prev && !prev.classList.contains("bk-th")) {
-        [...prev.querySelectorAll("b, .mr, .mt, .bk-drv > *, .bk-more, .bk-when, .bk-no, span, a, button")]
-          .filter(x => (x.offsetParent && !x.children.length) || x.matches("button, a, .mt"))
-          .map(x => x.getBoundingClientRect()).filter(q => q.width && q.bottom > hr.top - b.offsetHeight)
-          .forEach(q => things.push(q));
-      }
-      if (page) {
-        [...page.querySelectorAll(".bk-gh, .list-tools button, .list-tools a, .list-tools .fchip, .list-tools .chip, .list-tools span")]
-          .filter(x => x.offsetParent)
-          .map(x => x.getBoundingClientRect())
-          .filter(q => q.width && q.bottom > hr.top - b.offsetHeight && q.top < hr.top)
-          .forEach(q => things.push(q));
-      }
-      const cover = () => { const r = b.getBoundingClientRect(), L = r.left + 8, R = r.right - 8, T = r.top + 6, B = r.bottom - 4;
-        return things.reduce((a, q) => a + Math.max(0, Math.min(R, q.right) - Math.max(L, q.left)) * Math.max(0, Math.min(B, q.bottom) - Math.max(T, q.top)), 0); };
-      let best = 8, least = Infinity;
-      for (let c = 8; c < hr.width - b.offsetWidth - 4; c += 10) { b.style.right = c + "px"; const k = cover(); if (k < least - 1) { least = k; best = c; } if (!k) break; }
-      b.style.right = best + "px";
-    }
-    const views = $("views"), top = b.getBoundingClientRect().top - views.getBoundingClientRect().top + views.scrollTop;
-    if (top < 6) { const g = seat.parentElement.parentElement; g.style.paddingTop = (6 - top) + "px"; fitPerch.pushed = g; }
-    return; }
-  const views = $("views"), vr = views.getBoundingClientRect(), host = seat.parentElement, hr = host.getBoundingClientRect();
-  // stand over the panel's own content: on a wide grid (team cards) that is the right end of its first row, not the empty space
-  let edge = hr.right;
-  if (!inside && want1Row(seat.nextElementSibling)) { const kids = [...seat.nextElementSibling.children].filter(k => k.offsetParent);
-    if (kids.length) { const top = kids[0].getBoundingClientRect().top; edge = Math.max(...kids.filter(k => Math.abs(k.getBoundingClientRect().top - top) < 4).map(k => k.getBoundingClientRect().right)); } }
-  const base = (parseFloat(getComputedStyle(b).right) || 10) + Math.max(0, hr.right - edge);
-  // things he must not stand on: buttons, tabs, fields and headings of this page (by their boxes, so it works mid page-change too)
-  const page = document.querySelector("#v-" + shownView) || document.body;
-  const edgeTop = (inside ? host : seat.nextElementSibling || host).getBoundingClientRect().top;   // what he stands on is below his feet: only what is above the edge counts
-  const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()]; };
-  const things = [...page.querySelectorAll("button, a[href], input, select, textarea, [role=tab], .btn, .fchip")].filter(x => !b.contains(x) && x.offsetParent).map(x => x.getBoundingClientRect())
-    .concat([...page.querySelectorAll("h1, h2, h3, p, .lead")].filter(x => !b.contains(x) && x.offsetParent).flatMap(lines)).filter(q => q.top < edgeTop - 2);
-  const busy = () => { const r = b.getBoundingClientRect(), L = r.left + 6, R = r.right - 6, T = r.top, B = r.bottom - 4;
-    return things.some(q => q.width && q.left < R && q.right > L && q.top < B && q.bottom > T); };
-  let pick = null;
-  for (let c = base; c < hr.width - b.offsetWidth - 4; c += 14) { b.style.right = c + "px"; if (!busy()) { pick = c; break; } }
-  b.style.right = (pick == null ? base : pick) + "px";
-  // nowhere free along the edge (a full row of buttons right above it): open a gap above the panel just tall enough for him
-  let push = 0;
-  if (pick == null) { const r = b.getBoundingClientRect(); push = Math.max(0, ...things.filter(q => q.left < r.right - 6 && q.right > r.left + 6 && q.top < r.bottom).map(q => q.bottom - r.top + 4)); }
-  if (!inside) { const top = b.getBoundingClientRect().top - vr.top + views.scrollTop; push = Math.max(push, 6 - top); }
-  if (push > 0) { if (inside) { host.style.marginTop = push + "px"; fitPerch.pushed = host; } else seat.style.height = push + "px"; }
-}
-const want1Row = el => el && /grid|flex/.test(getComputedStyle(el).display) && el.children.length > 1;
-// 闪现, the blink: at the old spot he jumps, spins and bursts into paper letters and is gone; at the new spot paper letters
-// burst, he springs out of them and lands with a bounce. The old spot is played by a copy of him, so the page never waits.
-function blink(b, from, to) {
-  // phone: changing page is something you do all the time, so he doesn't leap across the screen each time: he just
-  // appears on the new page's spot (a small pop), no spin, no paper, no sound
-  if (PHONE.matches) { if (from && from.width) mFlash(from, false); setTimeout(() => mFlash(b.getBoundingClientRect(), true), 120);
-    b.animate([{ transform: "scale(.2)", opacity: 0, filter: "brightness(2.2)" }, { transform: "scale(.2)", opacity: 0, offset: .3 }, { transform: "scale(1.12)", opacity: 1, filter: "brightness(1.5)", offset: .7 }, { transform: "scale(1)", opacity: 1, filter: "brightness(1)" }],
-    { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" }); return; }
-  // one 小M, one continuous motion (no copy of him: a copy is hundreds of 3D slices more for the phone to draw). He starts
-  // where he was (shifted back there), crouches, leaps and spins away into the burst; a beat later he pops out of the
-  // burst at the new spot, arcs up, falls and lands with a squash and two small bounces. Each step has its own easing,
-  // so rising slows down and falling speeds up like a real jump.
-  const dx = from.left - to.left, dy = from.top - to.top, at = (x, y) => `translate3d(${(dx + x).toFixed(1)}px, ${(dy + y).toFixed(1)}px, 0)`;
-  const OUT = 400, GAP = 70, IN = 660, T = OUT + GAP + IN, o = x => +(x / T).toFixed(4);
-  const up = "cubic-bezier(.2,.7,.35,1)", down = "cubic-bezier(.55,0,.85,.4)", soft = "cubic-bezier(.3,.6,.4,1)";
-  b.animate([
-    { transform: at(0, 0) + " scale(1)", opacity: 1, easing: "cubic-bezier(.3,0,.6,1)" },
-    { transform: at(0, 5) + " scale(1.14, .84)", offset: o(90), easing: up },
-    { transform: at(0, -44) + " rotate(200deg) scale(.82, 1.08)", offset: o(280), easing: "cubic-bezier(.4,0,.8,.6)" },
-    { transform: at(0, -52) + " rotate(420deg) scale(0)", opacity: 0, offset: o(OUT) },
-    { transform: "translate3d(0, -40px, 0) rotate(-180deg) scale(0)", opacity: 0, offset: o(OUT + GAP), easing: up },
-    { transform: "translate3d(0, -64px, 0) rotate(0deg) scale(1.06, 1.1)", opacity: 1, offset: o(OUT + GAP + 260), easing: down },
-    { transform: "translate3d(0, 0, 0) scale(1.22, .78)", offset: o(OUT + GAP + 420), easing: up },
-    { transform: "translate3d(0, -14px, 0) scale(.95, 1.06)", offset: o(OUT + GAP + 520), easing: down },
-    { transform: "translate3d(0, 0, 0) scale(1.06, .95)", offset: o(OUT + GAP + 590), easing: soft },
-    { transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 }
-  ], { duration: T }).onfinish = () => { act($("mSvg"), "land", 450); fx("drag"); };
-  setTimeout(() => paperBurst(from.left + from.width / 2, from.top + from.height / 2 - 48), OUT - 70);
-  setTimeout(() => { const r = b.getBoundingClientRect(); paperBurst(r.left + r.width / 2, r.top + r.height / 2 - 30, true); }, OUT + GAP - 40);
-  fx("pin");
-}
-// 闪现 (phone): 小M pops like popcorn. Where he vanishes, a white puff and lots of small popcorn burst out, arc up and fall
-// with a tumble; where he appears, a pop throws more as he jumps up out of it and lands. No sound.
-function mFlash(r, into) {
-  if (!r || !r.width || STILL) return;
-  const x = r.left + r.width / 2, y = r.top + r.height / 2, f = document.createElement("div"); f.className = "m-flash" + (into ? " in" : "");
-  f.style.left = x + "px"; f.style.top = y + "px"; f.innerHTML = "<i class=\"puff\"></i>";
-  const n = into ? 12 : 18, rnd = (a, b) => a + Math.random() * (b - a);
-  for (let i = 0; i < n; i++) {
-    const k = document.createElement("i"); k.className = "pc" + (i % 4 ? "" : " b"); f.appendChild(k);
-    const ang = (-90 + (i / (n - 1) - .5) * 200 + rnd(-12, 12)) * Math.PI / 180, v = rnd(into ? 26 : 34, into ? 62 : 86);
-    const dx = Math.cos(ang) * v, dy = Math.sin(ang) * v, fall = rnd(50, 90), spin = rnd(-540, 540), sc = rnd(.75, 1.15);
-    k.animate([
-      { transform: "translate(0,0) rotate(0) scale(.2)", opacity: 1 },
-      { transform: `translate(${dx * .55}px,${dy * .55}px) rotate(${spin * .3}deg) scale(${sc * 1.25})`, opacity: 1, offset: .18, easing: "cubic-bezier(.2,.7,.4,1)" },
-      { transform: `translate(${dx}px,${dy - 6}px) rotate(${spin * .6}deg) scale(${sc})`, opacity: 1, offset: .42, easing: "cubic-bezier(.5,0,.9,.5)" },
-      { transform: `translate(${dx * 1.25}px,${dy + fall}px) rotate(${spin}deg) scale(${sc * .9})`, opacity: 0 }
-    ], { duration: rnd(620, 820), easing: "linear", fill: "both" });
-  }
-  document.body.appendChild(f); setTimeout(() => f.remove(), 900);
-}
-// Into Ask M (phone): a black hole opens where 小M stands, its orange rim swirling, specks spiralling in; he is stretched,
-// spun and swallowed, the hole snaps shut. Drawn with the flat 小M (one light layer, not the 3D one) while the real one waits.
-function blackHole(r) {
-  if (!r || !r.width || STILL) return;
-  const x = r.left + r.width / 2, y = r.top + r.height / 2, f = document.createElement("div"); f.className = "m-hole";
-  f.style.left = x + "px"; f.style.top = y + "px";
-  f.innerHTML = `<i class="disk"></i><i class="rim"></i><div class="who" style="width:${r.width}px;height:${r.height}px;margin:${-r.height / 2}px 0 0 ${-r.width / 2}px">${mSVG(false)}</div>`;
-  document.body.appendChild(f);
-  const T = 900;
-  f.querySelector(".disk").animate([{ transform: "scale(0)" }, { transform: "scale(1.05)", offset: .18, easing: "ease-out" }, { transform: "scale(1)", offset: .75 }, { transform: "scale(1.15)", offset: .84 }, { transform: "scale(0)" }], { duration: T, fill: "both", easing: "cubic-bezier(.5,0,.9,.6)" });
-  f.querySelector(".rim").animate([{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: "scale(1.1) rotate(-200deg)", opacity: 1, offset: .2 }, { transform: "scale(.9) rotate(-720deg)", opacity: 1, offset: .8 }, { transform: "scale(0) rotate(-1000deg)", opacity: 0 }], { duration: T, fill: "both" });
-  f.querySelector(".who").animate([
-    { transform: "rotate(0) scale(1)", filter: "brightness(1)", offset: 0 },
-    { transform: "rotate(-8deg) scale(1.08, .94)", offset: .14 },
-    { transform: "rotate(-160deg) scale(.75, 1.15)", offset: .42, easing: "cubic-bezier(.5,0,.9,.5)" },
-    { transform: "rotate(-620deg) scale(.08)", filter: "brightness(.25)", opacity: 1, offset: .78 },
-    { transform: "rotate(-700deg) scale(0)", filter: "brightness(0)", opacity: 0 }], { duration: T, fill: "both" });
-  for (let i = 0; i < 12; i++) {   // specks pulled in on a spiral
-    const d = document.createElement("i"); d.className = "d"; f.appendChild(d);
-    const a0 = Math.random() * Math.PI * 2, R = 46 + Math.random() * 34, pts = [];
-    for (let k = 0; k <= 5; k++) { const t = k / 5, a = a0 - t * 4, rr = R * (1 - t); pts.push({ transform: `translate(${(Math.cos(a) * rr).toFixed(1)}px,${(Math.sin(a) * rr).toFixed(1)}px) scale(${(1 - t * .7).toFixed(2)})`, opacity: k === 0 ? 0 : k === 5 ? 0 : 1 }); }
-    d.animate(pts, { duration: 520 + Math.random() * 200, delay: 60 + Math.random() * 180, fill: "both", easing: "cubic-bezier(.5,0,.9,.6)" });
-  }
-  setTimeout(() => f.remove(), T + 100);
-}
-// ...and he comes out as the chat's avatar (top left of Ask M): a small flash, then he spins out of it and settles
-function avatarIn(wait) {
-  const av = $("mpAv"); if (!av) return; clearTimeout(avatarIn.t);
-  av.style.opacity = "0";
-  avatarIn.t = setTimeout(() => { av.style.opacity = ""; if (STILL || !docked()) return;
-    const r = av.getBoundingClientRect(), g = document.createElement("div"); g.className = "m-hole out"; g.style.left = r.left + r.width / 2 + "px"; g.style.top = r.top + r.height / 2 + "px";
-    g.innerHTML = "<i class=\"burst\"></i>"; document.body.appendChild(g); setTimeout(() => g.remove(), 700);
-    g.firstChild.animate([{ transform: "scale(0)", opacity: 1 }, { transform: "scale(1.2)", opacity: .9, offset: .4 }, { transform: "scale(1.8)", opacity: 0 }], { duration: 600, easing: "ease-out", fill: "both" });
-    av.animate([{ transform: "rotate(360deg) scale(0)", opacity: 0 }, { transform: "rotate(-20deg) scale(1.25)", opacity: 1, offset: .55 }, { transform: "rotate(8deg) scale(.92)", offset: .78 }, { transform: "rotate(0) scale(1)", opacity: 1 }], { duration: 560, easing: "cubic-bezier(.2,.8,.3,1)" });
-  }, wait);
-}
-// shredded paper: torn scraps of every shape, thrown out (or sucked in), then fluttering down and turning over as they fall
-const SHRED = ["polygon(0 8%,100% 0,92% 100%,6% 88%)", "polygon(10% 0,100% 18%,80% 100%,0 70%)", "polygon(0 0,100% 30%,70% 100%)", "polygon(0 20%,60% 0,100% 60%,40% 100%)",
-  "polygon(0 0,100% 0,100% 40%,85% 55%,100% 70%,100% 100%,0 100%)", "polygon(5% 10%,95% 0,100% 90%,0 100%)"];
-function paperBurst(x, y, inward) {
-  const wrap = document.createElement("div"); wrap.className = "paper-burst"; wrap.style.left = x + "px"; wrap.style.top = y + "px"; document.body.appendChild(wrap);
-  const n = TOUCH ? 12 : 22;   // a phone draws about half the scraps: each one is its own moving layer, two bursts per page change
-  for (let i = 0; i < n; i++) {
-    const p = document.createElement("i"), a = (i / n) * Math.PI * 2 + Math.random() * .5, d = 26 + Math.random() * 62;
-    const w = 3 + Math.random() * 8, h = w * (.6 + Math.random() * 1.8);   // strips and flakes
-    p.className = "pb" + (i % 4 === 0 ? " o" : i % 5 === 0 ? " g" : "");
-    p.style.cssText = `width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;margin:${(-h / 2).toFixed(1)}px 0 0 ${(-w / 2).toFixed(1)}px;clip-path:${SHRED[i % SHRED.length]}`;
-    wrap.appendChild(p);
-    const dx = Math.cos(a) * d, dy = Math.sin(a) * d * .8 - 18, r = (Math.random() - .5) * 720, fl = 360 + Math.random() * 540, fall = 40 + Math.random() * 40, sway = (Math.random() - .5) * 30;
-    const k = inward ? [[dx * 1.3, dy * 1.3], [0, 0]] : [[0, 0], [dx, dy]];
-    p.animate([
-      { transform: `translate(${k[0][0]}px, ${k[0][1]}px) rotate(0) rotateX(0) scale(${inward ? .7 : .4})`, opacity: inward ? 0 : 1 },
-      { transform: `translate(${k[1][0]}px, ${k[1][1]}px) rotate(${r * .5}deg) rotateX(${fl * .3}deg) scale(1)`, opacity: 1, offset: .35 },
-      { transform: `translate(${k[1][0] + sway}px, ${k[1][1] + fall * .5}px) rotate(${r * .8}deg) rotateX(${fl * .65}deg) rotateY(90deg) scale(1)`, opacity: 1, offset: .65 },
-      { transform: `translate(${k[1][0] - sway * .5}px, ${k[1][1] + fall}px) rotate(${r}deg) rotateX(${fl}deg) rotateY(180deg) scale(.9)`, opacity: 0 }
-    ], { duration: 900 + Math.random() * 400, easing: "cubic-bezier(.15,.7,.35,1)", fill: "forwards" });
-  }
-  setTimeout(() => wrap.remove(), 1400);
-}
-function hop(b, from, to) {
-  const dx = from.left - to.left, dy = from.top - to.top, up = Math.min(-70, Math.min(dy, 0) - 60), tilt = dx > 0 ? -10 : 10;
-  const k = Math.min(1.6, Math.hypot(dx, dy) / 260 + .5);   // longer jumps blur and stretch a little more
-  b.animate(noBlur([
-    { transform: `translate(${dx}px, ${dy}px) scale(1.08, .88)`, filter: "blur(0)", offset: 0 },
-    { transform: `translate(${dx}px, ${dy - 8}px) scale(.9, 1.14)`, filter: `blur(${.6 * k}px)`, offset: .12 },
-    { transform: `translate(${dx * .5}px, ${dy * .55 + up}px) rotate(${tilt}deg) scale(.94, 1.08)`, filter: `blur(${1.8 * k}px)`, offset: .48 },
-    { transform: `translate(${dx * .08}px, ${dy * .1 - 18}px) rotate(${-tilt * .3}deg) scale(.92, 1.12)`, filter: `blur(${1.1 * k}px)`, offset: .82 },
-    { transform: "translate(0, 0) scale(1.16, .84)", filter: "blur(0)", offset: .92 },
-    { transform: "none", filter: "blur(0)", offset: 1 }
-  ]), { duration: 640, easing: "cubic-bezier(.33,.0,.25,1)" }).onfinish = () => { act($("mSvg"), "land", 450); fx("drag"); };
-}
 // on a wide screen the chat opens on 小M's side of the screen, or where you last dragged it (by its top bar)
 let mpPos = store.get("mpPos", null);
 function anchorPanel() {
@@ -3536,6 +3276,7 @@ document.addEventListener("keydown", e => {
   if (!session) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); mOpen ? closeM() : openM(); return; }
   if (e.key === "Escape") {
+    if (askEnd) { askEnd(false); return; }
     if (!$("jobScrim").hidden) { if (!$("jfCfm").hidden) $("jfCfmNo").click(); else closeJob(); return; }
     if (!$("chkScrim").hidden) { closeChk(); return; }
     if (!$("shootScrim").hidden) { closeShoot(); return; }
@@ -3643,10 +3384,9 @@ async function ask(text) {
     // a long schedule can run past the reply limit and stop inside a block: ask for the rest (up to 3 more times)
     for (let n = 0; n < 3 && /```(?:shoot|json)(?![\s\S]*```)/.test(bot.content.replace(/```(?:shoot|json)[\s\S]*?```/g, "")); n++) {
       const cut = bot.content.lastIndexOf("```"), head = bot.content.slice(0, cut);
-      const before = head;
       await callModel([{ role: "system", content: aiSystem(text) }, ...history, { role: "assistant", content: head },
         { role: "user", content: "Your reply was cut off. Continue with the remaining shoots only: the shoot blocks, nothing else, starting from the one that was cut." }], t => {
-        bot.content = before.trimEnd() + "\n" + t; fillBot(d, bot, i, true);
+        bot.content = head.trimEnd() + "\n" + t; fillBot(d, bot, i, true);
       }, ctl.signal);
     }
     mood("happy"); if (!DEMO) learnFrom(text, bot.content);
@@ -3663,12 +3403,12 @@ async function ask(text) {
 }
 function setSending(on) { $("sendBtn").classList.toggle("stop", on); $("sendBtn").setAttribute("aria-label", on ? "Stop" : "Send"); }
 // the same shoot already in the Calendar: a shared day and the same name (case, spaces and small differences don't matter)
-const sameShoot = (s, not) => MSched.sameIn(shoots, s, not);
+const sameShoot = s => MSched.sameIn(shoots, s);
 const dupShoots = () => MSched.dupsOf(shoots);
 const timeOf = s => MSched.timeOf(s), notesOf = s => MSched.notesOf(s);
 async function dedupe() {
   const ex = dupShoots(); if (!ex.length) { toast("No copies in the Calendar"); return; }
-  if (!confirm(`Remove ${ex.length} cop${ex.length > 1 ? "ies" : "y"}? The first one of each stays:\n\n` + ex.map(x => `${fmtDay(datesOf(x)[0] || "")}  ${x.name}`).join("\n"))) return;
+  if (!await askFirst(`Remove ${ex.length} cop${ex.length > 1 ? "ies" : "y"}? The first one of each stays.`, ex.map(x => `${fmtDay(datesOf(x)[0] || "")}  ${x.name}`), "Remove")) return;
   let n = 0; for (const x of ex) { try { await M.api("deleteShoot", ["", x.id]); shoots = shoots.filter(y => y.id !== x.id); n++; } catch (e) { toast(e.message); break; } }
   drawAll(); if (n) { toast(`Removed ${n} cop${n > 1 ? "ies" : "y"}`); fx("ok"); }
 }
@@ -4088,12 +3828,16 @@ function celebrate(c) {
   clearTimeout(FX.cover); document.documentElement.classList.remove("cele-cover");
   FX.cover = setTimeout(() => { if (!$("cele").hidden && !$("cele").classList.contains("out")) document.documentElement.classList.add("cele-cover"); }, 900);
   const el = $("cele"); el.classList.remove("out"); el.hidden = false;
+  // Safari's engine (the Mac app, iPhone) doesn't play the greeting's own animations a second time: the title stood there
+  // whole from the first frame of the next scene. Switched off and on again, they start from the beginning
+  if (FX.again) { el.classList.add("again"); void el.offsetWidth; el.classList.remove("again"); } FX.again = true;
   FX.celeStop(); FX.celeStop = () => {};
   if (!STILL && th && (th.id === "christmas" || th.id === "dongzhi") && document.documentElement.classList.contains("ui1"))
     FX.celeStop = startFestParticles(fs, 2, { host: el, full: true });
   if (two) Cele2D.open($("celeStage"), { k: parseFloat(getComputedStyle($("celeStage").parentElement).getPropertyValue("--k")) || 1, start: () => { if (window.XiaoMSfx) XiaoMSfx.play(c.sfx); } });
   else if (window.XiaoMSfx) XiaoMSfx.play(c.sfx);
   celeTone();
+  if (two) Cele2D.fade(false);   // after celeTone: it leaves layers that are being animated alone
   if (!c.html) mood("happy");
   FX.t = setTimeout(() => celeClose(), c.duration || (theatre ? 8800 : c.html ? 6500 : 4000));
 }
@@ -4123,7 +3867,7 @@ function celeTone() {
   if (!hi || !lo) return;
   // and the scenery's own outer edges melt into it, so not even a hairline shows: the top and bottom of those two layers, and
   // the sides of any backdrop wider than the old window that stops short of the screen's sides (a computer's wide screen)
-  const boxW = 229 * parseFloat(getComputedStyle(st.parentElement).getPropertyValue("--k") || 1), V = [], X = "linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%)";
+  const boxW = 229 * parseFloat(getComputedStyle(st.parentElement).getPropertyValue("--k") || 1), X = "linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%)";
   const vert = n => n === hi.n && n === lo.n ? "linear-gradient(transparent 0, #000 7%, #000 93%, transparent 100%)" : n === hi.n ? "linear-gradient(transparent 0, #000 9%)" : n === lo.n ? "linear-gradient(#000 91%, transparent 100%)" : "";
   // only still layers: a mask on a layer that moves (or sits in one that moves, or on 小M himself) is redrawn on every frame,
   // and that made Hang's boat scene stutter on the phone. A phone gets none at all: there the scene's sky and sea already
@@ -4147,6 +3891,7 @@ function celeClose(now) {
   const C2 = window.Cele2D && Cele2D.active() ? Cele2D : null;
   if (now || STILL) { if (C2) C2.done(); el.hidden = true; $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); return; }
   const back = C2 ? C2.close() || 350 : 350;   // a 2D scene: 小M flies back to his spot first
+  if (C2) C2.fade(true);
   el.classList.add("out"); clearTimeout(FX.out); FX.out = setTimeout(() => { if (C2) C2.done(); el.hidden = true; el.classList.remove("out"); $("celeStage").innerHTML = ""; FX.celeStop(); FX.celeStop = () => {}; celeResumeBg(); }, back);
 }
 $("cele").addEventListener("click", () => celeClose());
@@ -4223,7 +3968,7 @@ $("themeSeg").addEventListener("click", e => {
   try { localStorage.setItem("theme", b.dataset.t); } catch (x) {}
   if (!STILL && document.startViewTransition) document.startViewTransition(go); else go();
   if (graph) graph.theme();
-  if (backupLoaded && !(jf && jf.busy)) { backupLoaded = false; $("backupFrame").removeAttribute("src"); if (route.name === "backup" || route.name === "classic" || jf) loadBackup(); }   // reloads with the new theme (not in the middle of a save)
+  if (backupLoaded) { backupLoaded = false; $("backupFrame").removeAttribute("src"); if (route.name === "backup" || route.name === "classic" || jf) loadBackup(); }
 });
 function drawVoice() { document.querySelectorAll("#voiceSeg button").forEach(b => b.classList.toggle("on", b.dataset.l === voiceLang())); }
 $("voiceSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { store.set("mVoice", b.dataset.l); drawVoice(); } });
@@ -4262,9 +4007,9 @@ $("aiTest").addEventListener("click", async () => {
 // demo only: make today the person's birthday and play it again, to see the birthday scene
 $("demoCard").hidden = !DEMO;
 $("demoBday").addEventListener("click", () => {
-  const db = store.get("mDemo4", null); if (!db || !session) return;
+  const db = store.get("mDemo6", null); if (!db || !session) return;
   const t = new Date(); db.birthdays = Object.assign({}, db.birthdays, { [session.name]: `1997-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}` });
-  db.rev++; store.set("mDemo4", db);
+  db.rev++; store.set("mDemo6", db);
   try { localStorage.removeItem("bdaySeen"); localStorage.removeItem("xiaom-celebrated"); } catch (e) {}
   location.hash = "#/home"; refresh();   // the new birthday changes festKey, so refresh plays it once
 });
@@ -4299,7 +4044,6 @@ if (UPD) { $("updCard").hidden = false; $("updBtn").addEventListener("click", ()
 // and birthday / festival outfits come from the scenes layer.
 const Pet = {
   busy: false,
-  hide: false,
   mirror(list) {
     const m = $("mSvg").querySelector(".m25"); if (!m) return;
     const MIR = ["hop", "cheer", "shrug", "squish", "yawn", "worried", "sleepy", "wiggle", "fret", "nod", "puzzled", "t-shy", "t-spin", "t-sneeze", "t-ha", "t-photo"];
@@ -4307,8 +4051,6 @@ const Pet = {
     m._mir = list.filter(c => MIR.includes(c)); m._mir.forEach(c => m.classList.add(c));
   },
   wear(html) { const m = $("mSvg").querySelector(".m25"), keep = m && m._mir; $("mSvg").innerHTML = html; if (keep) this.mirror(keep); },
-  show(on) { this.hide = !on; perch(); },
-  typeAt() {}, stopTyping() {}, down() {}, perchOn() {}
 };
 window.Pet = Pet;
 
@@ -4324,14 +4066,6 @@ document.addEventListener("pointerdown", e => {   // a finger can't hover: the l
   b.classList.remove("swept"); void b.offsetWidth; b.classList.add("swept"); setTimeout(() => b.classList.remove("swept"), 700);
 });
 
-// ---------------------------------------------------------------- press feel on every button: ripple from the touch point
-document.addEventListener("pointerdown", e => {
-  const b = e.target.closest(".btn, .ibtn, .sugg button, .model-chip, .seg button, .chips button, .pad button, .shoot, .cal .c, .menu button, .avatar, .link, .nav-i, .tabs a, .tabs button, .chip, .find, .hit, .row, .pc-open");
-  if (!b || b.disabled) return;
-  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, s = document.createElement("span");
-  s.className = "rip"; s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
-  b.appendChild(s); setTimeout(() => s.remove(), 600);
-});
 addEventListener("resize", () => { if (session) markNav(); });
 
 function themeBar() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.getAttribute("data-theme") === "light" ? "#f1f1ef" : "#08080a"; }

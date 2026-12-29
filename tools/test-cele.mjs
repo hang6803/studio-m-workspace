@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const src = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
-const a = src.indexOf("const AWAY = { on: false };"), b = src.indexOf("// sitting on a pop-up's top edge");
+const a = src.indexOf("const AWAY = { on: false };"), b = src.indexOf("// on a wide screen the chat opens on");
 assert.ok(a > 0 && b > a, "the AWAY block is where the test expects it");
 const block = src.slice(a, b);
 

@@ -32,10 +32,10 @@
       col.dark = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 110; sprites.clear();
     }
     function size(w, h, d) {
-      dpr = d;
-      W = Math.max(1, w); H = Math.max(1, h);
-      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-      refit(); cam.dist = cam.gDist;
+      if (w < 1 || h < 1) return;   // its page is hidden: keep the picture for when it comes back
+      const cw = Math.round(w * d), ch = Math.round(h * d), same = canvas.width === cw && canvas.height === ch;
+      dpr = d; W = w; H = h;
+      if (!same) { canvas.width = cw; canvas.height = ch; refit(); cam.dist = cam.gDist; if (nodes.length) draw(0, performance.now()); }   // a new size wipes a canvas: drawn again at once, never a blank frame
       kick();
     }
     // the camera stands far enough back that most of the graph fills the monitor; wheel / pinch scale that (zoom)
@@ -271,7 +271,7 @@
     }
     function setHover(n) {
       if (n === hover) return; hover = n; emit("cursor", n ? "pointer" : "grab");
-      emit("hover", n && n.id); kick();
+      kick();
     }
     function setPin(n) {
       pinned = n; emit("pin", n && n.id);
@@ -374,7 +374,6 @@
     const nodeOf = id => id == null ? null : nodes.get(id) || null;
     function on(type, value) {
       if (type === "pin") { pinnedId = value; opt.onPin && opt.onPin(nodeOf(value)); }
-      else if (type === "hover") opt.onHover && opt.onHover(nodeOf(value));
       else if (type === "open") opt.onOpen && opt.onOpen(nodeOf(value));
       else if (type === "cursor") canvas.style.cursor = value;
       else if (type === "ready") opt.onReady && opt.onReady(value);
@@ -396,10 +395,11 @@
     }
     function colours() {
       const s = getComputedStyle(canvas), v = n => s.getPropertyValue(n).trim();
-      return { bg: v("--bg"), ink: v("--fg"), muted: v("--muted"), line: v("--line"), ok: v("--ok"), no: v("--danger"), acc: v("--accent") || "#f48020", s1: v("--surface"), panel: v("--panel") };
+      return { bg: v("--bg"), ink: v("--fg"), muted: v("--muted"), ok: v("--ok"), no: v("--danger"), acc: v("--accent") || "#f48020", panel: v("--panel") };
     }
     const theme = () => send({ t: "theme", col: colours(), font: getComputedStyle(canvas).fontFamily || "sans-serif" });
-    function size() { const r = canvas.getBoundingClientRect(); send({ t: "size", w: r.width, h: r.height, dpr: Math.min(3, window.devicePixelRatio || 1) }); }
+    function size() { const r = getComputedStyle(canvas), on = canvas.clientWidth > 0; send({ t: "size", w: on ? parseFloat(r.width) : 0, h: on ? parseFloat(r.height) : 0,   // laid-out size: its box on screen is still tilted and larger while the page turns in
+      dpr: Math.min(3, window.devicePixelRatio || 1) }); }
     // pointers: page coordinates turned canvas-local, then handed over
     const local = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const ptr = (type, e, extra) => send({ t: "ptr", e: Object.assign({ type, id: e.pointerId, mouse: e.pointerType === "mouse" }, local(e), extra) });
@@ -430,7 +430,6 @@
       start() { theme(); send({ t: "start" }); },
       stop() { send({ t: "stop" }); },
       reset() { send({ t: "reset" }); },
-      get offThread() { return !!worker; },
       get seq() { return dataSeq; }
     };
   }
