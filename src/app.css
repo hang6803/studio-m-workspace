@@ -162,7 +162,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 body:not([data-route="home"]) .top .back { display: grid }
 .top-title { font-weight: 700; font-size: 15px; color: var(--muted) }
 kbd { font: 12px var(--font); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted) }
-.views { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; view-transition-name: page }
+.views { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; view-transition-name: page }   /* never sideways: a page slides in from the right, and that flashed a scrollbar */
 .view { padding: 20px 28px 28px }
 .page { max-width: 880px; display: flex; flex-direction: column; gap: 18px; padding-bottom: 120px }
 .view-frame { padding: 0; height: 100% }
