@@ -78,7 +78,7 @@ const APP_VER = "1.0.17";
   const DEPTH = { home: 0, calendar: 0, backup: 0, unbacked: 0, drives: 0, team: 0, settings: 0, classic: 1, drive: 1, editor: 1, job: 2 };
   // camera moves: a deeper page is a push in, going back is a pull out, a page beside it is a whip pan
   const ORDER = ["home", "calendar", "backup", "unbacked", "drives", "team", "settings"];
-  function enter(el, from, to) {
+  function enter(el, from, to, old) {
     if (!el || still()) return;
     const a = DEPTH[from] == null ? 0 : DEPTH[from], b = DEPTH[to] == null ? 0 : DEPTH[to], soft = fine.matches;
     let k;
@@ -86,6 +86,10 @@ const APP_VER = "1.0.17";
     else if (b < a) k = [{ opacity: 0, transform: "scale(1.08)", filter: soft ? "blur(10px)" : "none" }, { opacity: 1, offset: .5 }, { opacity: 1, transform: "none", filter: "blur(0)" }];
     else { const d = ORDER.indexOf(to) >= ORDER.indexOf(from) ? 1 : -1;
       k = [{ opacity: 0, transform: `translate3d(${90 * d}px, 0, 0) skewX(${-7 * d}deg)`, filter: soft ? "blur(4px)" : "none" }, { opacity: 1, transform: `translate3d(${-6 * d}px, 0, 0) skewX(${1 * d}deg)`, filter: "blur(0)", offset: .55 }, { opacity: 1, transform: "none", filter: "blur(0)" }]; }
+    if (old) {   // on a phone the page before moves out as this one comes in: there is never an empty frame between them (1.0.17)
+      const d = b > a ? 0 : b < a ? 0 : ORDER.indexOf(to) >= ORDER.indexOf(from) ? 1 : -1; k[0].opacity = .75;
+      old.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: d ? `translate3d(${-50 * d}px, 0, 0)` : `scale(${b > a ? 1.06 : .95})` }], { duration: 150, easing: "cubic-bezier(.2, .6, .4, 1)", fill: "forwards" }).onfinish = e => { old._bye(); e.target.cancel(); };
+    }
     el.animate(k, { duration: b === a ? 420 : 620, easing: "cubic-bezier(.16, 1, .3, 1)" });
   }
 
@@ -995,12 +999,21 @@ addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); 
 // Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
   const next = parse(location.hash), prev = shownView, prevRoute = route;
+  const top = $("views").scrollTop; if (render.old) render.old._bye();
   route = next; paint(); perch();
   if (!first && !STILL && prev && prev !== shownView) {
     const el = $("v-" + shownView);
-    if (el) V1.enter(el, prevRoute.name, route.name);
+    if (el && PHONE.matches) { el.classList.add("turning"); clearTimeout(el._turn); el._turn = setTimeout(() => el.classList.remove("turning"), 1200); }
+    if (el) V1.enter(el, prevRoute.name, route.name, PHONE.matches && prev !== "classic" ? leaving($("v-" + prev), top) : null);
   }
   if (PHONE.matches && !$("mPanel").hidden && !docked()) closeM(true);
+}
+// the page before, kept on screen where it was scrolled to while it moves out
+function leaving(old, top) {
+  if (!old) return null;
+  old.hidden = false; old.classList.add("leaving"); old.scrollTop = top; old.inert = true; render.old = old;
+  old._bye = () => { render.old = null; old.classList.remove("leaving"); old.inert = false; old.scrollTop = 0; old.hidden = old.id !== "v-" + shownView; };
+  return old;
 }
 let shownView = "";
 function paint() {
@@ -3850,8 +3863,11 @@ function startSeason(name) {
   const layer = () => { const c = document.createElement("canvas"); c.className = "season"; c.dataset.season = name; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c); return c; };
   const pcv = layer(), pg = pcv.getContext("2d"), cv = layer(), g = cv.getContext("2d");   // what has settled (drawn only when it changes), and what is in the air
   // it falls in front of the top of the page only (the title, the year strip, the search, the tabs) and is gone where the lists begin
-  const low = () => Math.min(H * .36, 320), fade = y => { const k = clampN((y / low() - .5) / .5, 0, 1); return 1 - k * k * (3 - 2 * k); };
-  let W = 0, H = 0, d = 1, list = [], fly = [], pics = [], ledges = [], raf = 0, last = 0, tick = 0, alive = true, dark = null, dirty = true, hold = 0, was = [], ptr = null;
+  let topH = 52;   // a phone (JHang): only over the logo bar and the line under it, gone before the first card's text
+  const low = () => inside ? topH + 73 : Math.min(H * .36, 320), fade = y => { const k = clampN((y / low() - .5) / .5, 0, 1); return 1 - k * k * (3 - 2 * k); };
+  let W = 0, H = 0, d = 1, list = [], fly = [], pics = [], ledges = [], raf = 0, last = 0, tick = 0, alive = true, dark = null, dirty = true, hold = 0, was = [], ptr = null, inside = false, PH = 0;
+  // on a phone what has settled is part of the page, so it scrolls with the cards by itself; `oy` is where that picture starts on the screen
+  const oy = () => inside ? $("views").getBoundingClientRect().top - $("views").scrollTop : 0;
   const piles = new Map();   // page + place -> what lies there, so it is still there when you come back to the page
   const away = () => document.hidden || root.classList.contains("away") || root.classList.contains("cele-open");
   function art() {   // the pictures, again when the theme changes
@@ -3864,12 +3880,13 @@ function startSeason(name) {
 
   // ---- where it can settle: the top edge of the cards on this page, and the bottom of the window (not on a phone: the tab bar is there)
   function measure() {
-    const view = $("views").getBoundingClientRect(), out = [], floor = !$("tabs").offsetWidth; let n = 0;
+    const view = $("views").getBoundingClientRect(), up = oy(), top0 = inside ? view.top - up : 0, out = [], floor = !$("tabs").offsetWidth; let n = 0;
     document.querySelectorAll(LEDGES).forEach(e => {
       const key = e.id === "side" ? e.id : location.hash + ":" + n++, r = e.getBoundingClientRect(); if (r.width < 120 || r.height < 20) return;
       const inPage = e.id !== "side";
-      if (inPage && (r.top < view.top + 4 || r.top > view.bottom - 6 || r.top > low() + 40)) return;   // scrolled out of sight, or down where the lists are
-      out.push({ key, x: Math.round(r.left) + 8, y: Math.round(r.top) + 1, w: Math.round(r.width) - 16, max: inPage ? 9 : 7, o: inPage ? Math.min(1, (low() + 40 - r.top) / 70) : 1 });
+      const y = r.top + top0;   // on a phone: where it is when the page isn't scrolled
+      if (inPage && (y < view.top + 4 || y > view.bottom - 6 || y > low() + (inside ? 6 : 40))) return;   // scrolled out of sight, or down where the lists are
+      out.push({ key, x: Math.round(r.left) + 8, y: Math.round(r.top - up) + 1, w: Math.round(r.width) - 16, max: inPage ? 9 : 7, o: inPage ? Math.min(1, (low() + 40 - y) / 70) : 1 });
     });
     if (floor) out.push({ key: "floor", x: 0, y: H, w: W, max: 24, o: 1, floor: true });
     if (out.length !== ledges.length || out.some((l, i) => { const o = ledges[i]; return o.key !== l.key || o.x !== l.x || o.y !== l.y || o.w !== l.w; })) dirty = true;
@@ -3889,7 +3906,7 @@ function startSeason(name) {
       else if (p.bits.length < room(l) && Math.random() < dt * room(l) / 90) { const q = born(true); q.in = 1; lay(l, q, l.x + rnd(0, l.w)); dirty = true; } }
   }
   function drawPiles() {
-    dirty = false; pg.setTransform(d, 0, 0, d, 0, 0); pg.clearRect(0, 0, W, H);
+    dirty = false; pg.setTransform(d, 0, 0, d, 0, 0); pg.clearRect(0, 0, W, PH);
     for (const l of ledges) { const p = l.p;
       if (snowy) {
         const end = i => l.floor ? 1 : Math.min(1, Math.min(i, p.cols - 1 - i) * COL / 16), Y = i => l.y - p.h[i] * Math.sqrt(end(i)), X = i => l.x + Math.min(l.w, i * COL);
@@ -3903,9 +3920,9 @@ function startSeason(name) {
 
   // ---- the pointer sweeps: whatever lies near its path flies off the way it is moving
   function sweep(x0, y0, x1, y1, vx, vy) {
-    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16)), kx = clampN(vx * .35, -420, 420), ky = clampN(vy * .25, -260, 120);
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 16)), up = oy(), kx = clampN(vx * .35, -420, 420), ky = clampN(vy * .25, -260, 120);
     for (let k = 1; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
-      for (const l of ledges) { if (x < l.x - R || x > l.x + l.w + R || y > l.y + R * .7 || y < l.y - l.max - R * .7) continue; const p = l.p; let hit = false;
+      for (const l0 of ledges) { const l = up ? { ...l0, y: l0.y + up } : l0; if (x < l.x - R || x > l.x + l.w + R || y > l.y + R * .7 || y < l.y - l.max - R * .7) continue; const p = l.p; let hit = false;
         if (snowy) { const c = (x - l.x) / COL, r = R / COL; for (let i = Math.max(0, Math.ceil(c - r)); i <= Math.min(p.cols - 1, c + r); i++) { const q = Math.abs(i - c) / r, left = p.h[i] * (q < .7 ? 0 : (q - .7) / .3), off = p.h[i] - left; if (off < .15) continue; p.h[i] = left; hit = true;
           if (fly.length < 220 && Math.random() < off * .13) fly.push({ snow: true, i: 0, s: rnd(2.5, 7), x: l.x + i * COL, y: l.y - rnd(0, off), vx: kx * rnd(.4, 1) + rnd(-45, 45), vy: ky * .6 - rnd(50, 150), o: .95, life: 1, a: 0, va: 0, f: 0, vf: 0 }); } }
         else p.bits = p.bits.filter(b => { if (Math.abs(l.x + b.x - x) > R) return true; hit = true; fly.push({ i: b.i, s: b.s, x: l.x + b.x, y: l.y - b.up, vx: kx * rnd(.5, 1.1) + rnd(-60, 60), vy: ky - rnd(70, 210), o: b.o, life: 1, a: b.a, va: rnd(-7, 7), f: 1, vf: rnd(3, 8) }); return false; });
@@ -3918,13 +3935,17 @@ function startSeason(name) {
 
   function size() {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
-    W = w; H = h; d = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); for (const c of [cv, pcv]) { c.width = Math.round(W * d); c.height = Math.round(H * d); } was = [];
-    const want = Math.round(K.n * Math.min(1.4, Math.max(.5, W / 1280))); list.length = Math.min(list.length, want); while (list.length < want) list.push(born(true));
+    W = w; H = h; d = Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2); 
+    const phone = !!$("tabs").offsetWidth; if (phone !== inside) { inside = phone; (phone ? $("views") : document.body).appendChild(pcv); if (!phone) document.body.appendChild(cv); }
+    const bar = document.querySelector(".top"); if (inside && bar && bar.offsetHeight) topH = bar.getBoundingClientRect().bottom;
+    PH = inside ? Math.ceil(low() + 60) : H; pcv.style.cssText = inside ? `position:absolute;height:${PH}px` : ""; for (const c of [cv, pcv]) { c.width = Math.round(W * d); c.height = Math.round((c === cv ? H : PH) * d); } was = [];
+    const want = Math.round(K.n * Math.min(1.4, Math.max(.5, W / 1280)) * (inside ? .55 : 1));   // on a phone a shorter fall, so fewer at a time
+    list.length = Math.min(list.length, want); while (list.length < want) list.push(born(true));
     measure(); drawPiles(); paint(0);
   }
   function paint(dt) {
     g.setTransform(1, 0, 0, 1, 0, 0); for (const [x, y, s] of was) g.clearRect(x, y, s, s); was = [];   // only where something was: the rest of the screen isn't touched
-    const wind = Math.sin(performance.now() / 5200) * 9 + 5;
+    const wind = Math.sin(performance.now() / 5200) * 9 + 5, up = oy();
     const put = (p, al) => { const u = p.s * d, b = Math.ceil(u * 1.5) + 4, X = p.x * d, Y = p.y * d; was.push([Math.floor(X - b / 2), Math.floor(Y - b / 2), b, b]); g.globalAlpha = al;
       const pic = pics[p.i % pics.length]; if (snowy) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(pic, X - u / 2, Y - u / 2, u, u); return; }
       const r = p.a + (p.sw || 0), c = Math.cos(r), s = Math.sin(r), k = Math.cos(p.f), tip = (k < 0 ? -1 : 1) * Math.max(.16, Math.abs(k));   // tipping over: narrow, never a gap
@@ -3933,7 +3954,7 @@ function startSeason(name) {
       let p = list[i]; const y0 = p.y; p.t += p.vt * dt; p.a += p.va * dt; p.f += p.vf * dt; p.bx *= Math.exp(-1.8 * dt);
       const sway = Math.cos(p.t); p.sw = sway * .5; p.x += (sway * K.sway + wind + p.bx) * dt; p.y += p.vy * (1 - .35 * Math.abs(sway)) * dt;   // slower at the wide ends of a swing, as a leaf is
       let gone = p.y > low() + p.s || p.x > W + 60 || p.x < -60;
-      if (!gone && dt) for (const l of ledges) if (y0 < l.y - 2 && p.y >= l.y - 2 && p.x > l.x && p.x < l.x + l.w && (l.floor || Math.random() < .4)) { gone = land(p, l); break; }
+      if (!gone && dt) for (const l of ledges) if (y0 < l.y + up - 2 && p.y >= l.y + up - 2 && p.x > l.x && p.x < l.x + l.w && (l.floor || Math.random() < .4)) { gone = land(p, l); break; }
       if (gone) p = list[i] = born(false);
       const al = p.o * fade(p.y); if (al > .02) put(p, al);
     }
@@ -3944,7 +3965,7 @@ function startSeason(name) {
     if (now - tick > 400) { const q = Math.min(1, (now - tick) / 1000); tick = now; if (now > hold) { if (hold) { hold = 0; pcv.classList.remove("wait"); } measure(); grow(q); } }
     paint(dt); if (dirty && !hold) drawPiles(); raf = requestAnimationFrame(step); };
   const wake = () => { if (!alive) return; art(); if (!away() && !raf) raf = requestAnimationFrame(step); };
-  const scroll = () => { if (!hold) measure(); };
+  const scroll = () => { if (!hold && !inside) measure(); };
   const page = () => { hold = performance.now() + 750; ledges = []; pcv.classList.add("wait"); };   // a page is sliding in: settle again once it stands still
   const mo = new MutationObserver(wake); mo.observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
   const on = [[window, "resize", size], [document, "visibilitychange", wake], [window, "focus", wake], [window, "pointermove", move], [window, "touchmove", touch], [document, "scroll", scroll, true], [window, "hashchange", page]];
