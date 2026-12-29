@@ -1530,16 +1530,21 @@ const isoToDmy = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); ret
 const isoToDmyPad = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ""); };
 function parseDmyInput(s) {
   s = String(s || "").trim();
-  let m = /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/.exec(s);
+  let m = /^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2}|\d{4})$/.exec(s);
   if (!m) m = /^(\d{2})(\d{2})(\d{4})$/.exec(s);
   if (!m) return "";
   let day = +m[1], mo = +m[2], y = +m[3];
   if (m[3].length === 2) y += 2000;
   const d = new Date(y, mo - 1, day);
-  if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day) return "";
+  if (y < 1900 || y > 2100 || d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== day) return "";
   return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
-function syncDmy(nat) { if (nat && nat._dmy) nat._dmy.value = isoToDmyPad(nat.value); }
+// never rewrites a date that is being typed: "10/12/20" turned into 10/12/2020 before the 26, and deleting made the year jump
+function syncDmy(nat) {
+  const t = nat && nat._dmy; if (!t) return;
+  if (document.activeElement === t && nat.value && parseDmyInput(t.value) === nat.value) return;
+  t.value = isoToDmyPad(nat.value);
+}
 function enhanceDates(root) {
   (root || document).querySelectorAll('input[type="date"]:not(.dmy-nat)').forEach(nat => {
     const wrap = document.createElement("span"); wrap.className = "dmy-wrap";
@@ -1552,19 +1557,16 @@ function enhanceDates(root) {
     nat.classList.add("dmy-nat"); nat.tabIndex = -1;
     cal.appendChild(nat); wrap.append(txt, cal);
     nat._dmy = txt; txt.value = isoToDmyPad(nat.value);
-    nat.addEventListener("change", () => { txt.value = isoToDmyPad(nat.value); });
+    nat.addEventListener("change", () => syncDmy(nat));
+    const set = iso => { if (iso !== nat.value) { nat.value = iso; nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); } };
+    // while typing, only a finished date counts (a year of 4 digits); "26" for 2026 is read when you leave the box or press Enter
     txt.addEventListener("input", () => {
-      const v = txt.value.trim();
-      if (!v) { if (nat.value) { nat.value = ""; nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); } return; }
-      const iso = parseDmyInput(v);
-      if (iso && iso !== nat.value) { nat.value = iso; nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); }
+      const v = txt.value.trim(), iso = parseDmyInput(v);
+      if (!v) set(""); else if (iso && /\d{4}$/.test(v)) set(iso);
     });
-    txt.addEventListener("blur", () => {
-      const v = txt.value.trim();
-      if (!v) { nat.value = ""; return; }
-      const iso = parseDmyInput(v);
-      if (iso) { nat.value = iso; txt.value = isoToDmyPad(iso); } else txt.value = isoToDmyPad(nat.value);
-    });
+    const done = () => { const v = txt.value.trim(), iso = parseDmyInput(v); if (!v || iso) set(iso); txt.value = isoToDmyPad(nat.value); };
+    txt.addEventListener("blur", done);
+    txt.addEventListener("keydown", e => { if (e.key === "Enter") done(); });
   });
 }
 const numVal = v => { if (v == null || v === "") return null; const n = Number(v); return isFinite(n) ? n : null; };

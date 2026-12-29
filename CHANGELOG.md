@@ -1,6 +1,6 @@
 # Changelog
 
-- 1.0.15 — A job edited by two people ("Mun, Hang") now counts for each of them, in the sidebar, the Home graph, their pages, the Team page and 小M's answers. It used to make a third editor with both names.
+- 1.0.15 — A job edited by two people ("Mun, Hang") now counts for each of them, in the sidebar, the Home graph, their pages, the Team page and 小M's answers. It used to make a third editor with both names. Date boxes no longer change what you are typing: 10/12/20 turned into 10/12/2020 before you could finish 2026, and deleting made the year jump (0202, 0200).
 
 - 1.0.14 — Michael's birthday on the Mac and iPhone: the big MICHAEL on the cinema screen shows whole. Its first and last letters were cut off.
 
