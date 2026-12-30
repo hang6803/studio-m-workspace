@@ -793,7 +793,7 @@ function lock(msg) {
   $("lockMsg").textContent = msg || ""; drawDots();
   $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear(); celePending = null;
   undockM(); closeM(true); MBTN.hidden = true; if (graph) graph.stop();
-  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob();
+  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob(); if (askEnd) askEnd(false); if (!$("chkScrim").hidden) closeChk();
   ppl = null; logRows = null; pplAt = 0; editOpen = null; if (data) data.me = null; shownView = "";
   loadWho();
 }
@@ -1594,7 +1594,7 @@ async function moveShoot(s, days, undo) {
   shoots[i] = next;
   selDay = datesOf(next)[0]; drawAll();
   if (await enqueueWrite([{ fn: "saveShoot", args: ["", next] }], { shoots: [old] }, "Shoot didn't move", next.name)) {
-    buzz(); if (undo) toast("Moved back"); else toast(`Moved to ${fmtDay(datesOf(next)[0])}`, "Undo", () => { const now = shoots.find(x => x.id === next.id); if (now) moveShoot(now, -days, true); });
+    buzz(); if (undo) toast("Moved back"); else toast(`Moved to ${fmtDay(datesOf(next)[0])}`, "Undo", () => { const now = shoots.find(x => x.id === next.id); if (now && datesOf(now).join() === datesOf(next).join()) moveShoot(now, -days, true); else toast(now ? "Its day was changed again since, so it stays there" : "That shoot is gone"); });
     act($("mSvg"), "land", 450);
   } else mood("huh");
 }
@@ -2072,17 +2072,20 @@ const OUTBOX = "mOutbox";   // what hasn't reached the Sheet yet, so closing the
 const outbox = () => { const a = store.get(OUTBOX, []); return Array.isArray(a) ? a : []; };
 const WRITING = new Set(), SENT = new Map();   // on their way now; sent since signing in (those have had their own message)
 const outSet = f => { if (!DEMO) store.set(OUTBOX, f(outbox()).slice(-40)); };
-const same = (a, b) => { const n = v => v == null || v === false ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return n(a) === n(b); };
+const same = (a, b) => { const n = v => v == null || v === false || v === "[]" || Array.isArray(v) && !v.length ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return n(a) === n(b); };
 const isShootOp = o => /Shoot$/.test(o.fn), opRow = o => /^delete/.test(o.fn) ? null : o.args[1], opId = o => { const x = opRow(o); return x ? x.id : o.args[1]; };
 const localOf = o => (isShootOp(o) ? shoots : data.rows || []).find(x => x.id === opId(o));
 function localPut(o, row) { if (!row) { if (isShootOp(o)) shoots = shoots.filter(x => x.id !== opId(o)); else removeLocalRow(opId(o)); }
   else if (isShootOp(o)) { const i = shoots.findIndex(x => x.id === row.id); if (i < 0) shoots.push(row); else shoots[i] = row; } else upsertLocalRow(row); }
 // your changes on top of what is in the Sheet now. late: an old change sent again; where the Sheet was changed since, the Sheet's stays (lost)
-const META = ["id", "history", "updatedAt", "updatedBy"];
+const META = ["id", "history", "updatedAt", "updatedBy", "createdAt", "createdBy"];
 const changed = (base, mine) => [...new Set([...Object.keys(mine), ...Object.keys(base)])].filter(k => !META.includes(k) && !same(mine[k], base[k]));
-function merged(base, mine, theirs, late) {
-  const out = { ...mine }, lost = []; let other = false;
-  changed(base, theirs).forEach(k => { const own = !same(mine[k], base[k]); if (own && (!late || same(mine[k], theirs[k]))) return; if (own) lost.push(k); out[k] = theirs[k] == null ? "" : theirs[k]; other = true; });
+const WHEN = ["date", "parts", "year"];   // a job's days go together: one person's date never ends up under another's year
+// soft: what the form filled in by itself (your name as the editor); it gives way to what someone else put there
+function merged(base, mine, theirs, late, soft) {
+  const out = { ...mine, createdAt: theirs.createdAt || mine.createdAt, createdBy: theirs.createdBy || mine.createdBy }, lost = [], own = new Set(changed(base, mine).filter(k => !(soft || []).includes(k))), th = new Set(changed(base, theirs)); let other = false;
+  const day = "year" in mine && WHEN.find(k => own.has(k)); if (day && WHEN.some(k => th.has(k))) WHEN.forEach(k => { own.add(k); th.add(k); });
+  th.forEach(k => { if (own.has(k)) { if (!late || !late(day && WHEN.includes(k) ? day : k) || same(mine[k], theirs[k])) return; lost.push(k); } out[k] = theirs[k] == null ? "" : theirs[k]; other = true; });
   if (mine.history) { const h = histOf(theirs), have = new Set([...h, ...histOf(base)].map(x => JSON.stringify(x)));   // only this change's own lines: one before it may not have got there
     out.history = [...h, ...histOf(mine).filter(x => !have.has(JSON.stringify(x)))].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-30); }
   return { out, other, lost };
@@ -2090,46 +2093,64 @@ function merged(base, mine, theirs, late) {
 // is this very change in that row already? Its own line in the row's history (o.sign) says so, even when someone changed the row after it
 const signed = (o, at) => !!o.sign && histOf(at).some(h => h && h.at === o.sign.at && h.by === o.sign.by);
 const landed = (ops, bases, all, sh) => ops.every((o, i) => { if (!/^(save|delete)(Job|Shoot)$/.test(o.fn)) return true; const row = opRow(o), at = (isShootOp(o) ? sh : all.rows || []).find(x => x.id === opId(o)); return row ? !!at && (!bases[i] || String(at.updatedAt) === String(row.updatedAt) || signed(o, at)) : !at; });
-const FIELD = { notes: "notes", editor: "editor", drive: "drive", link: "links", name: "name", date: "date", parts: "days", dates: "days", crew: "crew", location: "place", section: "category", type: "type", backupDate: "backup", backedUp: "backup" };
+const FIELD = { notes: "notes", editor: "editor", drive: "drive", link: "links", name: "name", date: "date", parts: "days", dates: "days", crew: "crew", location: "place", section: "category", type: "type", backupDate: "backup", backedUp: "backup", year: "date" };
+// when each field was really changed: a change sent again keeps its first time
+const lateFor = (o, now) => k => String(now.updatedAt) > String(o.when && o.when[k] || opRow(o).updatedAt);
+const sameNew = (a, b) => normName(a.name) === normName(b.name) && ("dates" in a ? "dates" in b && datesOf(a).join() === datesOf(b).join() : String(a.year) === String(b.year) && a.section === b.section && same(a.date, b.date));
+// nothing is waiting any more: its "Try again" goes too
+function clearBad() {
+  if (!session || outbox().some(x => x.who === session.name && !WRITING.has(x.id))) return; const bad = m => m && (m.label === "Try again" || m.label === "Save now");
+  for (let i = TOASTS.length; i--;) if (bad(TOASTS[i])) TOASTS.splice(i, 1); if (bad(toast.on)) { toast.on.keep = false; toastNext(); }
+}
 function takeFresh([all, sh]) { data = cleanRows(all); shoots = sh || []; if (all.team) team = all.team; sortedFor = null; cachedNums = null; }
 function enqueueWrite(ops, prev, errPrefix, label, keep) {
   if (!ops.length) return Promise.resolve(true);
   const who = session && session.name, id = keep ? keep.id : uid(), t = keep ? keep.t || keep.at : Date.now(); let bases = ops.map(o => (isShootOp(o) ? prev.shoots : prev.rows || []).find(x => x.id === opId(o)) || null);
   pendingWrites++; persistCache();
   if (!keep) ops.forEach((o, i) => { const h = bases[i] && opRow(o) && histOf(opRow(o)).slice(-1)[0]; if (h && h.at && !histOf(bases[i]).some(x => x && x.at === h.at && x.by === h.by)) o.sign = { at: h.at, by: h.by }; });
-  const asked = ops.map((o, i) => ({ id: opId(o), sh: isShootOp(o), row: opRow(o), keys: opRow(o) && bases[i] ? changed(bases[i], opRow(o)) : null }));
+  if (!keep) outSet(a => a.map(x => {   // you went on with a job whose delete had failed: that delete is off
+    if (x.who !== who || WRITING.has(x.id)) return x; const hit = x.ops.map(p => /^delete/.test(p.fn) && ops.some(o => opRow(o) && opId(o) === opId(p) && isShootOp(o) === isShootOp(p))); if (!hit.some(Boolean)) return x;
+    const all = x.ops.every(p => /^delete/.test(p.fn)); return { ...x, ops: x.ops.filter((_, k) => !all && !hit[k]), bases: x.bases.filter((_, k) => !all && !hit[k]) }; }).filter(x => x.ops.length));
+  const asked = ops.map((o, i) => ({ id: opId(o), sh: isShootOp(o), fresh: !bases[i], row: opRow(o), keys: opRow(o) && bases[i] ? changed(bases[i], opRow(o)) : null }));
   outSet(a => [...a.filter(x => x.id !== id), { id, who, label, ops, bases, at: Date.now(), t }]); WRITING.add(id); SENT.set(id, session);
   // saved: an older kept change it makes pointless goes too (same fields changed again, the job deleted, or a new job this one put in the Sheet)
   const done = () => outSet(a => a.map(x => { if (x.id === id || x.who !== who || WRITING.has(x.id) || (x.t || x.at) > t) return x;
-    const on = x.ops.map((p, k) => { const b = asked.find(y => y.id && y.id === opId(p) && y.sh === isShootOp(p)), mine = opRow(p); return !b || !!mine && !!b.row && !!x.bases[k] && !(b.keys && changed(x.bases[k], mine).every(f => b.keys.includes(f))) || !mine && !!b.row; });
+    const on = x.ops.map((p, k) => { if (p.of && asked.some(y => !y.row && y.id === p.of) || opRow(p) && !x.bases[k] && asked.some(y => y.row && y.fresh && y.sh === isShootOp(p) && sameNew(opRow(p), y.row))) return false;
+      const b = asked.find(y => y.id && y.id === opId(p) && y.sh === isShootOp(p)), mine = opRow(p); return !b || !!mine && !!b.row && !!x.bases[k] && !(b.keys && changed(x.bases[k], mine).every(f => b.keys.includes(f))) || !mine && !!b.row; });
     return { ...x, ops: x.ops.filter((_, k) => on[k]), bases: x.bases.filter((_, k) => on[k]) }; }).filter(x => x.id !== id && x.ops.some(o => /(Job|Shoot)$/.test(o.fn))));
+  const doneAll = () => { done(); setTimeout(clearBad, 0); };
   const run = writeQ.then(async () => {
     let kept = false;
     try {
       if (!session || session.name !== who) throw new Error("Signed out before it was saved");
       const rev0 = data.rev, look = keep || bases.some(Boolean), rev = look ? await M.api("getRev") : rev0;
       if (look && (keep || rev0 == null || rev !== rev0)) {   // the Sheet changed since this device read it
-        let other = false; const sh = ops.some(isShootOp) ? await M.api("getShoots") : [], skip = new Set(), gone = [], lost = new Map();
+        let other = false; const sh = ops.some(isShootOp) ? await M.api("getShoots") : [], skip = new Set(), gone = [], lost = new Map(); let twice = false;
         // not in the Sheet because its own first save failed too, not because someone deleted it
-        const unborn = o => outbox().some(x => x.id !== id && x.ops.some((p, k) => opId(p) === opId(o) && isShootOp(p) === isShootOp(o) && opRow(p) && !x.bases[k]));
+        const unborn = (rid, sh) => outbox().some(x => x.id !== id && x.ops.some((p, k) => opId(p) === rid && isShootOp(p) === sh && opRow(p) && !x.bases[k])); let all = null;
         for (let i = 0; i < ops.length; i++) { const o = ops[i], mine = opRow(o), base = bases[i]; if (!/^save(Job|Shoot)$/.test(o.fn) || !base && !keep) continue;
           const now = isShootOp(o) ? sh.find(x => x.id === mine.id) : await M.api("getJob", [mine.id]), put = row => { const here = localOf(o); if (here && here.updatedAt === mine.updatedAt) localPut(o, row); };
-          if (!now) { if (base && !unborn(o)) { put(null); skip.add(i); gone.push(o); } continue; }
+          if (!now) {
+            if (base ? !unborn(mine.id, isShootOp(o)) : o.of && !unborn(o.of, false) && !await M.api("getJob", [o.of])) { put(null); skip.add(i); gone.push(o); continue; }
+            if (!base) { all = all || (isShootOp(o) ? sh : (await loadData())[0].rows || []); if (all.some(x => x.id !== mine.id && sameNew(x, mine) && String(x.createdAt) > String(mine.createdAt))) { put(null); skip.add(i); twice = true; } }
+            continue; }
           if (!base || keep && signed(o, now)) { put(now); skip.add(i); continue; }   // it got there after all
           const seen = now.updatedBy === who || now.updatedAt === base.updatedAt || outbox().some(x => x.ops.some((p, k) => opId(p) === mine.id && x.bases[k] && x.bases[k].updatedAt === now.updatedAt));
-          const m = merged(base, mine, now, keep && String(now.updatedAt) > String(mine.updatedAt)); if (!m.other) continue;
-          m.lost.forEach(k => lost.set(FIELD[k] || k, k === "notes" ? mine.notes : lost.get(FIELD[k] || k) || ""));
+          const m = merged(base, mine, now, keep && lateFor(o, now), o.soft); if (!m.other) continue;
+          m.lost.forEach(k => { if (FIELD[k]) lost.set(FIELD[k], k === "notes" ? mine.notes : lost.get(FIELD[k]) || ""); });
           if (!changed(now, m.out).length) { put(now); skip.add(i); continue; }
           if (!seen) other = true;
-          m.out.updatedAt = new Date().toISOString(); ops[i] = { ...o, args: ["", m.out] }; bases[i] = now; put(m.out); }
+          m.out.updatedAt = new Date().toISOString(); ops[i] = { ...o, args: ["", m.out], when: Object.fromEntries(changed(base, mine).map(k => [k, o.when && o.when[k] || mine.updatedAt])) }; bases[i] = now; put(m.out); }
+        ops.forEach((o, i) => { if (o.of && gone.some(g => opId(g) === o.of)) { const here = localOf(o); if (here) localPut(o, null); skip.add(i); gone.push(o); } });   // the new half of a job that is gone
         ops = ops.filter((_, i) => !skip.has(i)); bases = bases.filter((_, i) => !skip.has(i));
         if (gone.length && !ops.some(o => /(Job|Shoot)$/.test(o.fn))) throw Object.assign(new Error("it was deleted meanwhile"), { gone: true });
         outSet(a => a.map(x => x.id === id ? { ...x, ops, bases } : x));
         if (skip.size || other || lost.size) drawAll();
         if (gone.length) toast(`${label ? label + ": " : ""}the other half was deleted meanwhile. The rest is saved.`);
         if (lost.size) { kept = true; const n = lost.get("notes"); toast(`${label ? label + ": " : ""}changed again since, so the newer ${[...lost.keys()].join(" and ")} stays.${n ? ` Your notes were: "${n.length > 160 ? n.slice(0, 160) + "…" : n}"` : ""}`); }
+        else if (twice) { kept = true; toast(`${label ? label + ": " : ""}you added it again since, so it isn't added twice.`); }
         else if (other) toast("Someone else changed this too. Both changes are kept.");
-        if (!ops.some(o => /(Job|Shoot)$/.test(o.fn))) { done(); data.rev = null; return kept ? "kept" : true; }
+        if (!ops.some(o => /(Job|Shoot)$/.test(o.fn))) { doneAll(); data.rev = null; return kept ? "kept" : true; }
       }
       const jobOps = ops.filter(o => o.fn === "saveJob" || o.fn === "deleteJob"); let muts = 0;
       if (canBatch && jobOps.length > 1) {
@@ -2138,11 +2159,11 @@ function enqueueWrite(ops, prev, errPrefix, label, keep) {
       } else for (const o of jobOps) { await M.api(o.fn, o.args); muts++; }
       for (const o of ops) if (!jobOps.includes(o)) { await M.api(o.fn, o.args); if (isShootOp(o)) muts++; }
       if (typeof data.rev === "number" && rev === rev0) data.rev += muts; else data.rev = null;
-      done();
+      doneAll();
       return kept ? "kept" : true;
     } catch (e) {
       let fresh = null; if (session && session.name === who) try { fresh = await loadData(); } catch (x) {}
-      if (!e.gone && fresh && landed(ops, bases, fresh[0], fresh[1] || [])) { done(); if (pendingWrites === 1) takeFresh(fresh); drawAll(); return true; }
+      if (!e.gone && fresh && landed(ops, bases, fresh[0], fresh[1] || [])) { doneAll(); if (pendingWrites === 1) takeFresh(fresh); drawAll(); return true; }
       // undo this one only; a newer change to the same job or shoot stays
       ops.forEach((o, i) => { const here = localOf(o), mine = opRow(o); if (mine ? here && here.updatedAt === mine.updatedAt : !here && bases[i]) localPut(o, bases[i]); });
       data.rev = null; if (fresh && pendingWrites === 1) takeFresh(fresh);
@@ -2167,13 +2188,28 @@ function resend(id) {
   const x = outbox().find(o => o.id === id); if (!x || !session || x.who !== session.name || WRITING.has(id)) return null;
   const prev = { rows: [], shoots: [] }; x.ops.forEach((o, i) => { const base = x.bases[i], mine = opRow(o), now = localOf(o); if (base) prev[isShootOp(o) ? "shoots" : "rows"].push(base);
     if (!/(Job|Shoot)$/.test(o.fn) || mine && !!base !== !!now) return;   // a new one that did get there, or one that is gone: sorted out when it is sent
-    localPut(o, mine && now ? { ...merged(base, mine, now, String(now.updatedAt) > String(mine.updatedAt)).out, updatedAt: mine.updatedAt } : mine); });
+    localPut(o, mine && now ? { ...merged(base, mine, now, lateFor(o, now), o.soft).out, updatedAt: mine.updatedAt } : mine); });
   data.rev = null; drawAll(); return enqueueWrite(x.ops, prev, "It didn't save", x.label, x).then(ok => ok === true && (x.label || "your change"));
+}
+// several kept changes to one job or shoot become one: the newest value of each field, each with its own time
+function foldKept(list) {
+  list = list.map(x => ({ ...x, ops: x.ops.slice(), bases: x.bases.slice() }));
+  list.forEach((x, n) => x.ops.forEach((o, i) => { const base = x.bases[i], mine = opRow(o); if (!/(Job|Shoot)$/.test(o.fn) || !base) return;
+    for (const y of list.slice(0, n)) for (let k = y.ops.length; k--;) { const p = y.ops[k], was = y.bases[k], old = opRow(p); if (!/^save(Job|Shoot)$/.test(p.fn) || !was || opId(p) !== opId(o) || isShootOp(p) !== isShootOp(o)) continue;
+      if (mine) { const cur = x.ops[i], row = { ...opRow(cur) }, b = { ...x.bases[i] }, keys = changed(b, row), when = Object.fromEntries(keys.map(f => [f, cur.when && cur.when[f] || row.updatedAt]));
+        const soft = (cur.soft || []).slice(), days = WHEN.some(f => keys.includes(f)); changed(was, old).forEach(f => { if (keys.includes(f) && !soft.includes(f) || days && WHEN.includes(f)) return; row[f] = old[f] == null ? "" : old[f]; b[f] = was[f]; when[f] = p.when && p.when[f] || old.updatedAt; if (soft.includes(f) && !(p.soft || []).includes(f)) soft.splice(soft.indexOf(f), 1); });
+        if (row.history || old.history) { const h = histOf(row), at = p.sign && histOf(old).find(z => z.at === p.sign.at); if (at && !h.some(z => z.at === at.at && z.by === at.by)) row.history = [...h, at].sort((a, c) => String(a.at).localeCompare(String(c.at))).slice(-30); }
+        row.updatedAt = new Date().toISOString(); x.ops[i] = { ...cur, args: ["", row], when, soft, sign: null }; x.bases[i] = b; }
+      y.ops.splice(k, 1); y.bases.splice(k, 1); }
+  }));
+  list.forEach((y, n) => { if (!y.ops.some(o => /(Job|Shoot)$/.test(o.fn)) && y.ops.length && list[n + 1]) { list[n + 1].ops.unshift(...y.ops); list[n + 1].bases.unshift(...y.bases); y.ops = []; } });
+  return list.filter(x => x.ops.length);
 }
 // everything kept goes again, oldest first, so one press is enough and a newer change always lands last
 async function resendAll() {
   if (!session) return; for (let i = TOASTS.length; i--;) if (TOASTS[i].label === "Try again" || TOASTS[i].label === "Save now") TOASTS.splice(i, 1);
-  const list = outbox().filter(x => x.who === session.name && !WRITING.has(x.id)).sort((a, b) => (a.t || a.at) - (b.t || b.at));
+  const waits = () => outbox().filter(x => x.who === session.name && !WRITING.has(x.id)).sort((a, b) => (a.t || a.at) - (b.t || b.at));
+  const list = foldKept(waits()), ids = new Set(waits().map(x => x.id)); outSet(a => [...a.filter(x => !ids.has(x.id)), ...list]);
   if (!list.length) return toast("Nothing left to save: it was changed again or deleted since.");
   const got = [...new Set((await Promise.all(list.map(x => resend(x.id)))).filter(Boolean))]; if (got.length) toast(`Saved: ${got.length < 3 ? got.join(" and ") : got.length + " changes"}`);
 }
@@ -2330,14 +2366,14 @@ function planJobWrite(p) {
   }
   const orig = (data.rows || []).find(x => x.id === p.id);
   if (!orig) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
-  const kept = k => !!p.was && same(p[k], p.was[k]), mineToo = { drive: kept("drives"), editor: kept("editor"), notes: kept("notes"), link: kept("link") };   // not changed in this form
+  const kept = k => !!p.was && same(p[k], p.was[k]), mineToo = { days: kept("parts"), name: kept("name"), drive: kept("drives"), editor: kept("editor"), notes: kept("notes"), link: kept("link") };   // not changed in this form
   // someone else's change came in while the form was open: what you didn't touch is theirs, not the old value the form still shows
   if (p.was && p.from && (String(orig.updatedAt) !== String(p.from.updatedAt) || !!twinOf(orig) !== (p.was.type === "both"))) { const now = formOf(orig), q = { ...p, was: null };
     Object.keys(now).forEach(k => { if (kept(k)) q[k] = now[k]; }); if (p.tick && (p.tick.video && q.type === "photo" || p.tick.photo && q.type === "video")) q.type = "both"; q.kept = mineToo; return planJobWrite(q); }
   const prevRows = (data.rows || []).slice();
   const yr = date ? date.slice(0, 4) : String(orig.year || bk.year || new Date().getFullYear());
   const textDate = orig.date && !/^\d{4}-\d{2}-\d{2}$/.test(orig.date) && !date;   // "Mar 2026": the form can't show it, so an untouched date stays
-  const theirs = k => (p.kept || mineToo)[k];
+  const theirs = k => (p.kept || mineToo)[k], sameDays = theirs("days");
   const twinBefore = twinOf(orig);
   let ownIsP = isPhotoSec(sectionOf(orig));
   const wantP = p.type !== "video", wantV = p.type !== "photo";
@@ -2350,6 +2386,7 @@ function planJobWrite(p) {
   if (!dropOwn) {
     const row = { ...orig, name: p.name, date, parts, year: yr, section: ownSec, drive, editor: p.editor, notes: p.notes, link, updatedBy: me, updatedAt: now };
     if (textDate) row.date = orig.date;
+    const raw = { drive: theirs("drive"), notes: theirs("notes"), link: theirs("link"), parts: sameDays, date: sameDays }; Object.keys(raw).forEach(k => { if (raw[k] && !(tickOwn && k === "drive")) row[k] = orig[k] == null ? "" : orig[k]; });   // untouched: exactly as it was
     if (switched && !tickOwn) { row.backupDate = ""; row.backedUp = ""; }
     if (tickOwn) { row.backupDate = stamp; row.backedUp = true; if (!row.editor) row.editor = me; }
     const moved = orig.no == null || orig.no === "" || sectionOf(orig) !== ownSec || String(orig.year) !== yr;
@@ -2357,7 +2394,7 @@ function planJobWrite(p) {
     const wantsSpot = p.no != null && p.no > 0 && (moved || p.no !== curNo);
     if (moved || wantsSpot) Object.assign(row, placeInSection(ownSec, yr, wantsSpot ? p.no : 0, orig.id));
     row.history = [...histOf(orig), { by: me, at: now, action: tickOwn ? "更新备份" : "修改" }].slice(-30);
-    ops.push({ fn: "saveJob", args: ["", row] });
+    ops.push({ fn: "saveJob", args: ["", row], soft: theirs("editor") && !orig.editor ? ["editor"] : [] });
     upsertLocalRow(row);
   } else {
     ops.push({ fn: "deleteJob", args: ["", orig.id] });
@@ -2370,10 +2407,11 @@ function planJobWrite(p) {
     const tw = twinBefore;
     if (tw) {
       const twRow = { ...tw, name: p.name, date, parts, year: yr, section: otherSec, updatedBy: me, updatedAt: now };
-      if (textDate) twRow.date = tw.date;
+      if (sameDays) Object.assign(twRow, { date: tw.date || "", parts: tw.parts || "", year: tw.year }); else if (textDate) twRow.date = tw.date;
+      if (theirs("name")) twRow.name = tw.name;
       if (dropOwn) Object.entries({ drive, editor: p.editor, notes: p.notes, link }).forEach(([k, v]) => { if (!theirs(k)) twRow[k] = v; });   // the half that stays keeps its own drive, editor and links
       if (tickOther) Object.assign(twRow, { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true });
-      if (sectionOf(tw) !== otherSec || String(tw.year) !== yr) Object.assign(twRow, placeInSection(otherSec, yr, 0, tw.id));
+      if (sectionOf(tw) !== otherSec || String(tw.year) !== String(twRow.year)) Object.assign(twRow, placeInSection(otherSec, String(twRow.year), 0, tw.id));
       twRow.history = [...histOf(tw), { by: me, at: now, action: tickOther ? "更新备份" : "修改" }].slice(-30);
       ops.push({ fn: "saveJob", args: ["", twRow] });
       upsertLocalRow(twRow);
@@ -2384,7 +2422,7 @@ function planJobWrite(p) {
         ...(tickOther ? { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true } : {}),
         ...place, history: [{ by: me, at: now, action: "新增" }, ...(tickOther ? [{ by: me, at: now, action: "更新备份" }] : [])],
         createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
-      ops.push({ fn: "saveJob", args: ["", twRow] });
+      ops.push({ fn: "saveJob", args: ["", twRow], of: orig.id });
       upsertLocalRow(twRow);
     }
   }
