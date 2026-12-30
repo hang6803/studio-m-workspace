@@ -4,7 +4,7 @@
 // same M.api through window.parent, so one sign-in covers both. Without an API address the app runs on demo data.
 // Nothing in this file writes jobs: the only writes are shoots (Calendar), PIN changes, and what Classic Backup does itself.
 "use strict";
-const APP_VER = "1.0.17";
+const APP_VER = "1.0.18";
 
 // M Workspace 1.0 — the interaction layer that goes with v1.css: light that follows the pointer over cards, buttons that
 // lean toward the pointer, a frosted top bar once the page scrolls, the lock-screen clock, numbers that count up, and
@@ -252,8 +252,8 @@ M.api = async function (fn, args = []) {
       req,
       new Promise((_, rej) => {
         timer = setTimeout(() => {
+          rej(new Error("Request timed out. Check your connection and try again."));   // before the abort, or its own wordless error wins
           if (ac) try { ac.abort(); } catch (e) {}
-          rej(new Error("Request timed out. Check your connection and try again."));
         }, ms);
       })
     ]);
@@ -467,9 +467,10 @@ addEventListener("keydown", e => { if (e.key === "Escape" && toast.on && $("toas
 $("toast").addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || !toast.on || toast.on.keep || $("toast").classList.contains("hold")) return;   // move, not enter: the next message can come up under a pointer that is already there
   clearTimeout(toast.t); toast.left -= performance.now() - toast.from; $("toast").classList.add("hold"); });
 $("toast").addEventListener("pointerleave", () => { if (!$("toast").classList.contains("hold")) return; $("toast").classList.remove("hold"); if (!toast.on || toast.on.keep) return; clearTimeout(toast.t); toast.from = performance.now(); toast.left = Math.max(toast.left, 1500); toast.t = setTimeout(toastNext, toast.left); });
-function range(from, to) {   // every day from..to (max 31), as YYYY-MM-DD
+const RANGE_MAX = 92;
+function range(from, to) {   // every day from..to, as YYYY-MM-DD
   const a = parseYmd(from), b = parseYmd(to || from); if (!a || !b || b < a) return a ? [from] : [];
-  const out = []; for (const d = new Date(a); d <= b && out.length < 31; d.setDate(d.getDate() + 1)) out.push(ymd(d));
+  const out = []; for (const d = new Date(a); d <= b && out.length < RANGE_MAX; d.setDate(d.getDate() + 1)) out.push(ymd(d));
   return out;
 }
 const fx = k => { if (window.UIFx) UIFx(k); else if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} };   // sound + haptic, see fx.js
@@ -497,13 +498,22 @@ const dName = d => d === "未知" ? "Unknown" : d;   // the Sheet's placeholder 
 const sectionOf = r => r.section || "Event";
 const baseOf = sec => String(sec).replace(/ · Photo$/, "");
 const isPhotoSec = sec => / · Photo$/.test(String(sec));
-const normName = n => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-let twinIndex = new Map();
+const normName = n => String(n || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");   // any language: with a-z only, every Chinese name was the same empty one
+let twinIndex = new Map();   // row id -> the row with the other half of the same job
 function buildTwins() {
-  twinIndex = new Map();
-  (data.rows || []).forEach(r => { const k = r.year + "|" + baseOf(sectionOf(r)) + "|" + normName(r.name); const e = twinIndex.get(k) || {}; e[isPhotoSec(sectionOf(r)) ? "photo" : "video"] = r; twinIndex.set(k, e); });
+  twinIndex = new Map(); const by = new Map();
+  (data.rows || []).forEach(r => { const n = normName(r.name); if (!n) return; const k = r.year + "|" + baseOf(sectionOf(r)) + "|" + n, e = by.get(k) || by.set(k, { v: [], p: [] }).get(k); e[isPhotoSec(sectionOf(r)) ? "p" : "v"].push(r); });
+  const pair = (a, b) => { twinIndex.set(a.id, b); twinIndex.set(b.id, a); };
+  by.forEach(({ v, p }) => { if (!v.length || !p.length) return;
+    if (v.length === 1 && p.length === 1) return pair(v[0], p[0]);
+    // the same name more than once in a year: the same day belongs together, then the nearest day
+    const left = p.slice(), take = (x, i) => { pair(x, left[i]); left.splice(i, 1); }, day = x => Date.parse(x.date) || 0;
+    v.filter(x => { const i = left.findIndex(y => String(y.date || "") === String(x.date || "")); if (i < 0) return true; take(x, i); return false; })
+      .forEach(x => { if (!left.length) return; let best = 0; left.forEach((y, i) => { if (Math.abs(day(y) - day(x)) < Math.abs(day(left[best]) - day(x))) best = i; }); take(x, best); }); });
 }
-function twinOf(r) { const e = twinIndex.get(r.year + "|" + baseOf(sectionOf(r)) + "|" + normName(r.name)) || {}; return isPhotoSec(sectionOf(r)) ? e.video : e.photo; }
+const twinOf = r => twinIndex.get(r.id);
+// the Sheet keeps text: "false" there is not backed up
+const cleanRows = all => { ((all && all.rows) || []).forEach(r => { if (r.backedUp && /^(false|0|no)$/i.test(String(r.backedUp).trim())) r.backedUp = ""; }); return all; };
 const selfUnbacked = r => !r.backupDate && !r.backedUp;
 function unbacked(r) { if (selfUnbacked(r)) return true; const t = twinOf(r); return !!(t && selfUnbacked(t)); }
 const rowsOf = y => (data.rows || []).filter(r => String(r.year) === String(y));
@@ -751,9 +761,9 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => { if (e.target.id === "bioSw") bioSwitch(e.target.checked); });
 const offlineCopy = () => { const c = store.get("mCache", null); return c && c.all && Array.isArray(c.all.rows) ? c : null; };
-function useCopy(c, quiet) { data = c.all; team = c.all.team || []; shoots = c.sh || []; teamOk = false; birthdays = Object.assign({}, c.all.birthdays || {}); sortedFor = null; cachedNums = null;
+function useCopy(c, quiet) { data = cleanRows(c.all); team = c.all.team || []; shoots = c.sh || []; teamOk = false; birthdays = Object.assign({}, c.all.birthdays || {}); sortedFor = null; cachedNums = null;
   if (!quiet) { const d = new Date(c.at); toast(`Offline. Showing what was saved ${fmtShort(ymd(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}.`); } }
-addEventListener("online", () => { if (session && session.offline) lock("Back online. Enter your PIN to sync."); });
+addEventListener("online", () => { if (session && session.offline) lock("Back online. Enter your PIN to sync."); else if (session) { outCheck.told = null; refresh(); } });
 
 // ---------------------------------------------------------------- shared into the app
 // Android: WhatsApp (or any app) → Share → M Workspace opens the app with the text (manifest share_target). It waits
@@ -783,7 +793,7 @@ function lock(msg) {
   $("lockMsg").textContent = msg || ""; drawDots();
   $("backupFrame").removeAttribute("src"); backupLoaded = false; scenes(false); festKey = ""; celeSeen.clear(); celePending = null;
   undockM(); closeM(true); MBTN.hidden = true; if (graph) graph.stop();
-  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob();
+  closeShoot(); if (streaming) streaming.abort(); gKey = ""; teamOk = false; closeJob(); if (askEnd) askEnd(false); if (!$("chkScrim").hidden) closeChk();
   ppl = null; logRows = null; pplAt = 0; editOpen = null; if (data) data.me = null; shownView = "";
   loadWho();
 }
@@ -821,7 +831,7 @@ async function signIn(pin) {
             cur.token = srv.token; cur.auth = null; cur.fast = false;
             keepPin(pin, srv.name);
             if (srv.upgrade) { openUpgrade(pin); return; }
-            if (srv.rev == null || data.rev == null || srv.rev !== data.rev) refresh();
+            if (srv.rev == null || data.rev == null || srv.rev !== data.rev) refresh(); else outCheck();
           } catch (e) {
             if (session !== cur) return;
             cur.auth = null; cur.fast = false;
@@ -963,7 +973,8 @@ $("forgotForm").addEventListener("submit", async e => {
 // Every page has an address (#/drive/M1 2026, #/editor/Mun, #/job/<id>…), so links, Back and Forward all work.
 let data = { rows: [], team: [] }, shoots = [], route = { name: "home" }, gYear = String(new Date().getFullYear()), onlyUn = false, graph = null;
 let writeQ = Promise.resolve(), pendingWrites = 0, homeDirty = true, awayAt = 0;
-const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) store.set("mCache", { at: Date.now(), all: data, sh: shoots }); };
+// what is still being saved is kept without a revision number: opened again before it got through, the app reads the Sheet afresh
+const persistCache = () => { if (!DEMO && data && Array.isArray(data.rows)) store.set("mCache", { at: Date.now(), all: pendingWrites > 0 ? { ...data, rev: null } : data, sh: shoots }); };
 addEventListener("beforeunload", e => { if (pendingWrites > 0) { e.preventDefault(); e.returnValue = ""; } });
 function unlock() {
   $("lock").hidden = true; $("setup").hidden = true; $("shell").hidden = false;
@@ -996,11 +1007,38 @@ const hrefOf = n => n.kind === "drive" ? "#/drive/" + encodeURIComponent(n.key) 
   : n.kind === "shoot" ? "#/calendar/" + encodeURIComponent(n.date || "") : "#/job/" + encodeURIComponent(n.key);
 const TITLES = { home: "Ask M", calendar: "Calendar", team: "Team", unbacked: "Not backed up", drives: "Drives", settings: "Settings", backup: "Backup", classic: "Classic Backup" };
 addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); } });
+// ---- Back (1.0.18). It closes what is open on top first (a form, a question, the chat list), as on any phone; then it goes
+// back a page, to where that page was scrolled. Each page visit has its number (i) in history.state; an open form adds one
+// entry of its own (k: how many deep on that page), and one whose form was closed by hand is marked "over", so Back steps past it.
+const NAV = { i: 0, n: 0, at: null, pos: new Map(), open: [], skip: false, back: false };
+const navMark = o => { if (NAV.at && NAV.at.k && o.i === NAV.at.i && o.k == null) o.k = NAV.at.k; try { history.replaceState(o, "", location.href); } catch (e) {} NAV.at = o; };
+function navStart() { const st = history.state; if (st && st.i) { NAV.n = Math.max(NAV.n, st.i); NAV.i = st.i; navMark(st.sheet || st.over ? { i: st.i, k: st.k, over: true } : { i: st.i }); } else { NAV.i = ++NAV.n; navMark({ i: NAV.i }); } }
+function backOpen(id, close) {
+  if (DESK.matches && !matchMedia("(pointer: coarse)").matches) return;   // a Mac has Esc; its Back is for pages
+  NAV.open = NAV.open.filter(o => o.id !== id); NAV.open.push({ id, close }); if (!NAV.at) navStart();
+  const o = { i: NAV.i, sheet: id }; if (NAV.at && NAV.at.over) navMark(o); else { o.k = (NAV.at && NAV.at.i === NAV.i && NAV.at.k || 0) + 1; try { history.pushState(o, "", location.href); } catch (e) {} NAV.at = o; }
+}
+function backShut(id) { if (!NAV.open.some(o => o.id === id)) return; NAV.open = NAV.open.filter(o => o.id !== id); if (NAV.at && NAV.at.sheet === id) navMark({ i: NAV.i, over: true }); }
+addEventListener("popstate", () => {
+  const was = NAV.at, now = history.state; NAV.at = now;
+  if (!now || !now.i) { NAV.i = ++NAV.n; NAV.back = false; navMark({ i: NAV.i }); return; }   // a link: a new page visit
+  if (NAV.skip) { NAV.skip = false; if (now.i === NAV.i) { if (now.sheet || now.over) { NAV.skip = true; history.back(); } return; } }
+  else if (NAV.open.length && now.i === NAV.i) { const o = NAV.open.pop(); o.close(); if (now.sheet && !NAV.open.some(x => x.id === now.sheet)) navMark({ i: now.i, over: true }); return; }
+  if (now.over || now.sheet) { if (now.i !== NAV.i || was && was.i !== now.i) { NAV.skip = true; NAV.back = now.i !== NAV.i; NAV.i = now.i; history.back(); return; } navMark({ i: now.i, over: true }); if (was && (was.k || 0) > (now.k || 0)) history.back(); return; }
+  if (now.i === NAV.i) { if (was && was.over) history.back(); return; }   // only the closed form's own entry was left: go on to the page before
+  NAV.back = true; NAV.i = now.i;
+});
 // Page changes are instant; a lightweight opacity + 8px GPU slide eases the new view in.
 function render(first) {
   const next = parse(location.hash), prev = shownView, prevRoute = route;
   const top = $("views").scrollTop; if (render.old) render.old._bye();
+  if (shownView) NAV.pos.set(render.at, { y: top, chat: $("thread").scrollTop }); if (!NAV.at) navStart(); const back = NAV.back && NAV.pos.get(NAV.i); NAV.back = false; render.at = NAV.i;
   route = next; paint(); perch();
+  if (back && !first) { const put = () => { $("views").scrollTop = back.y; if (docked()) $("thread").scrollTop = back.chat; }; put();
+    // a long list reaches its full height a moment later: keep to the place until then, or until you touch it
+    const at = NAV.i, t0 = performance.now(), stop = () => { off = true; }, on = ["touchstart", "wheel", "pointerdown", "keydown"]; let off = false; on.forEach(e => addEventListener(e, stop, { passive: true, capture: true }));
+    const again = () => { if (off || NAV.i !== at || performance.now() - t0 > 900) { on.forEach(e => removeEventListener(e, stop, true)); return; } if (Math.abs($("views").scrollTop - back.y) > 1 || docked()) put(); requestAnimationFrame(again); };
+    requestAnimationFrame(again); }
   if (!first && !STILL && prev && prev !== shownView) {
     const el = $("v-" + shownView);
     if (el && PHONE.matches) { el.classList.add("turning"); clearTimeout(el._turn); el._turn = setTimeout(() => el.classList.remove("turning"), 1200); }
@@ -1076,11 +1114,11 @@ async function refresh() {
   try {
     const [all, sh] = await (pre || loadData());
     if (pendingWrites > 0 && !pre) return;
-    data = all; team = all.team || []; shoots = sh || [];
+    data = cleanRows(all); team = all.team || []; shoots = sh || [];
     sortedFor = null; cachedNums = null;
     teamOk = Array.isArray(all.team) && all.team.length > 0 && !!all.birthdays && typeof all.birthdays === "object";
     birthdays = Object.assign({}, all.birthdays || {});
-    persistCache();
+    persistCache(); outCheck();
   } catch (e) { const c = !DEMO && isNetErr(e) && offlineCopy(); if (c && !(data.rows || []).length) useCopy(c); else toast(e.message); }
   drawAll(); festAfterData();
 }
@@ -1096,6 +1134,17 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) awayAt = Date.now();
   else if (awayAt && Date.now() - awayAt > 30000) { awayAt = 0; pollRev(); }
 });
+
+// a new day while the app stays open: Home, the Calendar's "today" and the year move on with it, unless you had picked another
+let dayNow = ymd(new Date());
+function newDay() {
+  const t = ymd(new Date()); if (t === dayNow) return; const was = parseYmd(dayNow), d = new Date(), y0 = dayNow.slice(0, 4), y1 = t.slice(0, 4), first = selDay === dayNow, month = calY === was.getFullYear() && calM === was.getMonth(); dayNow = t;
+  if (first) selDay = t; if (month) { calY = d.getFullYear(); calM = d.getMonth(); }
+  if (y0 !== y1) { if (gYear === y0) gYear = y1; if (bk.year === y0) bk.year = y1; }
+  if (session) drawAll();
+}
+setInterval(() => { if (!document.hidden) newDay(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) newDay(); });
 
 function drawAll() {
   buildTwins();
@@ -1116,13 +1165,15 @@ function drawAll() {
 // (Chrome, installed app) can show them while the app is closed. Each one shows once.
 const REMIND_KEY = "mRemind";
 const canRemind = () => "Notification" in window && "serviceWorker" in navigator && !window.__TAURI__;
+// a birthday's day in a year; 29 February is the 28th when there is none, as in the birthday scene
+const bdayIn = (b, y) => { const m = /(\d{1,2})-(\d{1,2})$/.exec(String(b || "")); if (!m) return ""; const d = +m[1] === 2 && +m[2] === 29 && new Date(y, 1, 29).getMonth() !== 1 ? 28 : +m[2]; return ymd(new Date(y, m[1] - 1, d)); };
 function remindList() {
   if (!session) return [];
   const me = session.name, d0 = new Date(), t = ymd(d0), d1 = new Date(d0); d1.setDate(d0.getDate() + 1); const tm = ymd(d1), out = [];
   shoots.forEach(s => { const ds = datesOf(s), mine = crewOf(s).includes(me), who = mine ? "You're on the crew" : crewOf(s).join(", ");
     if (ds.includes(tm) && !ds.includes(t)) out.push({ id: `shoot:${s.id}:${tm}`, day: t, title: `Shoot tomorrow: ${s.name}`, body: [timeOf(s), s.location, who].filter(Boolean).join(" · "), url: `#/calendar/${tm}` });
     if (ds.includes(t) && mine) out.push({ id: `shoot:${s.id}:${t}`, day: t, title: `Shooting today: ${s.name}`, body: [timeOf(s), s.location].filter(Boolean).join(" · "), url: `#/calendar/${t}` }); });
-  Object.entries({ ...(data.birthdays || {}), ...birthdays }).forEach(([n, b]) => { if (String(b).slice(5) === t.slice(5)) out.push({ id: `bday:${n}:${t}`, day: t, title: n === me ? "Happy birthday 🎂" : `It's ${n}'s birthday today 🎂`, body: n === me ? "From M and the whole studio!" : "Don't forget to wish them", url: "#/home" }); });
+  Object.entries({ ...(data.birthdays || {}), ...birthdays }).forEach(([n, b]) => { if (bdayIn(b, d0.getFullYear()) === t) out.push({ id: `bday:${n}:${t}`, day: t, title: n === me ? "Happy birthday 🎂" : `It's ${n}'s birthday today 🎂`, body: n === me ? "From M and the whole studio!" : "Don't forget to wish them", url: "#/home" }); });
   const un = oneEach((data.rows || []).filter(r => edsOf(r).includes(me) && unbacked(r)));
   if (un.length) out.push({ id: `unb:${me}:${t}`, day: t, title: `${un.length} of your jobs aren't backed up`, body: un.slice(0, 3).map(r => r.name).join(", ") + (un.length > 3 ? "…" : ""), url: "#/unbacked" });
   return out;
@@ -1169,7 +1220,7 @@ function editorsIn(y) {
   return names.map(n => { const rs = rowsOf(y).filter(r => edsOf(r).includes(n)); return { name: n, n: rs.length, un: rs.filter(unbacked).length }; });
 }
 function drawSide() {
-  const un = rowsOf(gYear).filter(unbacked).length;
+  const un = (data.rows || []).filter(unbacked).length;   // every year: a job from December is still not safe on 1 January
   $("nUn").textContent = un || ""; $("nUn").hidden = !un;
   setHTML($("sideDrives"), drivesIn(gYear).map(d => `<a class="nav-i sub" href="#/drive/${encodeURIComponent(d.name)}" data-r="drive:${esc(d.name)}"><span class="hub drive" aria-hidden="true"></span><span>${esc(dName(d.name))}</span>
     <span class="mini" aria-hidden="true"><i class="ok" style="height:${Math.round(14 * (d.n - d.un) / Math.max(1, d.n))}px"></i><i class="no" style="height:${Math.round(14 * d.un / Math.max(1, d.n))}px"></i></span><em>${d.n}</em></a>`).join("")
@@ -1185,12 +1236,14 @@ const initials = n => {
 
 // ---------------------------------------------------------------- Home: one sentence + the graph
 let gKey = "";
+let homeH = -1;   // the hour Home was drawn: Morning, Afternoon and Evening move on by themselves
+setInterval(() => { const h = new Date().getHours(), p = x => x < 12 ? 0 : x < 18 ? 1 : 2; if (session && homeH >= 0 && !document.hidden && p(h) !== p(homeH)) drawHome(); }, 60000);
 function drawHome() {
   if (!session) return;
   homeDirty = false;
   const now = new Date(), h = now.getHours(), today = ymd(now), year = String(now.getFullYear()), me = session.name;
-  $("hello").textContent = `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${me}.`;
-  const mine = rowsOf(year).filter(r => edsOf(r).includes(me) && unbacked(r)).length;
+  homeH = h; $("hello").textContent = `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${me}.`;
+  const mine = (data.rows || []).filter(r => edsOf(r).includes(me) && unbacked(r)).length;
   const next = shoots.filter(s => crewOf(s).includes(me)).map(s => ({ s, d: datesOf(s).find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
   const a = mine ? `<a href="#/editor/${encodeURIComponent(me)}">${mine === 1 ? "1 of your jobs" : mine + " of your jobs"}</a> ${mine === 1 ? "is" : "are"} not backed up yet.` : "All your jobs are backed up.";
   const b = next ? ` Your next shoot is <a href="#/calendar/${esc(encodeURIComponent(next.d))}">${esc(fmtDay(next.d))}</a>, ${esc(next.s.name)}.` : " No shoots on your calendar yet.";
@@ -1202,7 +1255,7 @@ function drawHome() {
 // 1.0 dashboard strip: four tiles under the greeting, each one a link; numbers count up when they change
 function drawStats(year, today, next) {
   const box = $("v1Stats"); if (!box) return;
-  const rows = rowsOf(year), un = rows.filter(unbacked).length, drives = drivesIn(year).length, ok = rows.length - un;
+  const rows = rowsOf(year), un = (data.rows || []).filter(unbacked).length, drives = drivesIn(year).length, ok = rows.filter(r => !unbacked(r)).length;
   const soon = next || shoots.map(s => ({ s, d: datesOf(s).find(d => d >= today) })).filter(x => x.d).sort((a, b) => a.d < b.d ? -1 : 1)[0];
   if (!box.firstChild) box.innerHTML = `<a class="v1-tile" href="#/backup"><small>Jobs</small><b data-k="n">0</b><span data-k="ns"></span><i class="v1-meter"><i data-k="m"></i></i></a>
     <a class="v1-tile" href="#/unbacked"><small>Not backed up</small><b data-k="u">0</b><span data-k="us"></span></a>
@@ -1335,11 +1388,11 @@ function drawList() {
       || `<p class="muted">${listUn ? "Everything here is backed up." : "Nothing here yet."}</p>`;
     drawList.copy = () => listText(title + (spanOf(rs) ? " (" + spanOf(rs) + ")" : ""), all);
   } else if (route.name === "unbacked") {
-    const js = jobsOf(rowsOf(gYear).sort(byDate)).filter(j => j.un);
+    const js = jobsOf((data.rows || []).slice().sort(byDate)).filter(j => j.un), ys = [...new Set(js.map(j => String(j.main.year || "")))].sort().reverse();   // every year, newest first
     title = "Not backed up"; ico = ICON.unbacked;
-    sub = js.length ? `${js.length} in ${gYear}. A job turns green once its Video and Photo are both backed up.` : `Everything in ${gYear} is backed up.`;
-    const num = numbers();
-    html = js.length ? `<div class="bk-rows">${js.map((j, i) => jobCard(j, i, { num })).join("")}</div>` : "";
+    sub = js.length ? `${js.length} in ${ys.length > 1 ? ys.length + " years" : ys[0] || "all"}. A job turns green once its Video and Photo are both backed up.` : "Everything is backed up.";
+    const num = numbers(), rowsHtml = l => `<div class="bk-rows">${l.map((j, i) => jobCard(j, i, { num })).join("")}</div>`;
+    html = !js.length ? "" : ys.length < 2 ? rowsHtml(js) : ys.map(y => { const l = js.filter(j => String(j.main.year || "") === y); return `<section class="bk-group"><h3 class="bk-gh">${esc(y || "No year")}<span>${l.length} ${l.length === 1 ? "job" : "jobs"}</span></h3>${rowsHtml(l)}</section>`; }).join("");
   } else if (route.name === "drives") {
     // every year, newest first: a jump strip on top, then each year's drives as cards
     const ys = bkYears().filter(y => rowsOf(y).length); title = "Drives"; ico = ICON.drives;
@@ -1540,11 +1593,10 @@ async function moveShoot(s, days, undo) {
   const i = shoots.findIndex(x => x.id === s.id); if (i < 0) { toast("That shoot is gone"); return; }
   shoots[i] = next;
   selDay = datesOf(next)[0]; drawAll();
-  try {
-    await M.api("saveShoot", ["", next]); buzz();
-    if (undo) toast("Moved back"); else toast(`Moved to ${fmtDay(datesOf(next)[0])}`, "Undo", () => { const now = shoots.find(x => x.id === next.id); if (now) moveShoot(now, -days, true); });
+  if (await enqueueWrite([{ fn: "saveShoot", args: ["", next] }], { shoots: [old] }, "Shoot didn't move", next.name)) {
+    buzz(); if (undo) toast("Moved back"); else toast(`Moved to ${fmtDay(datesOf(next)[0])}`, "Undo", () => { const now = shoots.find(x => x.id === next.id); if (now && datesOf(now).join() === datesOf(next).join()) moveShoot(now, -days, true); else toast(now ? "Its day was changed again since, so it stays there" : "That shoot is gone"); });
     act($("mSvg"), "land", 450);
-  } catch (err) { shoots[i] = old; selDay = datesOf(old)[0]; drawAll(); toast(err.message); mood("huh"); }
+  } else mood("huh");
 }
 // a shoot that is over becomes a job in Backup: the add form opens with its name, days and Video / Photo filled in
 function makeJob(s) {
@@ -1662,15 +1714,16 @@ function whenOf(r) {
   return out;
 }
 // one entry per job: its Video row and its Photo row
-// (only a Video row and a Photo row with the same name pair up; names with no a–z / 0–9, and a second row of the same
+// (only a Video row and a Photo row with the same name pair up; names with no letters or numbers, and a second row of the same
 // section, stay jobs of their own)
 function jobsOf(list) {
   const m = new Map(), out = [];
   list.forEach(r => {
     const slot = isPhotoSec(sectionOf(r)) ? "photo" : "video", n = normName(r.name);
+    const tw = twinOf(r), mate = tw && out.find(x => x.rows.includes(tw)); if (mate && !mate[slot]) { mate[slot] = r; mate.rows.push(r); return; }
     const k = n ? r.year + "|" + baseOf(sectionOf(r)) + "|" + n : "id|" + r.id;
     const es = m.get(k) || m.set(k, []).get(k);
-    let e = es.find(x => !x[slot]); if (!e) { e = { rows: [] }; es.push(e); out.push(e); }
+    let e = tw ? null : es.find(x => !x[slot] && !x.rows.some(twinOf)); if (!e) { e = { rows: [] }; es.push(e); out.push(e); }
     e[slot] = r; e.rows.push(r);
   });
   return out.map(e => ({ ...e, main: e.video || e.photo, un: e.rows.some(unbacked) }));
@@ -1790,10 +1843,12 @@ function bkToggle(row) {
 const metaRow = (...xs) => xs.filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
 // pop-ups are drawers: they push up from the bottom edge and slide back down; drag the top of one down to put it away
 function sheetShow(sc) {
-  sc._closing = false; (sc._anims || []).forEach(a => a.cancel()); sc._anims = null; sc.hidden = false;
+  const shut = sc.hidden || sc._closing;   // also one still on its way out
+  sc._closing = false; (sc._anims || []).forEach(a => a.cancel()); sc._anims = null; if (shut) backOpen(sc.id, () => (SHEET_CLOSE[sc.id] || (() => sheetHide(sc)))()); sc.hidden = false;
 }
 function sheetHide(sc) {
   if (sc.hidden || sc._closing) return;
+  backShut(sc.id);
   const sh = sc.querySelector(".sheet"); if (STILL || !sh) { sc.hidden = true; return; }
   sc._closing = true;
   if (DESK.matches) {
@@ -2010,40 +2065,161 @@ function removeLocalRow(id) {
   data.rows = (data.rows || []).filter(x => x.id !== id);
   sortedFor = null; cachedNums = null;
 }
-function enqueueJobWrite(ops, prevRows, errPrefix) {
-  if (!ops.length) return;
-  pendingWrites++;
-  writeQ = writeQ.then(async () => {
+// ---- saving. Every job and shoot goes through one queue, in the order it was done (1.0.18):
+// - someone else changed the same one meanwhile: only what you changed is written, the rest stays as they left it
+// - a save that fails is looked up in the Sheet first (a slow one may have got there), then undone alone, and kept with "Try again"
+const OUTBOX = "mOutbox";   // what hasn't reached the Sheet yet, so closing the app in the middle doesn't lose it
+const outbox = () => { const a = store.get(OUTBOX, []); return Array.isArray(a) ? a : []; };
+const WRITING = new Set(), SENT = new Map();   // on their way now; sent since signing in (those have had their own message)
+const outSet = f => { if (!DEMO) store.set(OUTBOX, f(outbox()).slice(-40)); };
+const same = (a, b) => { const n = v => v == null || v === false || v === "[]" || Array.isArray(v) && !v.length ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return n(a) === n(b); };
+const isShootOp = o => /Shoot$/.test(o.fn), opRow = o => /^delete/.test(o.fn) ? null : o.args[1], opId = o => { const x = opRow(o); return x ? x.id : o.args[1]; };
+const localOf = o => (isShootOp(o) ? shoots : data.rows || []).find(x => x.id === opId(o));
+function localPut(o, row) { if (!row) { if (isShootOp(o)) shoots = shoots.filter(x => x.id !== opId(o)); else removeLocalRow(opId(o)); }
+  else if (isShootOp(o)) { const i = shoots.findIndex(x => x.id === row.id); if (i < 0) shoots.push(row); else shoots[i] = row; } else upsertLocalRow(row); }
+// your changes on top of what is in the Sheet now. late: an old change sent again; where the Sheet was changed since, the Sheet's stays (lost)
+const META = ["id", "history", "updatedAt", "updatedBy", "createdAt", "createdBy"];
+const changed = (base, mine) => [...new Set([...Object.keys(mine), ...Object.keys(base)])].filter(k => !META.includes(k) && !same(mine[k], base[k]));
+const WHEN = ["date", "parts", "year"];   // a job's days go together: one person's date never ends up under another's year
+// soft: what the form filled in by itself (your name as the editor); it gives way to what someone else put there
+function merged(base, mine, theirs, late, soft) {
+  const out = { ...mine, createdAt: theirs.createdAt || mine.createdAt, createdBy: theirs.createdBy || mine.createdBy }, lost = [], own = new Set(changed(base, mine).filter(k => !(soft || []).includes(k))), th = new Set(changed(base, theirs)); let other = false;
+  const day = "year" in mine && WHEN.find(k => own.has(k)); if (day && WHEN.some(k => th.has(k))) WHEN.forEach(k => { own.add(k); th.add(k); });
+  th.forEach(k => { if (own.has(k)) { if (!late || !late(day && WHEN.includes(k) ? day : k) || same(mine[k], theirs[k])) return; lost.push(k); } out[k] = theirs[k] == null ? "" : theirs[k]; other = true; });
+  if (mine.history) { const h = histOf(theirs), have = new Set([...h, ...histOf(base)].map(x => JSON.stringify(x)));   // only this change's own lines: one before it may not have got there
+    out.history = [...h, ...histOf(mine).filter(x => !have.has(JSON.stringify(x)))].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-30); }
+  return { out, other, lost };
+}
+// is this very change in that row already? Its own line in the row's history (o.sign) says so, even when someone changed the row after it
+const signed = (o, at) => !!o.sign && histOf(at).some(h => h && h.at === o.sign.at && h.by === o.sign.by);
+const landed = (ops, bases, all, sh) => ops.every((o, i) => { if (!/^(save|delete)(Job|Shoot)$/.test(o.fn)) return true; const row = opRow(o), at = (isShootOp(o) ? sh : all.rows || []).find(x => x.id === opId(o)); return row ? !!at && (!bases[i] || String(at.updatedAt) === String(row.updatedAt) || signed(o, at)) : !at; });
+const FIELD = { notes: "notes", editor: "editor", drive: "drive", link: "links", name: "name", date: "date", parts: "days", dates: "days", crew: "crew", location: "place", section: "category", type: "type", backupDate: "backup", backedUp: "backup", year: "date" };
+// when each field was really changed: a change sent again keeps its first time
+const lateFor = (o, now) => k => String(now.updatedAt) > String(o.when && o.when[k] || opRow(o).updatedAt);
+const sameNew = (a, b) => normName(a.name) === normName(b.name) && ("dates" in a ? "dates" in b && datesOf(a).join() === datesOf(b).join() : String(a.year) === String(b.year) && a.section === b.section && same(a.date, b.date));
+// nothing is waiting any more: its "Try again" goes too
+function clearBad() {
+  if (!session || outbox().some(x => x.who === session.name && !WRITING.has(x.id))) return; const bad = m => m && (m.label === "Try again" || m.label === "Save now");
+  for (let i = TOASTS.length; i--;) if (bad(TOASTS[i])) TOASTS.splice(i, 1); if (bad(toast.on)) { toast.on.keep = false; toastNext(); }
+}
+function takeFresh([all, sh]) { data = cleanRows(all); shoots = sh || []; if (all.team) team = all.team; sortedFor = null; cachedNums = null; }
+function enqueueWrite(ops, prev, errPrefix, label, keep) {
+  if (!ops.length) return Promise.resolve(true);
+  const who = session && session.name, id = keep ? keep.id : uid(), t = keep ? keep.t || keep.at : Date.now(); let bases = ops.map(o => (isShootOp(o) ? prev.shoots : prev.rows || []).find(x => x.id === opId(o)) || null);
+  pendingWrites++; persistCache();
+  if (!keep) ops.forEach((o, i) => { const h = bases[i] && opRow(o) && histOf(opRow(o)).slice(-1)[0]; if (h && h.at && !histOf(bases[i]).some(x => x && x.at === h.at && x.by === h.by)) o.sign = { at: h.at, by: h.by }; });
+  if (!keep) outSet(a => a.map(x => {   // you went on with a job whose delete had failed: that delete is off
+    if (x.who !== who || WRITING.has(x.id)) return x; const hit = x.ops.map(p => /^delete/.test(p.fn) && ops.some(o => opRow(o) && opId(o) === opId(p) && isShootOp(o) === isShootOp(p))); if (!hit.some(Boolean)) return x;
+    const all = x.ops.every(p => /^delete/.test(p.fn)); return { ...x, ops: x.ops.filter((_, k) => !all && !hit[k]), bases: x.bases.filter((_, k) => !all && !hit[k]) }; }).filter(x => x.ops.length));
+  const asked = ops.map((o, i) => ({ id: opId(o), sh: isShootOp(o), fresh: !bases[i], row: opRow(o), keys: opRow(o) && bases[i] ? changed(bases[i], opRow(o)) : null }));
+  outSet(a => [...a.filter(x => x.id !== id), { id, who, label, ops, bases, at: Date.now(), t }]); WRITING.add(id); SENT.set(id, session);
+  // saved: an older kept change it makes pointless goes too (same fields changed again, the job deleted, or a new job this one put in the Sheet)
+  const done = () => outSet(a => a.map(x => { if (x.id === id || x.who !== who || WRITING.has(x.id) || (x.t || x.at) > t) return x;
+    const on = x.ops.map((p, k) => { if (p.of && asked.some(y => !y.row && y.id === p.of) || opRow(p) && !x.bases[k] && asked.some(y => y.row && y.fresh && y.sh === isShootOp(p) && sameNew(opRow(p), y.row))) return false;
+      const b = asked.find(y => y.id && y.id === opId(p) && y.sh === isShootOp(p)), mine = opRow(p); return !b || !!mine && !!b.row && !!x.bases[k] && !(b.keys && changed(x.bases[k], mine).every(f => b.keys.includes(f))) || !mine && !!b.row; });
+    return { ...x, ops: x.ops.filter((_, k) => on[k]), bases: x.bases.filter((_, k) => on[k]) }; }).filter(x => x.id !== id && x.ops.some(o => /(Job|Shoot)$/.test(o.fn))));
+  const doneAll = () => { done(); setTimeout(clearBad, 0); };
+  const run = writeQ.then(async () => {
+    let kept = false;
     try {
-      let muts = 0;
-      const jobOps = ops.filter(o => o.fn === "saveJob" || o.fn === "deleteJob");
-      const otherOps = ops.filter(o => o.fn !== "saveJob" && o.fn !== "deleteJob");
+      if (!session || session.name !== who) throw new Error("Signed out before it was saved");
+      const rev0 = data.rev, look = keep || bases.some(Boolean), rev = look ? await M.api("getRev") : rev0;
+      if (look && (keep || rev0 == null || rev !== rev0)) {   // the Sheet changed since this device read it
+        let other = false; const sh = ops.some(isShootOp) ? await M.api("getShoots") : [], skip = new Set(), gone = [], lost = new Map(); let twice = false;
+        // not in the Sheet because its own first save failed too, not because someone deleted it
+        const unborn = (rid, sh) => outbox().some(x => x.id !== id && x.ops.some((p, k) => opId(p) === rid && isShootOp(p) === sh && opRow(p) && !x.bases[k])); let all = null;
+        for (let i = 0; i < ops.length; i++) { const o = ops[i], mine = opRow(o), base = bases[i]; if (!/^save(Job|Shoot)$/.test(o.fn) || !base && !keep) continue;
+          const now = isShootOp(o) ? sh.find(x => x.id === mine.id) : await M.api("getJob", [mine.id]), put = row => { const here = localOf(o); if (here && here.updatedAt === mine.updatedAt) localPut(o, row); };
+          if (!now) {
+            if (base ? !unborn(mine.id, isShootOp(o)) : o.of && !unborn(o.of, false) && !await M.api("getJob", [o.of])) { put(null); skip.add(i); gone.push(o); continue; }
+            if (!base) { all = all || (isShootOp(o) ? sh : (await loadData())[0].rows || []); if (all.some(x => x.id !== mine.id && sameNew(x, mine) && String(x.createdAt) > String(mine.createdAt))) { put(null); skip.add(i); twice = true; } }
+            continue; }
+          if (!base || keep && signed(o, now)) { put(now); skip.add(i); continue; }   // it got there after all
+          const seen = now.updatedBy === who || now.updatedAt === base.updatedAt || outbox().some(x => x.ops.some((p, k) => opId(p) === mine.id && x.bases[k] && x.bases[k].updatedAt === now.updatedAt));
+          const m = merged(base, mine, now, keep && lateFor(o, now), o.soft); if (!m.other) continue;
+          m.lost.forEach(k => { if (FIELD[k]) lost.set(FIELD[k], k === "notes" ? mine.notes : lost.get(FIELD[k]) || ""); });
+          if (!changed(now, m.out).length) { put(now); skip.add(i); continue; }
+          if (!seen) other = true;
+          m.out.updatedAt = new Date().toISOString(); ops[i] = { ...o, args: ["", m.out], when: Object.fromEntries(changed(base, mine).map(k => [k, o.when && o.when[k] || mine.updatedAt])) }; bases[i] = now; put(m.out); }
+        ops.forEach((o, i) => { if (o.of && gone.some(g => opId(g) === o.of)) { const here = localOf(o); if (here) localPut(o, null); skip.add(i); gone.push(o); } });   // the new half of a job that is gone
+        ops = ops.filter((_, i) => !skip.has(i)); bases = bases.filter((_, i) => !skip.has(i));
+        if (gone.length && !ops.some(o => /(Job|Shoot)$/.test(o.fn))) throw Object.assign(new Error("it was deleted meanwhile"), { gone: true });
+        outSet(a => a.map(x => x.id === id ? { ...x, ops, bases } : x));
+        if (skip.size || other || lost.size) drawAll();
+        if (gone.length) toast(`${label ? label + ": " : ""}the other half was deleted meanwhile. The rest is saved.`);
+        if (lost.size) { kept = true; const n = lost.get("notes"); toast(`${label ? label + ": " : ""}changed again since, so the newer ${[...lost.keys()].join(" and ")} stays.${n ? ` Your notes were: "${n.length > 160 ? n.slice(0, 160) + "…" : n}"` : ""}`); }
+        else if (twice) { kept = true; toast(`${label ? label + ": " : ""}you added it again since, so it isn't added twice.`); }
+        else if (other) toast("Someone else changed this too. Both changes are kept.");
+        if (!ops.some(o => /(Job|Shoot)$/.test(o.fn))) { doneAll(); data.rev = null; return kept ? "kept" : true; }
+      }
+      const jobOps = ops.filter(o => o.fn === "saveJob" || o.fn === "deleteJob"); let muts = 0;
       if (canBatch && jobOps.length > 1) {
-        try {
-          await M.api("batchJobs", ["", jobOps.map(o => o.fn === "deleteJob" ? { fn: "delete", id: o.args[1] } : { fn: "save", job: o.args[1] })]);
-          muts += 1;
-        } catch (be) {
-          if (!/Unknown call: batchJobs/i.test(String(be && be.message || ""))) throw be;
-          canBatch = false;
-          for (const op of jobOps) { await M.api(op.fn, op.args); muts++; }
-        }
-      } else {
-        for (const op of jobOps) { await M.api(op.fn, op.args); muts++; }
-      }
-      for (const op of otherOps) await M.api(op.fn, op.args);
-      if (data.rev != null && typeof data.rev === "number") data.rev += muts;
-      persistCache();
-      if (pendingWrites === 1) {
-        M.api("getRev").then(r => { if (pendingWrites === 0 && data.rev != null && r !== data.rev) refresh(); }).catch(() => {});
-      }
+        try { await M.api("batchJobs", ["", jobOps.map(o => o.fn === "deleteJob" ? { fn: "delete", id: o.args[1] } : { fn: "save", job: o.args[1] })]); muts++; }
+        catch (be) { if (!/Unknown call: batchJobs/i.test(String(be && be.message || ""))) throw be; canBatch = false; for (const o of jobOps) { await M.api(o.fn, o.args); muts++; } }
+      } else for (const o of jobOps) { await M.api(o.fn, o.args); muts++; }
+      for (const o of ops) if (!jobOps.includes(o)) { await M.api(o.fn, o.args); if (isShootOp(o)) muts++; }
+      if (typeof data.rev === "number" && rev === rev0) data.rev += muts; else data.rev = null;
+      doneAll();
+      return kept ? "kept" : true;
     } catch (e) {
-      data.rows = prevRows; sortedFor = null; cachedNums = null;
-      persistCache(); drawAll();
-      toast(`${errPrefix}: ${e.message}`);
+      let fresh = null; if (session && session.name === who) try { fresh = await loadData(); } catch (x) {}
+      if (!e.gone && fresh && landed(ops, bases, fresh[0], fresh[1] || [])) { doneAll(); if (pendingWrites === 1) takeFresh(fresh); drawAll(); return true; }
+      // undo this one only; a newer change to the same job or shoot stays
+      ops.forEach((o, i) => { const here = localOf(o), mine = opRow(o); if (mine ? here && here.updatedAt === mine.updatedAt : !here && bases[i]) localPut(o, bases[i]); });
+      data.rev = null; if (fresh && pendingWrites === 1) takeFresh(fresh);
+      drawAll();
+      if (e.gone) { outSet(a => a.filter(x => x.id !== id)); toast(`${errPrefix}: ${e.message}.`); }
+      else if (session) toastBad(`${errPrefix}${label ? ` (${label})` : ""}: ${sayErr(e)}`, "Try again", resendAll, true);
+      return false;
     } finally {
-      pendingWrites--;
+      pendingWrites--; WRITING.delete(id); persistCache();
+      if (!pendingWrites && session) M.api("getRev").then(r => { if (!pendingWrites && r !== data.rev) refresh(); }).catch(() => {});
     }
   });
+  writeQ = run.catch(() => {});
+  return run;
+}
+// it didn't save after all: this takes the place of the "Saved" that is up or waiting
+function toastBad(...m) { for (let i = TOASTS.length; i--;) if (!TOASTS[i].keep && !TOASTS[i].label) TOASTS.splice(i, 1); if (toast.on && !toast.on.keep) toast.on = null; toast(...m); }
+const sayErr = e => /abort|failed to fetch|load failed|network|timed out/i.test(String(e && (e.name + " " + e.message))) ? "no answer from the server. Nothing you typed is lost." : e.message;
+const enqueueJobWrite = (ops, prevRows, errPrefix, label) => enqueueWrite(ops, { rows: prevRows, shoots }, errPrefix, label);
+// send a kept change again: worked out on today's data, so it can't bring back an old copy of the rest
+function resend(id) {
+  const x = outbox().find(o => o.id === id); if (!x || !session || x.who !== session.name || WRITING.has(id)) return null;
+  const prev = { rows: [], shoots: [] }; x.ops.forEach((o, i) => { const base = x.bases[i], mine = opRow(o), now = localOf(o); if (base) prev[isShootOp(o) ? "shoots" : "rows"].push(base);
+    if (!/(Job|Shoot)$/.test(o.fn) || mine && !!base !== !!now) return;   // a new one that did get there, or one that is gone: sorted out when it is sent
+    localPut(o, mine && now ? { ...merged(base, mine, now, lateFor(o, now), o.soft).out, updatedAt: mine.updatedAt } : mine); });
+  data.rev = null; drawAll(); return enqueueWrite(x.ops, prev, "It didn't save", x.label, x).then(ok => ok === true && (x.label || "your change"));
+}
+// several kept changes to one job or shoot become one: the newest value of each field, each with its own time
+function foldKept(list) {
+  list = list.map(x => ({ ...x, ops: x.ops.slice(), bases: x.bases.slice() }));
+  list.forEach((x, n) => x.ops.forEach((o, i) => { const base = x.bases[i], mine = opRow(o); if (!/(Job|Shoot)$/.test(o.fn) || !base) return;
+    for (const y of list.slice(0, n)) for (let k = y.ops.length; k--;) { const p = y.ops[k], was = y.bases[k], old = opRow(p); if (!/^save(Job|Shoot)$/.test(p.fn) || !was || opId(p) !== opId(o) || isShootOp(p) !== isShootOp(o)) continue;
+      if (mine) { const cur = x.ops[i], row = { ...opRow(cur) }, b = { ...x.bases[i] }, keys = changed(b, row), when = Object.fromEntries(keys.map(f => [f, cur.when && cur.when[f] || row.updatedAt]));
+        const soft = (cur.soft || []).slice(), days = WHEN.some(f => keys.includes(f)); changed(was, old).forEach(f => { if (keys.includes(f) && !soft.includes(f) || days && WHEN.includes(f)) return; row[f] = old[f] == null ? "" : old[f]; b[f] = was[f]; when[f] = p.when && p.when[f] || old.updatedAt; if (soft.includes(f) && !(p.soft || []).includes(f)) soft.splice(soft.indexOf(f), 1); });
+        if (row.history || old.history) { const h = histOf(row), at = p.sign && histOf(old).find(z => z.at === p.sign.at); if (at && !h.some(z => z.at === at.at && z.by === at.by)) row.history = [...h, at].sort((a, c) => String(a.at).localeCompare(String(c.at))).slice(-30); }
+        row.updatedAt = new Date().toISOString(); x.ops[i] = { ...cur, args: ["", row], when, soft, sign: null }; x.bases[i] = b; }
+      y.ops.splice(k, 1); y.bases.splice(k, 1); }
+  }));
+  list.forEach((y, n) => { if (!y.ops.some(o => /(Job|Shoot)$/.test(o.fn)) && y.ops.length && list[n + 1]) { list[n + 1].ops.unshift(...y.ops); list[n + 1].bases.unshift(...y.bases); y.ops = []; } });
+  return list.filter(x => x.ops.length);
+}
+// everything kept goes again, oldest first, so one press is enough and a newer change always lands last
+async function resendAll() {
+  if (!session) return; for (let i = TOASTS.length; i--;) if (TOASTS[i].label === "Try again" || TOASTS[i].label === "Save now") TOASTS.splice(i, 1);
+  const waits = () => outbox().filter(x => x.who === session.name && !WRITING.has(x.id)).sort((a, b) => (a.t || a.at) - (b.t || b.at));
+  const list = foldKept(waits()), ids = new Set(waits().map(x => x.id)); outSet(a => [...a.filter(x => !ids.has(x.id)), ...list]);
+  if (!list.length) return toast("Nothing left to save: it was changed again or deleted since.");
+  const got = [...new Set((await Promise.all(list.map(x => resend(x.id)))).filter(Boolean))]; if (got.length) toast(`Saved: ${got.length < 3 ? got.join(" and ") : got.length + " changes"}`);
+}
+// after signing in: something from last time that never got through
+function outCheck() {
+  if (DEMO || !session || session.offline || pendingWrites) return;
+  const mine = outbox().filter(x => x.who === session.name && !WRITING.has(x.id) && SENT.get(x.id) !== session), done = mine.filter(x => landed(x.ops, x.bases, data, shoots) || Date.now() - x.at > 14 * 864e5);
+  if (done.length) outSet(a => a.filter(x => !done.some(d => d.id === x.id)));
+  const left = mine.filter(x => !done.includes(x)); if (!left.length || outCheck.told === session) return; outCheck.told = session;
+  toastBad(left.length === 1 ? `Not saved last time: ${left[0].label || "a change"}` : `${left.length} changes weren't saved last time`, "Save now", resendAll, true);
 }
 function jfCats() {
   const cfg = (data.settings && data.settings["settings/categories"]) || {};
@@ -2121,8 +2297,11 @@ function jfFill(r, tw, no, pre) {
   document.querySelectorAll("[data-jf-edit]").forEach(el => { el.hidden = !r; });   // as in Backup: editor, notes and links come with the backup
   $("jfDel").hidden = !r; $("jfCfm").hidden = true; $("jfActs").hidden = false; $("jfMsg").textContent = "";
   $("jfTypeLbl").textContent = r ? "Job type" : "What does this job have?";
-  jfType(); jfDrives();
+  jfType(); jfDrives(); jf.was = jfPayload();
 }
+// what the job form shows for a row
+const formOf = r => { const j = splitJob(r); return { name: j.title || "", cat: baseOf(sectionOf(r)), parts: (j.parts.length ? j.parts : [{ date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : "", label: "" }]).filter(p => p.date || p.label), type: twinOf(r) ? "both" : isPhotoSec(sectionOf(r)) ? "photo" : "video",
+  drives: drivesOf(r).map(d => d.toUpperCase()).filter(d => d !== "未知"), editor: r.editor || (session && session.name) || "", notes: r.notes || "", link: String(r.link || "") }; };
 function closeJob() { if (!$("jobScrim").hidden) fx("close"); sheetHide($("jobScrim")); jf = null; }
 function normLink(v) {
   v = String(v || "").trim(); if (!v) return "";
@@ -2132,7 +2311,7 @@ function normLink(v) {
 function jfPayload() {
   const parts = jfParts().filter(p => p.date || p.label);
   const no = $("jfNo").value.trim();
-  return { id: jf.r ? jf.r.id : "", newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
+  return { id: jf.r ? jf.r.id : "", was: jf.was, from: jf.r, newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
     drives: [...jf.drives], editor: $("jfEditor").value.trim(), notes: $("jfNotes").value.trim(),
     link: $("jfLinks").value.split(/\n/).map(x => x.trim()).filter(Boolean).join("\n"),
     no: no && String(no) !== String(jf.no) ? +no : null };
@@ -2187,8 +2366,14 @@ function planJobWrite(p) {
   }
   const orig = (data.rows || []).find(x => x.id === p.id);
   if (!orig) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
+  const kept = k => !!p.was && same(p[k], p.was[k]), mineToo = { days: kept("parts"), name: kept("name"), drive: kept("drives"), editor: kept("editor"), notes: kept("notes"), link: kept("link") };   // not changed in this form
+  // someone else's change came in while the form was open: what you didn't touch is theirs, not the old value the form still shows
+  if (p.was && p.from && (String(orig.updatedAt) !== String(p.from.updatedAt) || !!twinOf(orig) !== (p.was.type === "both"))) { const now = formOf(orig), q = { ...p, was: null };
+    Object.keys(now).forEach(k => { if (kept(k)) q[k] = now[k]; }); if (p.tick && (p.tick.video && q.type === "photo" || p.tick.photo && q.type === "video")) q.type = "both"; q.kept = mineToo; return planJobWrite(q); }
   const prevRows = (data.rows || []).slice();
   const yr = date ? date.slice(0, 4) : String(orig.year || bk.year || new Date().getFullYear());
+  const textDate = orig.date && !/^\d{4}-\d{2}-\d{2}$/.test(orig.date) && !date;   // "Mar 2026": the form can't show it, so an untouched date stays
+  const theirs = k => (p.kept || mineToo)[k], sameDays = theirs("days");
   const twinBefore = twinOf(orig);
   let ownIsP = isPhotoSec(sectionOf(orig));
   const wantP = p.type !== "video", wantV = p.type !== "photo";
@@ -2200,14 +2385,16 @@ function planJobWrite(p) {
   const tickOther = (otherWanted || dropOwn) && !!(p.tick && p.tick[ownIsP ? "video" : "photo"]);
   if (!dropOwn) {
     const row = { ...orig, name: p.name, date, parts, year: yr, section: ownSec, drive, editor: p.editor, notes: p.notes, link, updatedBy: me, updatedAt: now };
-    if (switched && !tickOwn) { row.backupDate = ""; row.backedUp = false; }
+    if (textDate) row.date = orig.date;
+    const raw = { drive: theirs("drive"), notes: theirs("notes"), link: theirs("link"), parts: sameDays, date: sameDays }; Object.keys(raw).forEach(k => { if (raw[k] && !(tickOwn && k === "drive")) row[k] = orig[k] == null ? "" : orig[k]; });   // untouched: exactly as it was
+    if (switched && !tickOwn) { row.backupDate = ""; row.backedUp = ""; }
     if (tickOwn) { row.backupDate = stamp; row.backedUp = true; if (!row.editor) row.editor = me; }
     const moved = orig.no == null || orig.no === "" || sectionOf(orig) !== ownSec || String(orig.year) !== yr;
     const curNo = numbers().get(orig.id);
     const wantsSpot = p.no != null && p.no > 0 && (moved || p.no !== curNo);
     if (moved || wantsSpot) Object.assign(row, placeInSection(ownSec, yr, wantsSpot ? p.no : 0, orig.id));
     row.history = [...histOf(orig), { by: me, at: now, action: tickOwn ? "更新备份" : "修改" }].slice(-30);
-    ops.push({ fn: "saveJob", args: ["", row] });
+    ops.push({ fn: "saveJob", args: ["", row], soft: theirs("editor") && !orig.editor ? ["editor"] : [] });
     upsertLocalRow(row);
   } else {
     ops.push({ fn: "deleteJob", args: ["", orig.id] });
@@ -2220,9 +2407,11 @@ function planJobWrite(p) {
     const tw = twinBefore;
     if (tw) {
       const twRow = { ...tw, name: p.name, date, parts, year: yr, section: otherSec, updatedBy: me, updatedAt: now };
-      if (dropOwn) Object.assign(twRow, { drive, editor: p.editor, notes: p.notes, link });
+      if (sameDays) Object.assign(twRow, { date: tw.date || "", parts: tw.parts || "", year: tw.year }); else if (textDate) twRow.date = tw.date;
+      if (theirs("name")) twRow.name = tw.name;
+      if (dropOwn) Object.entries({ drive, editor: p.editor, notes: p.notes, link }).forEach(([k, v]) => { if (!theirs(k)) twRow[k] = v; });   // the half that stays keeps its own drive, editor and links
       if (tickOther) Object.assign(twRow, { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true });
-      if (sectionOf(tw) !== otherSec || String(tw.year) !== yr) Object.assign(twRow, placeInSection(otherSec, yr, 0, tw.id));
+      if (sectionOf(tw) !== otherSec || String(tw.year) !== String(twRow.year)) Object.assign(twRow, placeInSection(otherSec, String(twRow.year), 0, tw.id));
       twRow.history = [...histOf(tw), { by: me, at: now, action: tickOther ? "更新备份" : "修改" }].slice(-30);
       ops.push({ fn: "saveJob", args: ["", twRow] });
       upsertLocalRow(twRow);
@@ -2233,7 +2422,7 @@ function planJobWrite(p) {
         ...(tickOther ? { drive, editor: p.editor || me, backupDate: stamp, notes: p.notes, link, backedUp: true } : {}),
         ...place, history: [{ by: me, at: now, action: "新增" }, ...(tickOther ? [{ by: me, at: now, action: "更新备份" }] : [])],
         createdBy: me, createdAt: now, updatedBy: me, updatedAt: now };
-      ops.push({ fn: "saveJob", args: ["", twRow] });
+      ops.push({ fn: "saveJob", args: ["", twRow], of: orig.id });
       upsertLocalRow(twRow);
     }
   }
@@ -2260,7 +2449,7 @@ function jfSave(force) {
   saved();
   if (!r && res.year) { bk.year = String(res.year); bk.cat = p.type === "photo" ? p.cat + PHOTO_SFX : p.cat; }
   drawAll();
-  enqueueJobWrite(res.ops, res.prevRows, "Backup didn't save");
+  enqueueJobWrite(res.ops, res.prevRows, "Backup didn't save", name);
 }
 function jfDelete() {
   if (!jf || !jf.r) return;
@@ -2274,7 +2463,7 @@ function jfDelete() {
   closeJob(); buzz(); toast(`Deleted: ${name}`);
   if (wasJob) location.hash = "#/backup";
   drawAll();
-  enqueueJobWrite(ops, prevRows, "Backup didn't delete it");
+  enqueueJobWrite(ops, prevRows, "Backup didn't delete it", `delete ${name}`);
 }
 $("jfType").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b || !jf) return; jf.type = b.dataset.v; jfType(); jfNoHint(); if ($("jobForm").dataset.step === "3") setTimeout(() => wizNext($("jobForm")), 260); });
 // No.: empty = the job goes last; a number already taken = it goes in at that place and the ones after move down (Backup's own rule)
@@ -2296,7 +2485,7 @@ function jfAddDrive() { const d = $("jfDriveNew").value.trim().replace(/\s+/g, "
 $("jfDriveAdd").addEventListener("click", jfAddDrive);
 $("jfDriveNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); jfAddDrive(); } });
 $("jfAddPart").addEventListener("click", () => { const ps = jfParts(); ps.push({ date: "", label: "" }); jfSetParts(ps); const ds = $("jfParts").querySelectorAll(".dmy-in"); ds[ds.length - 1].focus(); });
-$("jfParts").addEventListener("click", e => { const b = e.target.closest(".jf-rm"); if (!b) return; const ps = jfParts(); ps.splice(+b.dataset.i, 1); jfSetParts(ps.length ? ps : [{ date: "", label: "" }]); jfDrives(); });
+$("jfParts").addEventListener("click", e => { const b = e.target.closest(".jf-rm"); if (!b || !jf) return; const ps = jfParts(); ps.splice(+b.dataset.i, 1); jfSetParts(ps.length ? ps : [{ date: "", label: "" }]); jfDrives(); });
 $("jfParts").addEventListener("change", () => { if (jf) jfDrives(); });
 $("jfNoteChips").addEventListener("click", e => {
   const b = e.target.closest("[data-n]"); if (!b) return;
@@ -2374,10 +2563,10 @@ $("bkExport").addEventListener("click", async () => {
       for (let i = 0; i < 66 && !classicState().ready; i++) await new Promise(r => setTimeout(r, 120));
     }
     const w = classicWin();
-    if (classicState().ready && w && w.mExport) out = await w.mExport(y);
+    if (classicState().ready && w && w.mExport) out = await w.mExport(y, JSON.stringify(data.rows || []));
   } catch (e) {} finally { b.classList.remove("busy"); }
   const save = async (blob, name, msg) => { try { const at = await saveFile(blob, name); toast(msg + at); buzz(); } catch (e) { toast(`Couldn't save the file: ${e.message || e}`); } };
-  if (out) return save(new Blob([out.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name, `Exported ${rows.length} jobs from ${y}`);
+  if (out) return save(new Blob([out.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), out.name, `Exported ${out.n != null ? out.n : rows.length} jobs from ${y}`);
   const cell = v => { v = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   save(new Blob(["\ufeff" + [FIELDS.join(","), ...rows.map(r => FIELDS.map(f => cell(r[f])).join(","))].join("\r\n")], { type: "text/csv" }), `Studio M Backup ${y}.csv`, `Excel layout unavailable (offline?), exported ${rows.length} rows from ${y} as CSV`);
 });
@@ -2457,7 +2646,7 @@ function drawTeam() {
   loadPeople();
   const g = $("teamGrid");
   // a half-picked birthday or a PIN being typed stays as it is through the minute refresh
-  if (g.querySelector(".tm-edit :focus") || [...g.querySelectorAll(".te-bd")].some(r => { const v = [...r.querySelectorAll("select")].map(x => !!x.value); return v.some(Boolean) && !v.every(Boolean); })) return;
+  if (g.querySelector(".tm-edit :focus") || [...g.querySelectorAll(".tm-add input")].some(x => x.value || x === document.activeElement) || [...g.querySelectorAll(".te-bd")].some(r => { const v = [...r.querySelectorAll("select")].map(x => !!x.value); return v.some(Boolean) && !v.every(Boolean); })) return;
   birthdays = Object.assign({}, data.birthdays || {});
   const y = String(new Date().getFullYear()), today = ymd(new Date());
   const people = ppl && !pplOld ? ppl.people.slice() : team.map(n => ({ name: n, role: "member" }));
@@ -2485,7 +2674,13 @@ async function saveTeam(members, bd, msg) {
   if (!teamOk || !(members.includes(session.name) || session.name === "M")) { $("memMsg").textContent = "The team list hasn't loaded yet. Try again in a moment."; return; }
   const prevT = team, prevB = birthdays;
   team = members; birthdays = bd; data.team = members; data.birthdays = bd; drawTeam(); drawSide();
-  try { await M.api("setTeam", ["", members, bd]); toast(msg); buzz(); pplAt = 0; loadPeople(); }
+  try {
+    if (!DEMO) {   // the whole list is written, so start from today's: only the birthdays changed here are changed there
+      const now = await M.api("getAll"), all = Object.assign({}, now.birthdays || {}), ms = now.team || prevT;
+      new Set([...Object.keys(prevB), ...Object.keys(bd)]).forEach(n => { if (same(prevB[n], bd[n])) return; if (bd[n]) all[n] = bd[n]; else delete all[n]; });
+      members = [...ms, ...members.filter(n => !prevT.includes(n) && !ms.includes(n))]; bd = all; team = members; birthdays = bd; data.team = members; data.birthdays = bd;
+    }
+    await M.api("setTeam", ["", members, bd]); toast(msg); buzz(); pplAt = 0; loadPeople(); }
   catch (err) { team = prevT; birthdays = prevB; data.team = prevT; data.birthdays = prevB; drawTeam(); $("memMsg").textContent = err.message; }
 }
 flipGrid($("teamGrid"));
@@ -2560,7 +2755,7 @@ $("askScrim").addEventListener("click", e => { if (e.target === $("askScrim") &&
 
 let editing = null, sfType = "both", sfCrew = new Set();
 function openShoot(s, onSaved) {
-  editing = { ...s, onSaved };
+  editing = { ...s, onSaved, had: !!s.id && shoots.some(x => x.id === s.id) };
   const ds = datesOf(s).sort();
   $("sfTitle").textContent = s.id ? "Edit shoot" : "New shoot";
   $("sfName").value = s.name || ""; $("sfFrom").value = ds[0] || ""; $("sfTo").value = ds.length > 1 ? ds[ds.length - 1] : "";
@@ -2581,32 +2776,38 @@ const closeShoot = () => { sheetHide($("shootScrim")); editing = null; };
 $("sfCancel").addEventListener("click", closeShoot);
 $("shootScrim").addEventListener("click", e => { if (e.target === $("shootScrim")) closeShoot(); });
 $("shootForm").addEventListener("submit", e => {
+  if (!editing) return e.preventDefault();   // Save pressed twice
   e.preventDefault();
-  const dates = range($("sfFrom").value, $("sfTo").value);
+  const was = datesOf(editing).sort(), f = $("sfFrom").value, t = $("sfTo").value, kept = was.length > 1 && f === was[0] && (t || f) === was[was.length - 1];
+  const dates = kept ? was : range(f, t);   // days apart (2, 5 and 9 Jan) stay apart unless From or To was changed
   if (!dates.length) { $("sfMsg").textContent = "Pick the date"; return; }
+  if (!kept && t && dates[dates.length - 1] < t) { $("sfMsg").textContent = `A shoot can be ${RANGE_MAX} days at most.`; return; }
+  if (MSched.pack($("sfTime").value.trim(), $("sfNotes").value.trim()).length > 4000) { $("sfMsg").textContent = "The notes are too long: 4,000 letters at most, the rest would be cut off."; $("sfNotes").focus(); return; }
   const now = new Date().toISOString(), old = editing;
   const s = { id: old.id || uid(), name: $("sfName").value.trim(), dates: dates.join(","), location: $("sfLoc").value.trim(), type: sfType,
     crew: [...sfCrew].join(","), notes: MSched.pack($("sfTime").value.trim(), $("sfNotes").value.trim()), jobId: old.jobId || "",
     createdBy: old.createdBy || session.name, createdAt: old.createdAt || now, updatedBy: session.name, updatedAt: now };
+  // changed by someone else while the form was open: what you didn't touch is theirs
+  const cur = old.id && shoots.find(x => x.id === old.id);
+  if (old.had && !cur) { $("sfMsg").textContent = "This shoot isn't in the Calendar any more. It may have been deleted."; return; }
+  if (cur && cur.updatedAt !== old.updatedAt) {
+    if (s.name === String(old.name || "").trim()) s.name = cur.name; if (s.dates === was.join(",")) s.dates = datesOf(cur).join(","); if (s.location === String(old.location || "").trim()) s.location = cur.location || "";
+    if (s.type === (old.type || "both")) s.type = cur.type || "both"; if (s.crew === crewOf(old).join(",")) s.crew = crewOf(cur).join(","); s.jobId = cur.jobId || "";
+    const tm = $("sfTime").value.trim(), nt = $("sfNotes").value.trim(); s.notes = MSched.pack(tm === timeOf(old) ? timeOf(cur) : tm, nt === notesOf(old).trim() ? notesOf(cur) : nt);
+  }
   const prevShoots = shoots.slice();
   const i = shoots.findIndex(x => x.id === s.id); if (i < 0) shoots.push(s); else shoots[i] = s;
   persistCache(); closeShoot(); toast("Shoot saved"); saved(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
   drawAll();
   if (old.onSaved) old.onSaved(s);
-  pendingWrites++;
-  M.api("saveShoot", ["", s]).then(() => persistCache()).catch(err => {
-    shoots = prevShoots; persistCache(); drawAll(); toast(`Shoot didn't save: ${err.message}`);
-  }).finally(() => { pendingWrites--; });
+  enqueueWrite([{ fn: "saveShoot", args: ["", s] }], { shoots: prevShoots }, "Shoot didn't save", s.name);
 });
 $("sfDel").addEventListener("click", async () => {
   const e0 = editing; if (!e0 || !await askFirst(`Delete "${e0.name}"?`, [datesOf(e0).map(fmtDay).join(", ")], "Delete") || editing !== e0) return;
   const id = editing.id, prevShoots = shoots.slice();
   shoots = shoots.filter(x => x.id !== id);
   persistCache(); closeShoot(); toast("Shoot deleted"); drawAll();
-  pendingWrites++;
-  M.api("deleteShoot", ["", id]).then(() => persistCache()).catch(err => {
-    shoots = prevShoots; persistCache(); drawAll(); toast(`Shoot didn't delete: ${err.message}`);
-  }).finally(() => { pendingWrites--; });
+  enqueueWrite([{ fn: "deleteShoot", args: ["", id] }], { shoots: prevShoots }, "Shoot didn't delete", `delete ${e0.name}`);
 });
 
 // ---------------------------------------------------------------- Ask M (AI)
@@ -2655,7 +2856,7 @@ function findJobs(q, max) {
 function aiSystem(q, about, cards) {
   const now = new Date(), today = ymd(now), year = String(now.getFullYear());
   const upcoming = shoots.filter(s => datesOf(s).some(d => d >= today)).slice(0, 30).map(s => `${s.name} | ${s.dates} | ${timeOf(s)} | ${s.location || ""} | ${s.type} | crew ${s.crew || "-"}`);
-  const notBacked = rowsOf(year).filter(unbacked).slice(0, 60)
+  const notBacked = (data.rows || []).filter(unbacked).sort(byDate).slice(0, 60)
     .map(r => `${r.name} (${sectionOf(r)}, editor ${r.editor || "-"}, drive ${r.drive || "-"})`);
   const found = [...new Set([...findJobs(q), ...(about || [])])].slice(0, 25).map(jobLine), ys = yearsAll().slice(-3).reverse();
   const totals = ys.map(y => { const js = jobsOf(rowsOf(y)); return `${y}: ${rowsOf(y).length} jobs, ${rowsOf(y).filter(unbacked).length} not backed up (Video and Photo counted apart, as on Home), which is ${js.length} events, ${js.filter(j => j.un).length} not fully backed up; drives ${drivesIn(y).map(d => `${d.name} ${d.n} jobs${d.un ? " (" + d.un + " not backed up)" : ""}`).join(", ") || "-"}; editors ${editorsIn(y).filter(e => e.n).map(e => `${e.name} ${e.n}`).join(", ") || "-"}`; });
@@ -2686,7 +2887,7 @@ async function callModel(messages, onText, signal) {
 // DeepSeek through MApp.gs: one reply, written out quickly so it still reads as M typing
 async function callStudio(messages, onText, signal) {
   if (DEMO) throw new Error("demo");
-  const out = await M.api("ask", [messages]); const full = String(out && out.text || "");
+  const out = await Promise.race([M.api("ask", [messages]), new Promise((_, no) => { if (signal) signal.addEventListener("abort", () => no(new DOMException("Aborted", "AbortError")), { once: true }); })]); const full = String(out && out.text || "");
   if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
   const chars = Array.from(full), step = Math.max(2, Math.ceil(chars.length / 90));
   for (let k = step; k < chars.length; k += step) {
@@ -2748,11 +2949,12 @@ function learnFrom(q, reply) {
   if (sm) {
     intent = "add";
     try { const o = JSON.parse(sm[1]); if (o.location && !d.loc.includes(o.location)) d.loc.unshift(o.location);
-      (o.crew || []).forEach(n => { const m = q.match(new RegExp("([\\p{L}]{1,6})" + "(?=[,，、和 ]|$)", "gu")) || []; m.forEach(w => { if (w !== n && !team.includes(w) && w.length <= 4 && q.includes(w) && /^阿|^小|仔$/.test(w)) d.nick[w] = n; }); });
+      const inJob = w => [o.name, o.location, ...(data.rows || []).map(r => r.name), ...shoots.map(x => x.name)].some(x => String(x || "").includes(w));   // 小米 is a client, not a person
+      if ((o.crew || []).length === 1) (q.match(/[\p{L}]{2,4}(?=[,，、和 ]|$)/gu) || []).forEach(w => { if (!team.includes(w) && /^阿|^小|仔$/.test(w) && !inJob(w)) d.nick[w] = o.crew[0]; });
     } catch (e) {}
   } else {
-    const year = String(new Date().getFullYear()), low = reply.toLowerCase();
-    const unb = rowsOf(year).filter(unbacked).filter(r => low.includes(String(r.name).toLowerCase())).length;
+    const low = reply.toLowerCase();
+    const unb = (data.rows || []).filter(unbacked).filter(r => low.includes(String(r.name).toLowerCase())).length;
     const sh = shoots.filter(s => low.includes(String(s.name).toLowerCase())).length;
     const fj = findJobs(q, 5).filter(r => low.includes(String(r.name).toLowerCase())).length;
     intent = unb >= 2 ? "unbacked" : sh ? "shoots" : fj ? "find" : "";
@@ -2762,11 +2964,14 @@ function learnFrom(q, reply) {
   d.loc = d.loc.slice(0, 60);
   store.set(LEARN_KEY, d); drawLearn();
 }
+// everything typed is one job's name ("next gen", "free fire tournament"): that job, whatever the words could also ask for
+function fullName(q) { const w = normName(q); if (w.length < 6 || !/\s|[^\x00-\x7f]/.test(q.trim())) return false; return (data.rows || []).some(r => { const n = normName(r.name); return n && (n === w || (n.startsWith(w) || n.endsWith(w)) && w.length >= Math.max(6, n.length * .45)); }); }
 function intentOf(q) {
+  if (fullName(q)) return "find";
   const d = learnDb(), g = grams(q); let best = null, sim = 0;
   d.ex.forEach(x => { const s = dice(g, grams(x.t)); if (s > sim) { sim = s; best = x; } });
   if (best && sim >= .62) return best.i;   // said like something the AI handled before
-  if (datesIn(q).length && /拍|shoot|婚礼|wedding|活动|发布会|gala|event|launch|dinner|party|晚宴/i.test(q) && !/[?？]|什么|哪|几|谁|有空|where|which|what|when|any|who|free/i.test(q)) return "add";
+  if (datesIn(q).length && /拍|shoot|婚礼|wedding|活动|发布会|gala|event|launch|dinner|party|晚宴/i.test(q) && !/[?？]|什么|哪|几|谁|有空|没备份|where|which|what|when|any|who|free|back/i.test(q)) return "add";
   const b = brainOf(q); if (b && b.score >= .15) return b.intent;   // M's own brain (src/brain.js): a few hundred examples
   for (const [k, re] of RULES) if (re.test(q)) return k;
   if (best && sim >= .45) return best.i;
@@ -2784,39 +2989,22 @@ function askCtx() {
 }
 const drivesNamed = q => { const low = q.toLowerCase(), all = [...new Set((data.rows || []).flatMap(drivesOf))].sort((a, b) => b.length - a.length);
   const hit = all.filter(d => low.includes(d.toLowerCase())); if (hit.length) return [hit[0]];
-  const m = low.match(/\bm\s?(\d{1,2})\b/); if (!m) return []; const y = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear());
-  const re = new RegExp("^m\\s?" + m[1] + "\\b", "i"), c = all.filter(d => re.test(d)); return c.length ? [c.find(d => d.includes(y)) || c[c.length - 1]] : []; };
+  const m = low.match(/(?:^|[^a-z0-9])m\s?(\d{1,2})(?![\da-z])/); if (!m) return []; const named = yearIn(q), y = named || String(new Date().getFullYear());
+  const re = new RegExp("^m\\s?" + m[1] + "\\b", "i"), c = all.filter(d => re.test(d)); return c.length ? [c.find(d => d.includes(y)) || (named && c.some(d => /20\d\d/.test(d)) ? "" : c.sort()[c.length - 1])].filter(Boolean) : []; };
+// a drive named by its number that isn't there ("m9", or "m4 2025")
+const driveGone = q => { const m = q.match(/(?:^|[^a-z0-9])m\s?(\d{1,2})(?![\da-z])/i); return m && !drivesNamed(q).length ? ["M" + m[1], yearIn(q)].filter(Boolean).join(" ") : ""; };
 const go = (h, zh, en, cn) => { setTimeout(() => { location.hash = h; }, 700); return zh ? `好，打开 ${cn || en}。` : `Opening ${en}.`; };
 // people named in the text: team names, learned nicknames, and "me / 我"
 function namesIn(q) {
   const d = learnDb(), low = q.toLowerCase(), out = team.filter(n => n.length > 1 && (/^[a-z]+$/i.test(n) ? new RegExp("(?<![a-z])" + n + "(?![a-z])", "i").test(q) : low.includes(n.toLowerCase())));   // whole words: "M" isn't in "team", nor Hang in Hangzhou
-  Object.entries(d.nick).forEach(([w, n]) => { if (q.includes(w) && team.includes(n) && !out.includes(n)) out.push(n); });
+  Object.entries(d.nick).forEach(([w, n]) => { if (q.includes(w) && !(data.rows || []).some(r => String(r.name || "").includes(w)) && team.includes(n) && !out.includes(n)) out.push(n); });
   if (/\b(me|my|mine|i)\b|我/i.test(q) && session && !out.includes(session.name)) out.push(session.name);
   return out;
 }
 // dates in plain words: today, tomorrow, next Saturday, 下周六, 12月5日, 5 Dec, 2026-12-05, "5 to 7 Dec", 5号到7号
-const WDX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }, ZWD = { 日: 0, 天: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-function datesIn(q) {
-  const t0 = new Date(); t0.setHours(12, 0, 0, 0);
-  const at = (y, m, d) => { const x = new Date(y, m, d, 12); return x.getMonth() === m ? x : null; };
-  const fut = (m, d) => { const y = t0.getFullYear(); let x = at(y, m, d); if (x && x < new Date(t0.getTime() - 864e5 * 30)) x = at(y + 1, m, d); return x; };
-  const plus = n => { const x = new Date(t0); x.setDate(x.getDate() + n); return x; };
-  const range = (a, b) => { const out = []; if (!a || !b || b < a) return a ? [a] : []; for (let x = new Date(a); x <= b && out.length < 14; x.setDate(x.getDate() + 1)) out.push(new Date(x)); return out; };
-  const low = q.toLowerCase(); let m;
-  if ((m = low.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:\s*(?:to|-|–|到|至|~)\s*(\d{4})-(\d{1,2})-(\d{1,2}))?/))) return range(at(+m[1], m[2] - 1, +m[3]), m[4] ? at(+m[4], m[5] - 1, +m[6]) : at(+m[1], m[2] - 1, +m[3]));
-  if ((m = q.match(/(\d{1,2})月(\d{1,2})[日号]?(?:\s*(?:到|至|-|–|~)\s*(?:(\d{1,2})月)?(\d{1,2})[日号]?)?/))) { const a = fut(m[1] - 1, +m[2]); return range(a, m[4] ? fut((m[3] || m[1]) - 1, +m[4]) : a); }
-  const MM = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
-  if ((m = low.match(new RegExp(`(\\d{1,2})(?:\\s*(?:-|–|to)\\s*(\\d{1,2}))?\\s*(${MM})[a-z]*`)))) { const mo = MM.split("|").indexOf(m[3]), a = fut(mo, +m[1]); return range(a, m[2] ? fut(mo, +m[2]) : a); }
-  if ((m = low.match(new RegExp(`(${MM})[a-z]*\\s*(\\d{1,2})(?:\\s*(?:-|–|to)\\s*(\\d{1,2}))?`)))) { const mo = MM.split("|").indexOf(m[1]), a = fut(mo, +m[2]); return range(a, m[3] ? fut(mo, +m[3]) : a); }
-  if ((m = q.match(/(\d{1,2})[号日](?:\s*(?:到|至|-|~)\s*(\d{1,2})[号日]?)?/))) { const dd = +m[1], mo = dd < t0.getDate() ? t0.getMonth() + 1 : t0.getMonth(), a = at(t0.getFullYear() + (mo > 11 ? 1 : 0), mo % 12, dd); return range(a, m[2] ? at(a.getFullYear(), a.getMonth(), +m[2]) : a); }
-  if (/day after tomorrow|后天/.test(low)) return [plus(2)];
-  if (/tomorrow|明天/.test(low)) return [plus(1)];
-  if (/today|今天/.test(low)) return [plus(0)];
-  const wk = (w, next) => { let n = (w - t0.getDay() + 7) % 7; if (next) n += n === 0 ? 7 : (7 - ((t0.getDay() + 6) % 7)) <= n ? 0 : 7; if (!next && n === 0) n = 0; return plus(n); };
-  if ((m = low.match(/(next|this)?\s*(sun|mon|tue|wed|thu|fri|sat)[a-z]*/))) return [wk(WDX[m[2]], m[1] === "next")];
-  if ((m = q.match(/(下|这|本)?(?:周|星期|礼拜)([日天一二三四五六])/))) return [wk(ZWD[m[2]], m[1] === "下")];
-  return [];
-}
+const datesIn = q => MSched.dates(q, Date.now()).days.map(parseYmd);
+const yearIn = q => MSched.yearIn(q, Date.now());
+const fmtDayY = s => fmtDay(s) + (String(s).slice(0, 4) !== String(new Date().getFullYear()) ? " " + String(s).slice(0, 4) : "");   // the year too, when it isn't this one
 // the span someone asks about: this week, next week, this month, or the next two weeks
 function spanIn(q) {
   const t = new Date(), mon = new Date(t); mon.setDate(t.getDate() - (t.getDay() + 6) % 7);
@@ -2824,15 +3012,31 @@ function spanIn(q) {
   if (/next week|下(个)?(周|星期|礼拜)/i.test(q)) return [add(mon, 7), add(mon, 13), isZh(q) ? "下周" : "next week"];
   if (/this week|这(个)?(周|星期|礼拜)|本周/i.test(q)) return [t, add(mon, 6), isZh(q) ? "这周" : "this week"];
   if (/this month|这个月|本月/i.test(q)) return [t, new Date(t.getFullYear(), t.getMonth() + 1, 0), isZh(q) ? "这个月" : "this month"];
+  const mo = !datesIn(q).length && (q.match(new RegExp(`\\b(?:in |for )?(${MSched.monthNames})\\b(?: shoots?|$|\\s*[?？])`, "i")) || q.match(/(?:^|\D)(\d{1,2})月/)); if (mo) { const m = /^\d/.test(mo[1]) ? mo[1] - 1 : MON.findIndex(x => x.toLowerCase() === mo[1].slice(0, 3).toLowerCase()), y = +yearIn(q) || t.getFullYear() + (m < t.getMonth() ? 1 : 0);
+    if (m >= 0 && m < 12) return [new Date(y, m, 1), new Date(y, m + 1, 0), isZh(q) ? `${y} 年 ${m + 1} 月` : `in ${MON[m]} ${y}`]; }
   const ds = datesIn(q); if (ds.length) return [ds[0], ds[ds.length - 1], ds.length > 1 ? `${fmtDay(ymd(ds[0]))}–${fmtDay(ymd(ds[ds.length - 1]))}` : fmtDay(ymd(ds[0]))];
   return [t, add(t, 13), isZh(q) ? "接下来两周" : "the next two weeks"];
 }
 // a job's Video and Photo rows are one job in M's answers (listed once)
-const oneEach = rs => { const seen = new Set(); return rs.filter(r => { const k = r.year + "|" + baseOf(sectionOf(r)) + "|" + normName(r.name); return !seen.has(k) && seen.add(k); }); };
-const jobLink = r => `[${r.name}](#/job/${encodeURIComponent(r.id)})`;
+const oneEach = rs => { const seen = new Set(); return rs.filter(r => { const n = normName(r.name), tw = n && twinOf(r), k = tw ? [r.id, tw.id].sort().join("|") : r.id; return !seen.has(k) && seen.add(k); }); };
+const mdName = n => String(n || "").replace(/\[/g, "［").replace(/\]/g, "］").replace(/[*`]/g, "·");   // a name is never read as link or bold code
+const jobLink = r => `[${mdName(r.name)}](#/job/${encodeURIComponent(r.id)})`;
 // a pasted schedule (WhatsApp style) -> shoot cards: src/sched.js (tested in tools/test-sched.mjs)
 const scheduleOf = q => MSched.parse(q, { team, today: Date.now() });
-function localM(q, sure) {
+// a shoot's name out of a request: the asking words at the front go, and the small words left hanging; words inside the name stay
+function shootName(t, who, d) {
+  t = " " + t + " "; const any = /[a-z]/i;
+  (who || []).forEach(n => { t = any.test(n) ? t.replace(new RegExp("(^|[^a-z])" + n + "(?:'s)?(?![a-z])", "ig"), "$1 ") : t.split(n).join(" "); }); Object.keys((d && d.nick) || {}).forEach(w => { t = t.replace(w, " "); });
+  t = t.replace(/\b(?:to|in|into|on)\s+(?:the |my |our )?calendar\b|\bsave the date\b|(?:加|放)(?:进|入|到)\s*(?:日历|calendar)|日历里?/gi, " ").replace(/\((?:video|photo|both)\)/gi, " ");
+  const LEAD = /^[\s,，。.:：;；、&+-]*(?:(?:please|can you|could you|pls|help me|add|book|schedule|put|block|create|new(?! year)|calendar|a|an|the|shoot|event|for|with|on|at|in|and|to|me|my|i|video|photo|tolong|tambah)(?![\w'&-])|帮我|帮忙|麻烦|请|把|加(?!坡|油)一?个?|安排一?个?|排一?个?|记一下|要去?拍|去拍|拍摄|拍|行程|一个|新的|新(?=\s)|我们?|和|跟|在|的|有|个|视频|录像|照片)/i, TAIL = /(?:[\s,，。.:：;；、&+-]|\b(?:on|at|in|for|with|and|to|from|by|please|pls|shoot|video|photo|me|my|i)\b|和|跟|在|去拍|要拍|拍摄|拍|到|至|的|视频|录像|照片|帮我(?:加|安排|记)?|我)$/i;
+  t = t.replace(/\b(on|at|in|for|with|from|by|and|to)\s+(?=(?:on|at|in|for|with|from|by|and|to)\b|[,，;；])/gi, " ").replace(/\s+/g, " ").trim();
+  for (let i = 0, was; i < 14 && was !== t; i++) { was = t; t = t.replace(LEAD, "").trim(); }
+  for (let i = 0, was; i < 14 && was !== t; i++) { was = t; t = t.replace(TAIL, "").trim(); }
+  return t.replace(/\s+/g, " ").slice(0, 120);
+}
+// the year to answer for: the one named, else this one, else (early January) the last one this person has jobs in
+const yearOf = (q, p) => { const y = yearIn(q), now = String(new Date().getFullYear()); if (y || rowsOf(now).some(r => edsOf(r).includes(p))) return y || now; return yearsAll().reverse().find(v => rowsOf(v).some(r => edsOf(r).includes(p))) || now; };
+function localM(q, sure, many) {
   const zh = isZh(q);
   if (q.split(/\n/).filter(l => l.trim()).length >= 3) { const sch = scheduleOf(q);
     if (sch.length >= 2) { const had = sch.filter(c => sameShoot(cleanShoot(c))).length, fresh = sch.length - had, dup = dupShoots().length;
@@ -2843,13 +3047,14 @@ function localM(q, sure) {
   if (/重复|duplicate|dupes?\b|copies/i.test(q)) { const dup = dupShoots();
     return dup.length ? (zh ? `日历里有 ${dup.length} 个重复的拍摄：\n` : `${dup.length} duplicate shoot${dup.length > 1 ? "s" : ""} in the Calendar:\n`) + dup.map(x => `- ${fmtDay(datesOf(x)[0] || "")} **${x.name}**`).join("\n") + (zh ? "\n\n[删掉重复的](#/dedupe)（每个留第一个）" : "\n\n[Remove the copies](#/dedupe) (the first of each stays)")
       : (zh ? "日历里没有重复的拍摄 👍" : "No duplicate shoots in the Calendar 👍"); }
-  const who = namesIn(q), it = sure || intentOf(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear());
+  const who = namesIn(q), it = sure || intentOf(q), named = yearIn(q), year = named || String(new Date().getFullYear()), gone = driveGone(q);
+  if (gone && /^(unbacked|drive|find)$/.test(it)) return zh ? `没有 ${gone} 这颗硬盘。` : `There is no drive called ${gone}.`;
   if (it === "unbacked") {
-    let rs = oneEach(rowsOf(year).filter(unbacked)); const drv = (q.match(/\bm\s?(\d)\b/i) || [])[1];
-    if (who.length) rs = rs.filter(r => edsOf(r).some(e => who.includes(e))); if (drv) rs = rs.filter(r => new RegExp("^M" + drv + "\\b", "i").test(r.drive || ""));
-    const head = who.length ? who.join(", ") + " " : "";
-    if (!rs.length) return zh ? `${head}${year} 年都备份好了 👍` : `${head ? head + "has" : "Everything in " + year + " is"} backed up 👍`;
-    return (zh ? `${head}${year} 年还有 ${rs.length} 个没备份：\n` : `${rs.length} not backed up in ${year}${head ? " for " + head.trim() : ""}:\n`) +
+    const drv = drivesNamed(q)[0], inY = named && !drv; let rs = oneEach((inY ? rowsOf(year) : (data.rows || []).slice()).filter(unbacked).sort(byDate));   // no year named: every year
+    if (who.length) rs = rs.filter(r => edsOf(r).some(e => who.includes(e))); if (drv) rs = rs.filter(r => drivesOf(r).includes(drv));
+    const head = [who.join(", "), drv && dName(drv)].filter(Boolean).join(zh ? "，" : ", "), of = who.length ? who.join(", ") + (drv ? "'s jobs on " + dName(drv) : "'s jobs") : drv ? "Everything on " + dName(drv) : "Everything";
+    if (!rs.length) return zh ? `${head ? head + "：" : ""}${inY ? year + " 年" : ""}都备份好了 👍` : `${of}${inY ? " in " + year : ""} ${who.length ? "are all" : "is"} backed up 👍`;
+    return (zh ? `${head ? head + "：" : ""}${inY ? year + " 年" : ""}还有 ${rs.length} 个没备份：\n` : `${rs.length} not backed up${inY ? " in " + year : ""}${head ? " (" + head + ")" : ""}:\n`) +
       rs.slice(0, 12).map(r => `- ${jobLink(r)} (${sectionOf(r)}, ${r.editor || "-"}, ${r.drive || (zh ? "没写硬盘" : "no drive")})`).join("\n") + (rs.length > 12 ? (zh ? `\n…还有 ${rs.length - 12} 个，在 [Not backed up](#/unbacked) 看全部。` : `\n…and ${rs.length - 12} more in [Not backed up](#/unbacked).`) : "");
   }
   if (it === "shoots") {
@@ -2867,31 +3072,31 @@ function localM(q, sure) {
   }
   if (window.MBrain && MBrain.writes(q) && !sure && !datesIn(q).length) return zh ? "这个要 AI 帮忙写。现在连不上 AI，等一下再试，或者先问我资料：我找得到备份、拍摄和硬盘。" : "Writing that needs the AI, and it can't be reached right now. Try again in a bit. Meanwhile I can still look up backups, shoots and drives.";
   if (it === "add") {
-    const d = learnDb(), ds = datesIn(q).map(ymd);
-    const locM = q.match(/(?:\bat\b|\bin\b|在)\s*([^\s,，。.;；]{2,30}(?:\s[A-Z][^\s,，。]*)?)/), loc = (locM && locM[1]) || d.loc.find(l => q.toLowerCase().includes(l.toLowerCase())) || "";
-    const type = /video|录像|视频|摄像/i.test(q) && !/photo|照片|拍照|摄影/i.test(q) ? "video" : /photo|照片|拍照/i.test(q) && !/video|视频|录像/i.test(q) ? "photo" : "both";
-    const T = "(\\d{1,2}(?:[.:]\\d{2})?\\s*(?:am|pm))", tm = (q.match(new RegExp(T + "(?:\\s*(?:-|–|to|到|至)\\s*" + T + ")?", "i")) || [])[0] || "";
-    let name = (window.MBrain ? q.replace(/[a-z-]+/gi, w => { const f = MBrain.spell(w.toLowerCase()); return f === w.toLowerCase() ? w : f; }) : q).replace(tm, " ").replace(/\bcalendar\b|日历|(加|放)(进|入|到)|把|记一下|save the date/gi, " ").replace(/(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}月\d{1,2}[日号]?|\d{1,2}[号日]|(下|这|本)?(周|星期|礼拜)[日天一二三四五六]|明天|后天|今天|tomorrow|today|(next|this)\s*\w+day|\d{1,2}\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*)/gi, " ")
-      .replace(/\b(add|book|schedule|a|an|the|shoot|new|please|on|for|with|and|to)\b|帮我|帮忙|加(个|一个)?|安排|排(个|一个)?|要拍|去拍|拍摄|行程|一个|个|和|跟|到|至|拍/gi, " ");
-    if (loc) name = name.replace(loc, " ").replace(/\bat\b|\bin\b|在/g, " ");
-    who.forEach(n => { name = name.replace(new RegExp(n, "ig"), " "); }); Object.keys(d.nick).forEach(w => { name = name.replace(w, " "); });
-    name = name.replace(/\b(video|photo|me|my|i)\b|视频|录像|照片|拍照|我/gi, " ").replace(/[,，。.:：;；]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 50);
-    const card = { name: name || (zh ? "新拍摄" : "New shoot"), dates: ds, time: tm, location: loc, type, crew: who.length ? who : [session.name], notes: "" };
+    const d = learnDb(), tm = MSched.time(q), dd = MSched.dates(tm.text, Date.now()), ds = dd.days;
+    // several jobs in one line, each with its own day: "5 Jan Lim dinner and 7 Jan Tan launch"
+    const parts = q.split(/\s*(?:\band\b|&|,|，|；|;|\+|和|还有)\s*/i).filter(Boolean); if (!many && parts.length > 1 && ds.length > 1) { const own = parts.map(x => MSched.dates(MSched.time(x).rest, Date.now())); if (own.every(o => o.days.length && shootName(o.rest, [], d).length > 1)) { const cards = parts.map(x => localM(x, "add", true)); return (zh ? `好，${cards.length} 个，确认一下：` : `Got it: ${cards.length} shoots. Check them, then tap Add:`) + cards.map(c => "\n" + (c.match(/```shoot[\s\S]*```/) || [""])[0]).join(""); } }
+    let text = dd.text; const locM = text.match(/(?:\bat\b|\bin\b|@|在)\s*([^\s,，。.;；]{2,30}(?:\s[A-Z][^\s,，。]*)?)/), loc = (locM && locM[1]) || d.loc.find(l => q.toLowerCase().includes(l.toLowerCase())) || "";
+    const type = /video|录像|视频|摄像/i.test(q) && !/photo|照片|拍照|摄影/i.test(q) ? "video" : /photo|照片|拍照|摄影/i.test(q) && !/video|视频|录像|摄像/i.test(q) ? "photo" : "both";
+    if (window.MBrain) text = text.replace(/[a-z-]+/gi, w => { const f = MBrain.spell(w.toLowerCase()); return f === w.toLowerCase() ? w : f; });
+    if (locM) text = text.replace(locM[0], " "); else if (loc) text = text.replace(loc, " ");
+    text = text.replace(/[\u0001\u0002]+/g, " ");   // where the day and the time were
+    const name = shootName(text, who, d);
+    const card = { name: name || (zh ? "新拍摄" : "New shoot"), dates: ds, time: tm.time, location: loc, type, crew: who.length ? who : [session.name], notes: "" };
     return (zh ? (ds.length ? "好，帮你排好了，确认一下：" : "日期没听清楚，点 Edit 选日期：") : (ds.length ? "Got it. Check this and tap Add:" : "I couldn't catch the date. Tap Edit to pick it:")) + "\n```shoot\n" + JSON.stringify(card) + "\n```";
   }
   const today = ymd(new Date());
   if (it === "drive") {
     const dv = drivesNamed(q);
-    if (!dv.length) { const ys = yearsAll().slice().reverse(), list = ys.flatMap(y => drivesIn(y).map(d => ({ ...d, y })));
+    if (!dv.length) { const ys = yearsAll().slice().reverse(), list = [...new Set(ys.flatMap(y => drivesIn(y).map(d => d.name)))].map(name => { const js = askJobs((data.rows || []).filter(r => drivesOf(r).includes(name))); return { name, n: js.length, un: js.filter(j => j.un).length }; });
       if (!list.length) return zh ? "还没有硬盘资料。" : "No drives yet.";
-      return (zh ? `一共 ${list.length} 颗硬盘：\n` : `${list.length} drives:\n`) + list.slice(0, 15).map(d => `- [${dName(d.name)}](#/drive/${encodeURIComponent(d.name)}): ${d.n} job${d.un ? (zh ? `，${d.un} 个没备份` : `, ${d.un} not backed up`) : ""}`).join("\n"); }
+      return (zh ? `一共 ${list.length} 颗硬盘：\n` : `${list.length} drives:\n`) + list.slice(0, 15).map(d => `- [${dName(d.name)}](#/drive/${encodeURIComponent(d.name)}): ${d.n} ${zh || d.n === 1 ? "job" : "jobs"}${d.un ? (zh ? `，${d.un} 个没备份` : `, ${d.un} not backed up`) : ""}`).join("\n"); }
     const d = dv[0], rs = oneEach((data.rows || []).filter(r => drivesOf(r).includes(d)).sort(byDate)), un = rs.filter(unbacked);
     if (!rs.length) return zh ? `${d} 里还没有 job。` : `Nothing on ${d} yet.`;
     return (zh ? `**${dName(d)}** 有 ${rs.length} 个 job${un.length ? `，${un.length} 个没备份` : "，全部备份好了 👍"}：\n` : `**${dName(d)}** has ${rs.length} jobs${un.length ? `, ${un.length} not backed up` : ", all backed up 👍"}:\n`) +
       rs.slice(0, 10).map(r => `- ${jobLink(r)} (${r.editor || "-"}${unbacked(r) ? (zh ? "，**没备份**" : ", **not backed up**") : ""})`).join("\n") + (rs.length > 10 ? `\n[${zh ? "看全部" : "See all"}](#/drive/${encodeURIComponent(d)})` : "");
   }
   if (it === "editor") {
-    const p = who[0] || session.name, rs = oneEach(rowsOf(year).filter(r => edsOf(r).includes(p)).sort(byDate)), un = rs.filter(unbacked);
+    const p = who[0] || session.name, year = yearOf(q, p), rs = oneEach(rowsOf(year).filter(r => edsOf(r).includes(p)).sort(byDate)), un = rs.filter(unbacked);
     if (!rs.length) return zh ? `${p} ${year} 年还没有 job。` : `${p} has no jobs in ${year}.`;
     return (zh ? `**${p}** ${year} 年剪了 ${rs.length} 个 job${un.length ? `，${un.length} 个没备份` : "，全部备份好了 👍"}：\n` : `**${p}** has ${rs.length} jobs in ${year}${un.length ? `, ${un.length} not backed up` : ", all backed up 👍"}:\n`) +
       rs.slice(0, 10).map(r => `- ${jobLink(r)} (${r.drive || "-"}${unbacked(r) ? (zh ? "，**没备份**" : ", **not backed up**") : ""})`).join("\n") + (rs.length > 10 ? `\n[${zh ? "看全部" : "See all"}](#/editor/${encodeURIComponent(p)})` : "");
@@ -2915,10 +3120,9 @@ function localM(q, sure) {
   }
   if (it === "birthday") {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    const list = Object.entries(birthdays).map(([n, v]) => { const m = /(\d{1,2})-(\d{1,2})$/.exec(String(v || "")); if (!m) return null;
-      let d = new Date(t0.getFullYear(), m[1] - 1, +m[2]); if (d < t0) d = new Date(t0.getFullYear() + 1, m[1] - 1, +m[2]); return { n, d, in: Math.round((d - t0) / 864e5) }; })
+    const list = Object.entries(birthdays).map(([n, v]) => { let iso = bdayIn(v, t0.getFullYear()); if (!iso) return null; if (iso < today) iso = bdayIn(v, t0.getFullYear() + 1); const d = parseYmd(iso); return { n, d, in: Math.round((d - t0) / 864e5) }; })
       .filter(Boolean).filter(x => !who.length || who.includes(x.n)).sort((a, b) => a.d - b.d);
-    if (!list.length) return zh ? "还没有生日资料。在 Team 里可以填。" : "No birthdays saved yet. Add them in Team.";
+    if (!list.length) return who.length ? (zh ? `${who.join("、")} 还没填生日。在 Team 里可以填。` : `No birthday saved for ${who.join(", ")} yet. Add it in Team.`) : zh ? "还没有生日资料。在 Team 里可以填。" : "No birthdays saved yet. Add them in Team.";
     const when = x => x.in === 0 ? (zh ? "**今天！** 🎂" : "**today!** 🎂") : x.in === 1 ? (zh ? "明天" : "tomorrow") : zh ? `${x.in} 天后` : `in ${x.in} days`;
     return (zh ? "生日：\n" : "Birthdays:\n") + list.slice(0, 6).map(x => `- **${x.n}** ${fmtDay(ymd(x.d))}, ${when(x)}`).join("\n");
   }
@@ -2929,7 +3133,7 @@ function localM(q, sure) {
       return busy.length ? (zh ? `${p} 有拍摄的日子：${busy.map(fmtDay).join("、")}。其他天都有空。` : `${p} is shooting on ${busy.map(fmtDay).join(", ")}. Free on the other days.`)
         : (zh ? `${p} 接下来都没有拍摄，都有空。` : `${p} has no shoots coming up: free.`);
     }
-    const ds = (datesIn(q).length ? datesIn(q) : [new Date()]).map(ymd);
+    const sp = /next week|this week|this month|周|星期|礼拜|这个月|本月/i.test(q) && !datesIn(q).length ? spanIn(q) : null, ds = sp ? Array.from({ length: Math.min(31, Math.round((sp[1] - sp[0]) / 864e5) + 1) }, (_, i) => { const x = new Date(sp[0]); x.setDate(x.getDate() + i); return ymd(x); }) : (datesIn(q).length ? datesIn(q) : [new Date()]).map(ymd);
     return ds.slice(0, 7).map(d => { const on = shoots.filter(x => datesOf(x).includes(d)), busy = new Set(on.flatMap(crewOf));
       const free = (who.length ? who : crew).filter(n => !busy.has(n)), taken = (who.length ? who : crew).filter(n => busy.has(n));
       return `**${fmtDay(d)}**: ` + (zh ? `有空 ${free.join("、") || "没有人"}${taken.length ? `；在拍 ${taken.join("、")}（${on.map(x => x.name).join("、")}）` : ""}` : `free ${free.join(", ") || "nobody"}${taken.length ? `; shooting ${taken.join(", ")} (${on.map(x => x.name).join(", ")})` : ""}`); }).join("\n");
@@ -2948,7 +3152,7 @@ function localM(q, sure) {
   }
   if (it === "date") {
     const n = new Date(), on = shoots.filter(x => datesOf(x).includes(today));
-    return (zh ? `今天是 ${fmtDay(today)}，星期${"日一二三四五六"[n.getDay()]}，${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}。` : `Today is ${WD[(n.getDay() + 6) % 7]} ${fmtDay(today)}, ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}.`) +
+    return (zh ? `今天是 ${fmtDay(today)}，星期${"日一二三四五六"[n.getDay()]}，${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}。` : `Today is ${fmtDay(today)}, ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}.`) +
       (on.length ? (zh ? `今天有拍摄：${on.map(x => x.name).join("、")}。` : ` Shooting today: ${on.map(x => x.name).join(", ")}.`) : "");
   }
   if (it === "greet") return zh ? `嘻嘻～嗨 ${session.name}！我是小M 📸 问我没备份的、拍摄、硬盘、谁有空都可以！` : `Wah~ hi ${session.name}! I'm 小M 📸 Ask me about backups, shoots, drives or who's free!`;
@@ -2968,14 +3172,21 @@ const askJobs = rows => jobsOf([...new Set(rows.flatMap(r => [r, twinOf(r)]).fil
 const askIds = js => js.map(j => j.main.id);
 // the language to answer in: the one written, or for a bare name the one used just before
 function askZh(q) {
-  if (isZh(q)) return true; if (/\b(where|which|what|who|is|are|not|backed|show|find|link|edited|jobs?|how|open)\b/i.test(q)) return false;
+  if (isZh(q)) return true; if (/\b(where|which|what|who|when|was|were|did|do|does|has|have|had|is|are|not|back(?:ed|up)?|show|find|link|edit(?:ed|or)?|jobs?|how|open|please|the|any|last|next|siapa|mana|bila|belum|ada)\b/i.test(q)) return false;
   for (const c of chats) for (let i = c.msgs.length - 1; i >= 0; i--) { const m = c.msgs[i]; if (m.role === "user" && m.content !== q && /[a-z]{2}|[一-鿿]/i.test(m.content)) return isZh(m.content); }
   return false;
 }
 const FOLLOW = /哪|谁|几时|什么时候|几号|日期|链接|备份了|备份好|剪的|where|which|who|when|link|backed up|\b(it|that|this)\b|mana|siapa|bila/i;
+// coming shoots a question is about: named as the jobs found, or by the question's own words
+function shootsFor(q, js) {
+  const t = ymd(new Date()), names = new Set((js || []).map(j => normName(j.main.name)).filter(Boolean)), up = shoots.filter(s => datesOf(s).some(d => d >= t)).sort((a, b) => datesOf(a).find(d => d >= t) < datesOf(b).find(d => d >= t) ? -1 : 1);
+  const said = !up.length ? [] : MBrain.find(q, up.map(s => ({ id: s.id, name: String(s.name || ""), more: String(s.location || ""), side: crewOf(s).join(" "), date: datesOf(s)[0], s })), askNames()).hits.map(h => h.s);
+  return [...new Set([...up.filter(s => names.has(normName(s.name))), ...said])].slice(0, 3);
+}
+const shootLines = (up, zh) => { const t = ymd(new Date()); return up.map(s => { const d = datesOf(s).find(x => x >= t); return `📅 ${zh ? "接下来有拍摄" : "Coming up"}: [${fmtDayY(d)}](#/calendar/${d}) **${mdName(s.name)}**${timeOf(s) ? ", " + timeOf(s) : ""}${s.location ? ", " + mdName(s.location) : ""}${crewOf(s).length ? ` (${crewOf(s).join(", ")})` : ""}`; }).join("\n\n"); };
 function askPlan(q, prev) {   // { rows: jobs it is about, answer: { content, jobs } when no AI is needed, cards }
   if (!window.MBrain || q.split(/\n/).length > 2) return { rows: [] };
-  const R = MBrain.route(q, askCtx(), askRows()), zh = askZh(q), year = (q.match(/\b(20\d\d)\b/) || [])[1] || String(new Date().getFullYear()), who = namesIn(q);
+  const R = MBrain.route(q, askCtx(), askRows()), zh = askZh(q), named = yearIn(q), who = namesIn(q);
   const n = (k, a, b) => zh ? `${k} ${a}` : `${k} ${k === 1 ? b : b + "s"}`;
   const left = js => { const u = js.filter(j => j.un).length; return !u ? (zh ? "全部备份好了 👍" : "all backed up 👍") : zh ? (u === js.length ? "都还没备份" : `${u} 个还没备份`) : u === js.length ? "not backed up yet" : `${u} not backed up`; };
   const unFirst = js => js.slice().sort((a, b) => b.un - a.un || byDate(a.main, b.main));
@@ -2984,24 +3195,27 @@ function askPlan(q, prev) {   // { rows: jobs it is about, answer: { content, jo
   if (R.do === "jobs") {
     let js = askJobs(R.hits.map(x => x.r)); const all = js; if (R.un) js = js.filter(j => j.un);
     if (!js.length) return { rows: [], answer: { content: zh ? `找到 ${all.length} 个，${left(all)}` : `${n(all.length, "", "job")} found, ${left(all)}`, jobs: askIds(all) } };
-    const ds = ymd(new Date()), names = new Set(js.map(j => normName(j.main.name)).filter(Boolean)), up = shoots.filter(s => names.has(normName(s.name)) && datesOf(s).some(d => d >= ds)).slice(0, 2);
+    const ds = ymd(new Date()), up = shootsFor(q, js);
     return { rows: R.hits.map(x => x.r), answer: { jobs: askIds(js), content: (js.length === 1 ? askLine(js, q, zh) : zh ? `找到 ${js.length} 个，${left(js)}：` : `Found ${n(js.length, "", "job").replace("  ", " ")}, ${left(js)}:`)
-      + up.map(s => `\n\n📅 ${zh ? "接下来有拍摄" : "Coming up"}: [${fmtDay(datesOf(s).find(d => d >= ds))}](#/calendar/${datesOf(s).find(d => d >= ds)}) ${s.name}`).join("") } };
+      + (up.length ? "\n\n" + shootLines(up, zh) : "") } };
   }
   if (R.do === "drive" && drivesNamed(q).length) {
     const d = drivesNamed(q)[0], js = unFirst(askJobs((data.rows || []).filter(r => drivesOf(r).includes(d))));
     if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `**${dName(d)}** 有 ${js.length} 个 job，${left(js)}：` : `**${dName(d)}** has ${js.length} job${js.length === 1 ? "" : "s"}, ${left(js)}:` } };
   }
   if (R.do === "editor") {
-    const e = who[0] || session.name, js = unFirst(askJobs(rowsOf(year).filter(r => edsOf(r).includes(e))));
+    const e = who[0] || session.name, year = yearOf(q, e), js = unFirst(askJobs(rowsOf(year).filter(r => edsOf(r).includes(e))));
     if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `**${e}** ${year} 年剪了 ${js.length} 个 job，${left(js)}：` : `**${e}** has ${js.length} job${js.length === 1 ? "" : "s"} in ${year}, ${left(js)}:` } };
   }
   if (R.do === "unbacked") {
-    const d = drivesNamed(q)[0], js = askJobs(rowsOf(d ? (d.match(/20\d\d/) || [year])[0] : year).filter(unbacked)).filter(j => (!who.length || j.rows.some(r => edsOf(r).some(e => who.includes(e)))) && (!d || j.rows.some(r => drivesOf(r).includes(d)))).sort((a, b) => byDate(a.main, b.main));
+    const d = drivesNamed(q)[0], inY = named && !d, js = driveGone(q) ? [] : askJobs((inY ? rowsOf(named) : data.rows || []).filter(unbacked)).filter(j => (!who.length || j.rows.some(r => edsOf(r).some(e => who.includes(e)))) && (!d || j.rows.some(r => drivesOf(r).includes(d)))).sort((a, b) => byDate(a.main, b.main));
+    const ys = [...new Set(js.map(j => String(j.main.year)))].sort().reverse(), yT = ys.length === 1 ? ys[0] : "", split = ys.length > 1 ? (zh ? "（" : " (") + ys.map(y => `${y}: ${js.filter(j => String(j.main.year) === y).length}`).join(", ") + (zh ? "）" : ")") : "";
     const of = [who.join(", "), d && dName(d)].filter(Boolean).join(", ");
-    if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `${of ? of + "：" : year + " 年"}还有 ${js.length} 个没备份：` : `${js.length} job${js.length === 1 ? "" : "s"} not backed up${of ? " (" + of + ")" : " in " + year}:` } };
+    if (js.length) return { rows: [], answer: { jobs: askIds(js), content: zh ? `${of ? of + "：" : yT ? yT + " 年" : ""}还有 ${js.length} 个没备份${split}：` : `${js.length} job${js.length === 1 ? "" : "s"} not backed up${of ? " (" + of + ")" : yT ? " in " + yT : ""}${split}:` } };
   }
   if (R.do) return { rows: [], answer: { content: localM(q, R.do) } };
+  // a booked shoot nobody has put in Backup yet
+  if (!R.hits.length && !MBrain.writes(q) && !datesIn(q).length) { const up = shootsFor(q, []), f = up.length && MBrain.find(q, up.map(s => ({ id: s.id, name: String(s.name || ""), more: String(s.location || ""), side: "", date: "" })), askNames()); if (f && f.only) return { rows: [], answer: { content: shootLines(up, zh) } }; }
   return { rows: R.hits.map(x => x.r), cards: R.cards, bare: R.bare, before };
 }
 // one job in a sentence: the thing asked about comes first
@@ -3044,14 +3258,16 @@ const TEACH = { unbacked: ["没备份的", "What isn't backed up"], shoots: ["�
   theme: ["换深色/浅色", "Dark / light mode"], date: ["今天日期", "Today's date"] };
 let teachQ = "";
 // a guess tapped: M keeps "this sentence means that" and answers it now
-function teach(intent) {
-  const q = teachQ; if (!q || !TEACH[intent] || !cur || streaming) return;
+function teach(intent, from) {
+  const q = from || teachQ; if (!q || !TEACH[intent] || !cur || streaming) return;
   const d = learnDb(); d.ex = [{ t: q.slice(0, 160), i: intent, at: Date.now() }, ...d.ex.filter(x => normQ(x.t) !== normQ(q))].slice(0, 400);
   store.set(LEARN_KEY, d); drawLearn(); teachQ = "";
   const bot = { role: "assistant", content: (isZh(q) ? "记住了 👍\n\n" : "Got it, I'll remember that 👍\n\n") + localM(q), local: true };
   cur.msgs.push(bot); const i = cur.msgs.length - 1, el = addMsg(bot, i); fillBot(el, bot, i, false); saveChats(); scrollEnd(); fx("ok");
 }
-document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#/teach/"]'); if (!a) return; e.preventDefault(); teach(a.getAttribute("href").slice(8)); }, true);
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#/teach/"]'); if (!a) return; e.preventDefault();
+  // the question above the answer that was tapped, not the last one asked
+  const el = a.closest("#chat .cm"), k = el ? [...document.querySelectorAll("#chat .cm")].indexOf(el) : -1, was = k > 0 && cur ? cur.msgs.slice(0, k).reverse().find(m => m.role === "user") : null; teach(a.getAttribute("href").slice(8), was && was.content); }, true);
 function drawLearn() { const el = $("learnN"); if (!el) return; const n = learnDb().ex.length;
   el.textContent = n ? `M has learned from ${n} of your requests, so it can still answer offline or when the AI is down.` : "M learns from each request you make, so it can still answer offline or when the AI is down."; }
 
@@ -3094,7 +3310,7 @@ function cleanShoot(o) {
   const crew = (Array.isArray(o.crew) ? o.crew : String(o.crew || "").split(",")).map(n => lower[String(n).trim().toLowerCase()]).filter(Boolean);
   return { name: String(o.name || "").trim().slice(0, 200), dates: [...new Set(dates)].join(","), location: String(o.location || "").trim().slice(0, 200),
     type: ["video", "photo", "both"].includes(o.type) ? o.type : "both", crew: [...new Set(crew)].join(","),
-    notes: MSched.pack(String(o.time != null ? o.time : timeOf(o)).slice(0, 80), notesOf(o)).slice(0, 2000) };
+    notes: MSched.pack(String(o.time != null ? o.time : timeOf(o)).slice(0, 80), notesOf(o)).slice(0, 4000) };
 }
 // M's moods show on whichever M you can see: the one in the corner, or the one at the top of the open chat
 function mood(c) {
@@ -3171,7 +3387,7 @@ function undockM() {
 }
 function closeM(now) {
   if (!mOpen || docked()) return;   // docked on the phone's Home: it is the page, there is nothing to close
-  mOpen = false; fx("close"); $("mpHist").hidden = true; $("histBtn").setAttribute("aria-expanded", "false");
+  mOpen = false; fx("close"); histShut(); $("histBtn").setAttribute("aria-expanded", "false");
   const b = MBTN, p = $("mPanel"), hasBtn = !b.hidden && !phoneW();
   b.setAttribute("aria-expanded", "false"); document.body.classList.remove("m-open");
   if (mAnim) mAnim.forEach(a => a.cancel());
@@ -3234,7 +3450,7 @@ const IDLE = [["yawn", 1800, "yawn"], ["wiggle", 900, "hum"], ["squish", 700, "t
 function idleTick() {
   setTimeout(idleTick, 25000 + Math.random() * 30000);
   if (STILL || document.hidden || mOpen || MBTN.hidden || Pet.busy || !session || Date.now() - idleAt < 15000) return;
-  const un = Math.random() < .3 ? rowsOf(String(new Date().getFullYear())).filter(unbacked).length : 0;
+  const un = Math.random() < .3 ? (data.rows || []).filter(unbacked).length : 0;
   if (un) { act($("mSvg"), "fret", 1400); mSay(pickOf(SAY.unbacked(un))); return; }
   const [mv, ms, line] = pickOf(IDLE); act($("mSvg"), mv, ms); if (Math.random() < .7) mSay(pickOf(SAY[line]));
 }
@@ -3471,8 +3687,10 @@ $("hits").addEventListener("click", e => { if (e.target.closest(".hit")) { setIn
 let chats = store.get("mChats", []), cur = null, streaming = null;
 const saveChats = () => store.set("mChats", chats.slice(0, 50));
 const MINI = () => `<span class="av">${face(false)}</span>`;
-function newChat() { if (streaming) streaming.abort(); cur = null; drawChat(); $("mpHist").hidden = true; $("aiIn").focus(); }
-function openChat(id) { if (streaming) streaming.abort(); cur = chats.find(c => c.id === id) || null; drawChat(); $("mpHist").hidden = true; $("histBtn").setAttribute("aria-expanded", "false"); }
+const stopNow = () => { if (streaming) { streaming.abort(); streaming = null; setSending(false); } };
+const histShut = () => { $("mpHist").hidden = true; $("histBtn").setAttribute("aria-expanded", "false"); backShut("mpHist"); };
+function newChat() { stopNow(); cur = null; drawChat(); histShut(); $("aiIn").focus(); }
+function openChat(id) { stopNow(); cur = chats.find(c => c.id === id) || null; drawChat(); histShut(); $("histBtn").setAttribute("aria-expanded", "false"); }
 function drawChat() {
   const msgs = cur ? cur.msgs : [];
   $("empty").hidden = msgs.length > 0;
@@ -3521,12 +3739,12 @@ function fillBot(d, m, i, live) {
 async function ask(text) {
   fx("send");
   if (rec) { const r = rec; rec = null; r.onend = null; r.abort(); $("micBtn").classList.remove("on"); }
-  if (streaming) return;
+  if (streaming) { $("aiIn").value = text; $("aiIn").dispatchEvent(new Event("input")); toast("M is still answering. Press Stop to ask this now."); return; }   // never lost
   $("hits").hidden = true;
   const lastBot = cur && cur.msgs[cur.msgs.length - 1], plan = askPlan(text, lastBot && lastBot.jobs);
   if (!cur) { cur = { id: uid(), title: text.slice(0, 60), at: Date.now(), msgs: [] }; chats.unshift(cur); }
   cur.at = Date.now(); chats = [cur, ...chats.filter(c => c !== cur)];
-  cur.msgs.push({ role: "user", content: text });
+  const chat = cur; cur.msgs.push({ role: "user", content: text });
   const bot = { role: "assistant", content: "" }; cur.msgs.push(bot);
   $("empty").hidden = true;
   addMsg(cur.msgs[cur.msgs.length - 2]);
@@ -3540,7 +3758,7 @@ async function ask(text) {
     const history = cur.msgs.slice(0, -1).slice(-12).map(m => ({ role: m.role, content: m.content }));
     if (navigator.onLine === false || (session && session.offline)) throw Object.assign(new Error("offline"), { local: true });
     // a pasted schedule: M reads it here at once (no AI needed, same cards)
-    if ((text.split(/\n/).filter(l => l.trim()).length >= 3 && scheduleOf(text).length >= 2) || (text.length < 40 && /重复|duplicate/i.test(text))) throw Object.assign(new Error("schedule"), { mOnly: true });
+    if ((text.split(/\n/).filter(l => l.trim()).length >= 3 && !(window.MBrain && MBrain.writes(text.trim().split(/\n/)[0])) && scheduleOf(text).length >= 2) || (text.length < 40 && /重复|duplicate/i.test(text))) throw Object.assign(new Error("schedule"), { mOnly: true });
     await callModel([{ role: "system", content: aiSystem(text, [...plan.rows, ...(plan.before || [])], plan.cards) }, ...history], t => {
       bot.content = t; fillBot(d, bot, i, true);
       const th = $("thread"); if (th.scrollHeight - th.scrollTop - th.clientHeight < 160) th.scrollTop = th.scrollHeight;
@@ -3562,8 +3780,9 @@ async function ask(text) {
       bot.local = true; fillBot(d, bot, i, false); mood("happy");
     }
   }
-  streaming = null; setSending(false);
+  if (streaming === ctl || !streaming) { streaming = null; setSending(false); }
   if (plan.cards && !bot.error && !/```shoot/.test(bot.content)) bot.jobs = askIds(askJobs(plan.rows));
+  if (cur !== chat) { saveChats(); drawChats(); return; }   // stopped by opening another chat: that one stays as it is
   fillBot(d, bot, i, false); saveChats(); drawChats(); scrollEnd();
 }
 function setSending(on) { $("sendBtn").classList.toggle("stop", on); $("sendBtn").setAttribute("aria-label", on ? "Stop" : "Send"); }
@@ -3583,7 +3802,7 @@ function confirmCard(s, m, i, k) {
   const there = !st0() && sameShoot(s);   // already in the Calendar: nothing to add (shown, not saved, so it re-checks next time)
   const st = () => st0() || (there ? `Already in the Calendar. <a href="#/calendar/${esc(datesOf(there)[0] || "")}">See ${esc(fmtDay(datesOf(there)[0] || ""))}</a>` : "");
   const ds = datesOf(s), b = document.createElement("div"); b.className = "confirm" + (there ? " ok" : "");
-  b.innerHTML = `<b>${esc(s.name || "New shoot")}</b><p class="muted small">${esc(ds.map(fmtDay).join(", ") || "Pick a date")}${timeOf(s) ? ", " + esc(timeOf(s)) : ""}${s.location ? ", " + esc(s.location) : ""}. ${esc({ video: "Video", photo: "Photo", both: "Video and photo" }[s.type])}. ${esc(crewOf(s).join(", ") || "No crew yet")}.</p>` +
+  b.innerHTML = `<b>${esc(s.name || "New shoot")}</b><p class="muted small">${esc(ds.map(fmtDayY).join(", ") || "Pick a date")}${timeOf(s) ? ", " + esc(timeOf(s)) : ""}${s.location ? ", " + esc(s.location) : ""}. ${esc({ video: "Video", photo: "Photo", both: "Video and photo" }[s.type])}. ${esc(crewOf(s).join(", ") || "No crew yet")}.</p>` +
     (st() ? `<p class="muted small done">${st()}</p>` : `<div class="actions"><button type="button" class="btn" data-a="add">Add to Calendar</button><button type="button" class="btn ghost" data-a="edit">Edit</button><button type="button" class="btn ghost" data-a="no">Not now</button></div>`);
   const done = html => { m.cards = m.cards || {}; m.cards[k] = html; saveChats(); const a = b.querySelector(".actions"); if (a) { a.outerHTML = `<p class="muted small done">${html}</p>`; } b.classList.add("ok"); };
   const added = saved => done(`Added to the Calendar. <a href="#/calendar/${esc(datesOf(saved)[0] || "")}">See ${esc(fmtDay(datesOf(saved)[0] || ""))}</a>`);
@@ -3607,7 +3826,8 @@ function drawChats() {
   $("chatList").innerHTML = chats.length ? chats.map(c => `<div class="chat-item${cur && cur.id === c.id ? " on" : ""}" data-id="${esc(c.id)}"><button type="button"><b>${esc(c.title)}</b><span>${esc(new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</span></button><button type="button" class="ibtn plain del" aria-label="Delete chat">✕</button></div>`).join("")
     : `<p class="muted small" style="padding:8px 10px">No chats yet.</p>`;
 }
-$("histBtn").addEventListener("click", () => { const h = $("mpHist"), open = h.hidden; drawChats(); h.hidden = !open; $("histBtn").setAttribute("aria-expanded", String(open)); });
+$("histBtn").addEventListener("click", () => { const h = $("mpHist"), open = h.hidden; drawChats(); h.hidden = !open; $("histBtn").setAttribute("aria-expanded", String(open));
+  if (open) backOpen("mpHist", () => { h.hidden = true; $("histBtn").setAttribute("aria-expanded", "false"); }); else backShut("mpHist"); });
 $("newChat").addEventListener("click", newChat);
 $("chatList").addEventListener("click", e => {
   const it = e.target.closest(".chat-item"); if (!it) return;
@@ -4066,6 +4286,8 @@ function scenesRun(on, replay) {
   if (X && MC && MC.supports(hat, hold)) $("mpAv").innerHTML = hat || hold ? MC.html(false, "M", hat, hold) : face(false);
   drawFest(s);
   const C = window.XiaoMCelebrate, c = C && C.pick(s, { me: session.name });
+  // a festival with a teammate's birthday on the same day: the festival plays, and the birthday is said under it
+  if (c && c.type === "festival") { const n = (s.birthdays || []).filter(b => !b.isMe).map(b => b.name); if (n.length) c.text = `And happy birthday, ${n.join(" and ")}! 🎂`; }
   if (c && (replay || !celeSeen.has(c.key))) { celeSeen.add(c.key); celeShow(c); }   // every open plays today's greeting once (1.0.3)
   else if (replay && FX.fireworks) FX.fireworks();   // New Year's Eve has no greeting: "Play today again" plays its fireworks
 }

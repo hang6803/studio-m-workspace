@@ -259,6 +259,12 @@ test("login and a write share one scope and Code.gs bump_ still increments REV",
   assert.equal(signed.result.name, "Hang");
   assert.equal(typeof signed.result.token, "string");
   assert.equal(props.REV, undefined, "login must not bump REV");
+  // signing in is by PIN alone: nobody can pick a PIN someone else has, and your own can be set again
+  const taken = post({ fn: "setMyPin", args: ["Hang", "246810", "135790"] }); assert.equal(taken.error, undefined, taken.error);
+  api.props_().setProperty("UPIN_M", api.hash_("222222"));
+  assert.match(post({ fn: "setMyPin", args: ["Hang", "135790", "222222"] }).error || "", /can't be used/);
+  assert.equal(post({ fn: "setMyPin", args: ["Hang", "135790", "135790"] }).error, undefined);
+  signed.result.token = post({ fn: "setMyPin", args: ["Hang", "135790", "246810"] }).result.token;
 
   const saved = post({
     fn: "saveJob", token: signed.result.token,

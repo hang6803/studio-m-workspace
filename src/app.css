@@ -1096,6 +1096,8 @@ a, [role="tab"] { -webkit-tap-highlight-color: transparent }   /* no blue box on
 /* ---- 0.9.12 touch screens: the same moves, without the moving blur (the entrance keyframes skip their blur above) ---- */
 @media (pointer: coarse) {
   .scrim, .scrim[class] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important }
+  /* no blur behind the form here, so it is solid: the page never shows through the fields */
+  :root.ui1 .scrim > .sheet { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none }
 }
 
 /* 0.9.25: too many wrong PINs, the pad rests for a moment */

@@ -159,6 +159,10 @@ function clearTeamCache_() {
   REQ.team = null;
   try { cache_().remove("m:team:" + rev_()); } catch (e) {}
 }
+// Signing in is by PIN alone, so two people can't have the same one: the second would come in as the first
+function pinFree_(name, pin) {
+  const h = hash_(pin); if (signers_().some(n => n !== name && (n === XIAOM ? xiaomPin_() : pinOf_(n)) === h)) throw new Error("That PIN can't be used. Pick another 6 digits.");
+}
 const pinOf_ = name => props_().getProperty("UPIN_" + name) || "";
 const jsonProp_ = (k, d) => { try { return JSON.parse(props_().getProperty(k) || "") || d; } catch (e) { return d; } };
 const setJsonProp_ = (k, v) => props_().setProperty(k, JSON.stringify(v));
@@ -277,6 +281,7 @@ function setMyPin_(name, auth, newPin) {
     if (!(cur ? hash_(auth) === cur : !studio || auth.trim() === studio)) {
       failed_(name); throw new Error(cur ? "Current PIN is wrong" : "Studio PIN is wrong");
     }
+    pinFree_(name, newPin);
     props_().setProperty("UPIN_" + name, hash_(newPin));
     first = !cur;
   } finally { lock.releaseLock(); }
@@ -294,6 +299,7 @@ function resetPin_(name, newPin, byName, byPin) {
   if (!checkWho_(byName, byPin)) { failed_(byName); audit_("PIN reset refused", name, "wrong PIN for " + byName, byName); throw new Error("That admin PIN is wrong"); }
   if (rank_(byName) < RANK.admin) throw new Error(byName + " can't reset PINs (admin, M or boss only)");
   if (rank_(name) > rank_(byName)) throw new Error(byName + " can't reset the PIN of a " + roleOf_(name));
+  pinFree_(name, newPin);
   props_().setProperty("UPIN_" + name, hash_(newPin));
   audit_("reset PIN", name, "vouched by " + byName, byName);
   return login_(newPin, name);
@@ -307,6 +313,7 @@ function setPinFor_(name, newPin) {
   if (signers_().indexOf(name) < 0) throw new Error("Not on the team: " + name);
   if (rank_(name) > rank_(REQ.who)) throw new Error("You can't reset the PIN of a " + roleOf_(name));
   if (!PIN_RE.test(newPin)) throw new Error("PIN is 6 digits");
+  pinFree_(name, newPin);
   props_().setProperty("UPIN_" + name, hash_(newPin));
   audit_("reset PIN", name, "on the Team page");
   return people_();
@@ -357,6 +364,7 @@ function approve_(id) {
     bd[p.name] = p.birthday;
     setTeam(String(props_().getProperty("PIN") || ""), team, bd);
     clearTeamCache_();
+    if (signers_().some(n => n !== p.name && (n === XIAOM ? xiaomPin_() : pinOf_(n)) === p.hash)) throw new Error("Can't approve yet: " + p.name + " has to sign up again with another PIN");
     props_().setProperty("UPIN_" + p.name, p.hash);
     const info = jsonProp_("PEOPLE", {}); info[p.name] = { gmail: p.gmail }; setJsonProp_("PEOPLE", info);
   } finally { lock.releaseLock(); }
