@@ -1009,22 +1009,22 @@ const TITLES = { home: "Ask M", calendar: "Calendar", team: "Team", unbacked: "N
 addEventListener("hashchange", () => { if (session) { fx("nav"); render(false); } });
 // ---- Back (1.0.18). It closes what is open on top first (a form, a question, the chat list), as on any phone; then it goes
 // back a page, to where that page was scrolled. Each page visit has its number (i) in history.state; an open form adds one
-// entry of its own, and one whose form was closed by hand is marked "over", so Back steps past it.
+// entry of its own (k: how many deep on that page), and one whose form was closed by hand is marked "over", so Back steps past it.
 const NAV = { i: 0, n: 0, at: null, pos: new Map(), open: [], skip: false, back: false };
-const navMark = o => { try { history.replaceState(o, "", location.href); } catch (e) {} NAV.at = o; };
-function navStart() { const st = history.state; if (st && st.i) { NAV.n = Math.max(NAV.n, st.i); NAV.i = st.i; navMark({ i: st.i }); } else { NAV.i = ++NAV.n; navMark({ i: NAV.i }); } }
+const navMark = o => { if (NAV.at && NAV.at.k && o.i === NAV.at.i && o.k == null) o.k = NAV.at.k; try { history.replaceState(o, "", location.href); } catch (e) {} NAV.at = o; };
+function navStart() { const st = history.state; if (st && st.i) { NAV.n = Math.max(NAV.n, st.i); NAV.i = st.i; navMark(st.sheet || st.over ? { i: st.i, k: st.k, over: true } : { i: st.i }); } else { NAV.i = ++NAV.n; navMark({ i: NAV.i }); } }
 function backOpen(id, close) {
   if (DESK.matches && !matchMedia("(pointer: coarse)").matches) return;   // a Mac has Esc; its Back is for pages
   NAV.open = NAV.open.filter(o => o.id !== id); NAV.open.push({ id, close }); if (!NAV.at) navStart();
-  const o = { i: NAV.i, sheet: id }; if (NAV.at && NAV.at.over) navMark(o); else { try { history.pushState(o, "", location.href); } catch (e) {} NAV.at = o; }
+  const o = { i: NAV.i, sheet: id }; if (NAV.at && NAV.at.over) navMark(o); else { o.k = (NAV.at && NAV.at.i === NAV.i && NAV.at.k || 0) + 1; try { history.pushState(o, "", location.href); } catch (e) {} NAV.at = o; }
 }
 function backShut(id) { if (!NAV.open.some(o => o.id === id)) return; NAV.open = NAV.open.filter(o => o.id !== id); if (NAV.at && NAV.at.sheet === id) navMark({ i: NAV.i, over: true }); }
 addEventListener("popstate", () => {
   const was = NAV.at, now = history.state; NAV.at = now;
   if (!now || !now.i) { NAV.i = ++NAV.n; NAV.back = false; navMark({ i: NAV.i }); return; }   // a link: a new page visit
-  if (NAV.skip) { NAV.skip = false; if (now.i === NAV.i) return; }
+  if (NAV.skip) { NAV.skip = false; if (now.i === NAV.i) { if (now.sheet || now.over) { NAV.skip = true; history.back(); } return; } }
   else if (NAV.open.length && now.i === NAV.i) { const o = NAV.open.pop(); o.close(); if (now.sheet && !NAV.open.some(x => x.id === now.sheet)) navMark({ i: now.i, over: true }); return; }
-  if (now.over || now.sheet) { if (now.i !== NAV.i || was && was.i !== now.i) { NAV.skip = true; NAV.back = now.i !== NAV.i; NAV.i = now.i; history.back(); return; } navMark({ i: now.i, over: true }); return; }
+  if (now.over || now.sheet) { if (now.i !== NAV.i || was && was.i !== now.i) { NAV.skip = true; NAV.back = now.i !== NAV.i; NAV.i = now.i; history.back(); return; } navMark({ i: now.i, over: true }); if (was && (was.k || 0) > (now.k || 0)) history.back(); return; }
   if (now.i === NAV.i) { if (was && was.over) history.back(); return; }   // only the closed form's own entry was left: go on to the page before
   NAV.back = true; NAV.i = now.i;
 });
@@ -1843,7 +1843,8 @@ function bkToggle(row) {
 const metaRow = (...xs) => xs.filter(Boolean).map(x => `<span class="mr">${x}</span>`).join("");
 // pop-ups are drawers: they push up from the bottom edge and slide back down; drag the top of one down to put it away
 function sheetShow(sc) {
-  sc._closing = false; (sc._anims || []).forEach(a => a.cancel()); sc._anims = null; if (sc.hidden) backOpen(sc.id, () => (SHEET_CLOSE[sc.id] || (() => sheetHide(sc)))()); sc.hidden = false;
+  const shut = sc.hidden || sc._closing;   // also one still on its way out
+  sc._closing = false; (sc._anims || []).forEach(a => a.cancel()); sc._anims = null; if (shut) backOpen(sc.id, () => (SHEET_CLOSE[sc.id] || (() => sheetHide(sc)))()); sc.hidden = false;
 }
 function sheetHide(sc) {
   if (sc.hidden || sc._closing) return;
@@ -2069,38 +2070,66 @@ function removeLocalRow(id) {
 // - a save that fails is looked up in the Sheet first (a slow one may have got there), then undone alone, and kept with "Try again"
 const OUTBOX = "mOutbox";   // what hasn't reached the Sheet yet, so closing the app in the middle doesn't lose it
 const outbox = () => { const a = store.get(OUTBOX, []); return Array.isArray(a) ? a : []; };
+const WRITING = new Set(), SENT = new Map();   // on their way now; sent since signing in (those have had their own message)
 const outSet = f => { if (!DEMO) store.set(OUTBOX, f(outbox()).slice(-40)); };
 const same = (a, b) => { const n = v => v == null || v === false ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); return n(a) === n(b); };
 const isShootOp = o => /Shoot$/.test(o.fn), opRow = o => /^delete/.test(o.fn) ? null : o.args[1], opId = o => { const x = opRow(o); return x ? x.id : o.args[1]; };
 const localOf = o => (isShootOp(o) ? shoots : data.rows || []).find(x => x.id === opId(o));
 function localPut(o, row) { if (!row) { if (isShootOp(o)) shoots = shoots.filter(x => x.id !== opId(o)); else removeLocalRow(opId(o)); }
   else if (isShootOp(o)) { const i = shoots.findIndex(x => x.id === row.id); if (i < 0) shoots.push(row); else shoots[i] = row; } else upsertLocalRow(row); }
-// your changes on top of what is in the Sheet now
-function merged(base, mine, theirs) {
-  const out = { ...mine }; let other = false;
-  new Set([...Object.keys(theirs), ...Object.keys(base)]).forEach(k => { if (["id", "history", "updatedAt", "updatedBy"].includes(k) || same(theirs[k], base[k]) || !same(mine[k], base[k])) return; out[k] = theirs[k] == null ? "" : theirs[k]; other = true; });
-  if (mine.history) { const h = histOf(theirs), have = new Set(h.map(x => JSON.stringify(x))); out.history = [...h, ...histOf(mine).filter(x => !have.has(JSON.stringify(x)))].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-30); }
-  return { out, other };
+// your changes on top of what is in the Sheet now. late: an old change sent again; where the Sheet was changed since, the Sheet's stays (lost)
+const META = ["id", "history", "updatedAt", "updatedBy"];
+const changed = (base, mine) => [...new Set([...Object.keys(mine), ...Object.keys(base)])].filter(k => !META.includes(k) && !same(mine[k], base[k]));
+function merged(base, mine, theirs, late) {
+  const out = { ...mine }, lost = []; let other = false;
+  changed(base, theirs).forEach(k => { const own = !same(mine[k], base[k]); if (own && (!late || same(mine[k], theirs[k]))) return; if (own) lost.push(k); out[k] = theirs[k] == null ? "" : theirs[k]; other = true; });
+  if (mine.history) { const h = histOf(theirs), have = new Set([...h, ...histOf(base)].map(x => JSON.stringify(x)));   // only this change's own lines: one before it may not have got there
+    out.history = [...h, ...histOf(mine).filter(x => !have.has(JSON.stringify(x)))].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-30); }
+  return { out, other, lost };
 }
-const landed = (ops, bases, all, sh) => ops.every((o, i) => { if (!/^(save|delete)(Job|Shoot)$/.test(o.fn)) return true; const row = opRow(o), at = (isShootOp(o) ? sh : all.rows || []).find(x => x.id === opId(o)); return row ? !!at && (!bases[i] || String(at.updatedAt) === String(row.updatedAt)) : !at; });
+// is this very change in that row already? Its own line in the row's history (o.sign) says so, even when someone changed the row after it
+const signed = (o, at) => !!o.sign && histOf(at).some(h => h && h.at === o.sign.at && h.by === o.sign.by);
+const landed = (ops, bases, all, sh) => ops.every((o, i) => { if (!/^(save|delete)(Job|Shoot)$/.test(o.fn)) return true; const row = opRow(o), at = (isShootOp(o) ? sh : all.rows || []).find(x => x.id === opId(o)); return row ? !!at && (!bases[i] || String(at.updatedAt) === String(row.updatedAt) || signed(o, at)) : !at; });
+const FIELD = { notes: "notes", editor: "editor", drive: "drive", link: "links", name: "name", date: "date", parts: "days", dates: "days", crew: "crew", location: "place", section: "category", type: "type", backupDate: "backup", backedUp: "backup" };
 function takeFresh([all, sh]) { data = cleanRows(all); shoots = sh || []; if (all.team) team = all.team; sortedFor = null; cachedNums = null; }
 function enqueueWrite(ops, prev, errPrefix, label, keep) {
   if (!ops.length) return Promise.resolve(true);
-  const who = session && session.name, id = keep || uid(), bases = ops.map(o => (isShootOp(o) ? prev.shoots : prev.rows || []).find(x => x.id === opId(o)) || null);
+  const who = session && session.name, id = keep ? keep.id : uid(), t = keep ? keep.t || keep.at : Date.now(); let bases = ops.map(o => (isShootOp(o) ? prev.shoots : prev.rows || []).find(x => x.id === opId(o)) || null);
   pendingWrites++; persistCache();
-  outSet(a => [...a.filter(x => x.id !== id), { id, who, label, ops, bases, at: Date.now() }]);
+  if (!keep) ops.forEach((o, i) => { const h = bases[i] && opRow(o) && histOf(opRow(o)).slice(-1)[0]; if (h && h.at && !histOf(bases[i]).some(x => x && x.at === h.at && x.by === h.by)) o.sign = { at: h.at, by: h.by }; });
+  const asked = ops.map((o, i) => ({ id: opId(o), sh: isShootOp(o), row: opRow(o), keys: opRow(o) && bases[i] ? changed(bases[i], opRow(o)) : null }));
+  outSet(a => [...a.filter(x => x.id !== id), { id, who, label, ops, bases, at: Date.now(), t }]); WRITING.add(id); SENT.set(id, session);
+  // saved: an older kept change it makes pointless goes too (same fields changed again, the job deleted, or a new job this one put in the Sheet)
+  const done = () => outSet(a => a.map(x => { if (x.id === id || x.who !== who || WRITING.has(x.id) || (x.t || x.at) > t) return x;
+    const on = x.ops.map((p, k) => { const b = asked.find(y => y.id && y.id === opId(p) && y.sh === isShootOp(p)), mine = opRow(p); return !b || !!mine && !!b.row && !!x.bases[k] && !(b.keys && changed(x.bases[k], mine).every(f => b.keys.includes(f))) || !mine && !!b.row; });
+    return { ...x, ops: x.ops.filter((_, k) => on[k]), bases: x.bases.filter((_, k) => on[k]) }; }).filter(x => x.id !== id && x.ops.some(o => /(Job|Shoot)$/.test(o.fn))));
   const run = writeQ.then(async () => {
+    let kept = false;
     try {
       if (!session || session.name !== who) throw new Error("Signed out before it was saved");
-      const rev0 = data.rev, rev = bases.some(Boolean) ? await M.api("getRev") : rev0;
-      if (bases.some(Boolean) && (rev0 == null || rev !== rev0)) {   // the Sheet changed since this device read it
-        let other = false; const sh = ops.some(isShootOp) ? await M.api("getShoots") : [];
-        for (let i = 0; i < ops.length; i++) { const o = ops[i], mine = opRow(o), base = bases[i]; if (!mine || !base) continue;
-          const now = isShootOp(o) ? sh.find(x => x.id === mine.id) : await M.api("getJob", [mine.id]);
-          if (!now) { if (rev0 == null) continue; throw Object.assign(new Error("someone deleted it meanwhile"), { gone: true }); }
-          const m = merged(base, mine, now); if (!m.other) continue;
-          other = true; ops[i] = { fn: o.fn, args: ["", m.out] }; const here = localOf(o); if (here && here.updatedAt === mine.updatedAt) localPut(o, m.out); }
-        if (other) { drawAll(); toast("Someone else changed this too. Both changes are kept."); }
+      const rev0 = data.rev, look = keep || bases.some(Boolean), rev = look ? await M.api("getRev") : rev0;
+      if (look && (keep || rev0 == null || rev !== rev0)) {   // the Sheet changed since this device read it
+        let other = false; const sh = ops.some(isShootOp) ? await M.api("getShoots") : [], skip = new Set(), gone = [], lost = new Map();
+        // not in the Sheet because its own first save failed too, not because someone deleted it
+        const unborn = o => outbox().some(x => x.id !== id && x.ops.some((p, k) => opId(p) === opId(o) && isShootOp(p) === isShootOp(o) && opRow(p) && !x.bases[k]));
+        for (let i = 0; i < ops.length; i++) { const o = ops[i], mine = opRow(o), base = bases[i]; if (!/^save(Job|Shoot)$/.test(o.fn) || !base && !keep) continue;
+          const now = isShootOp(o) ? sh.find(x => x.id === mine.id) : await M.api("getJob", [mine.id]), put = row => { const here = localOf(o); if (here && here.updatedAt === mine.updatedAt) localPut(o, row); };
+          if (!now) { if (base && !unborn(o)) { put(null); skip.add(i); gone.push(o); } continue; }
+          if (!base || keep && signed(o, now)) { put(now); skip.add(i); continue; }   // it got there after all
+          const seen = now.updatedBy === who || now.updatedAt === base.updatedAt || outbox().some(x => x.ops.some((p, k) => opId(p) === mine.id && x.bases[k] && x.bases[k].updatedAt === now.updatedAt));
+          const m = merged(base, mine, now, keep && String(now.updatedAt) > String(mine.updatedAt)); if (!m.other) continue;
+          m.lost.forEach(k => lost.set(FIELD[k] || k, k === "notes" ? mine.notes : lost.get(FIELD[k] || k) || ""));
+          if (!changed(now, m.out).length) { put(now); skip.add(i); continue; }
+          if (!seen) other = true;
+          m.out.updatedAt = new Date().toISOString(); ops[i] = { ...o, args: ["", m.out] }; bases[i] = now; put(m.out); }
+        ops = ops.filter((_, i) => !skip.has(i)); bases = bases.filter((_, i) => !skip.has(i));
+        if (gone.length && !ops.some(o => /(Job|Shoot)$/.test(o.fn))) throw Object.assign(new Error("it was deleted meanwhile"), { gone: true });
+        outSet(a => a.map(x => x.id === id ? { ...x, ops, bases } : x));
+        if (skip.size || other || lost.size) drawAll();
+        if (gone.length) toast(`${label ? label + ": " : ""}the other half was deleted meanwhile. The rest is saved.`);
+        if (lost.size) { kept = true; const n = lost.get("notes"); toast(`${label ? label + ": " : ""}changed again since, so the newer ${[...lost.keys()].join(" and ")} stays.${n ? ` Your notes were: "${n.length > 160 ? n.slice(0, 160) + "…" : n}"` : ""}`); }
+        else if (other) toast("Someone else changed this too. Both changes are kept.");
+        if (!ops.some(o => /(Job|Shoot)$/.test(o.fn))) { done(); data.rev = null; return kept ? "kept" : true; }
       }
       const jobOps = ops.filter(o => o.fn === "saveJob" || o.fn === "deleteJob"); let muts = 0;
       if (canBatch && jobOps.length > 1) {
@@ -2109,20 +2138,20 @@ function enqueueWrite(ops, prev, errPrefix, label, keep) {
       } else for (const o of jobOps) { await M.api(o.fn, o.args); muts++; }
       for (const o of ops) if (!jobOps.includes(o)) { await M.api(o.fn, o.args); if (isShootOp(o)) muts++; }
       if (typeof data.rev === "number" && rev === rev0) data.rev += muts; else data.rev = null;
-      outSet(a => a.filter(x => x.id !== id));
-      return true;
+      done();
+      return kept ? "kept" : true;
     } catch (e) {
       let fresh = null; if (session && session.name === who) try { fresh = await loadData(); } catch (x) {}
-      if (fresh && landed(ops, bases, fresh[0], fresh[1] || [])) { outSet(a => a.filter(x => x.id !== id)); if (pendingWrites === 1) takeFresh(fresh); drawAll(); return true; }
+      if (!e.gone && fresh && landed(ops, bases, fresh[0], fresh[1] || [])) { done(); if (pendingWrites === 1) takeFresh(fresh); drawAll(); return true; }
       // undo this one only; a newer change to the same job or shoot stays
       ops.forEach((o, i) => { const here = localOf(o), mine = opRow(o); if (mine ? here && here.updatedAt === mine.updatedAt : !here && bases[i]) localPut(o, bases[i]); });
       data.rev = null; if (fresh && pendingWrites === 1) takeFresh(fresh);
       drawAll();
       if (e.gone) { outSet(a => a.filter(x => x.id !== id)); toast(`${errPrefix}: ${e.message}.`); }
-      else if (session) toastBad(`${errPrefix}${label ? ` (${label})` : ""}: ${sayErr(e)}`, "Try again", () => resend(id), true);
+      else if (session) toastBad(`${errPrefix}${label ? ` (${label})` : ""}: ${sayErr(e)}`, "Try again", resendAll, true);
       return false;
     } finally {
-      pendingWrites--; persistCache();
+      pendingWrites--; WRITING.delete(id); persistCache();
       if (!pendingWrites && session) M.api("getRev").then(r => { if (!pendingWrites && r !== data.rev) refresh(); }).catch(() => {});
     }
   });
@@ -2135,18 +2164,26 @@ const sayErr = e => /abort|failed to fetch|load failed|network|timed out/i.test(
 const enqueueJobWrite = (ops, prevRows, errPrefix, label) => enqueueWrite(ops, { rows: prevRows, shoots }, errPrefix, label);
 // send a kept change again: worked out on today's data, so it can't bring back an old copy of the rest
 function resend(id) {
-  const x = outbox().find(o => o.id === id); if (!x || !session || x.who !== session.name) return;
-  const prev = { rows: [], shoots: [] }; x.ops.forEach((o, i) => { if (x.bases[i]) prev[isShootOp(o) ? "shoots" : "rows"].push(x.bases[i]);
-    const mine = opRow(o), now = localOf(o); if (/(Job|Shoot)$/.test(o.fn)) localPut(o, mine && x.bases[i] && now ? merged(x.bases[i], mine, now).out : mine); });
-  data.rev = null; drawAll(); enqueueWrite(x.ops, prev, "It didn't save", x.label, id).then(ok => { if (ok) toast(`Saved: ${x.label || "your change"}`); });
+  const x = outbox().find(o => o.id === id); if (!x || !session || x.who !== session.name || WRITING.has(id)) return null;
+  const prev = { rows: [], shoots: [] }; x.ops.forEach((o, i) => { const base = x.bases[i], mine = opRow(o), now = localOf(o); if (base) prev[isShootOp(o) ? "shoots" : "rows"].push(base);
+    if (!/(Job|Shoot)$/.test(o.fn) || mine && !!base !== !!now) return;   // a new one that did get there, or one that is gone: sorted out when it is sent
+    localPut(o, mine && now ? { ...merged(base, mine, now, String(now.updatedAt) > String(mine.updatedAt)).out, updatedAt: mine.updatedAt } : mine); });
+  data.rev = null; drawAll(); return enqueueWrite(x.ops, prev, "It didn't save", x.label, x).then(ok => ok === true && (x.label || "your change"));
+}
+// everything kept goes again, oldest first, so one press is enough and a newer change always lands last
+async function resendAll() {
+  if (!session) return; for (let i = TOASTS.length; i--;) if (TOASTS[i].label === "Try again" || TOASTS[i].label === "Save now") TOASTS.splice(i, 1);
+  const list = outbox().filter(x => x.who === session.name && !WRITING.has(x.id)).sort((a, b) => (a.t || a.at) - (b.t || b.at));
+  if (!list.length) return toast("Nothing left to save: it was changed again or deleted since.");
+  const got = [...new Set((await Promise.all(list.map(x => resend(x.id)))).filter(Boolean))]; if (got.length) toast(`Saved: ${got.length < 3 ? got.join(" and ") : got.length + " changes"}`);
 }
 // after signing in: something from last time that never got through
 function outCheck() {
   if (DEMO || !session || session.offline || pendingWrites) return;
-  const mine = outbox().filter(x => x.who === session.name), done = mine.filter(x => landed(x.ops, x.bases, data, shoots) || Date.now() - x.at > 14 * 864e5);
+  const mine = outbox().filter(x => x.who === session.name && !WRITING.has(x.id) && SENT.get(x.id) !== session), done = mine.filter(x => landed(x.ops, x.bases, data, shoots) || Date.now() - x.at > 14 * 864e5);
   if (done.length) outSet(a => a.filter(x => !done.some(d => d.id === x.id)));
   const left = mine.filter(x => !done.includes(x)); if (!left.length || outCheck.told === session) return; outCheck.told = session;
-  toastBad(left.length === 1 ? `Not saved last time: ${left[0].label || "a change"}` : `${left.length} changes weren't saved last time`, "Save now", () => left.forEach(x => resend(x.id)), true);
+  toastBad(left.length === 1 ? `Not saved last time: ${left[0].label || "a change"}` : `${left.length} changes weren't saved last time`, "Save now", resendAll, true);
 }
 function jfCats() {
   const cfg = (data.settings && data.settings["settings/categories"]) || {};
@@ -2224,8 +2261,11 @@ function jfFill(r, tw, no, pre) {
   document.querySelectorAll("[data-jf-edit]").forEach(el => { el.hidden = !r; });   // as in Backup: editor, notes and links come with the backup
   $("jfDel").hidden = !r; $("jfCfm").hidden = true; $("jfActs").hidden = false; $("jfMsg").textContent = "";
   $("jfTypeLbl").textContent = r ? "Job type" : "What does this job have?";
-  jfType(); jfDrives();
+  jfType(); jfDrives(); jf.was = jfPayload();
 }
+// what the job form shows for a row
+const formOf = r => { const j = splitJob(r); return { name: j.title || "", cat: baseOf(sectionOf(r)), parts: (j.parts.length ? j.parts : [{ date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : "", label: "" }]).filter(p => p.date || p.label), type: twinOf(r) ? "both" : isPhotoSec(sectionOf(r)) ? "photo" : "video",
+  drives: drivesOf(r).map(d => d.toUpperCase()).filter(d => d !== "未知"), editor: r.editor || (session && session.name) || "", notes: r.notes || "", link: String(r.link || "") }; };
 function closeJob() { if (!$("jobScrim").hidden) fx("close"); sheetHide($("jobScrim")); jf = null; }
 function normLink(v) {
   v = String(v || "").trim(); if (!v) return "";
@@ -2235,7 +2275,7 @@ function normLink(v) {
 function jfPayload() {
   const parts = jfParts().filter(p => p.date || p.label);
   const no = $("jfNo").value.trim();
-  return { id: jf.r ? jf.r.id : "", newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
+  return { id: jf.r ? jf.r.id : "", was: jf.was, from: jf.r, newDrives: jf.extra.slice(), cat: $("jfCat").value, name: $("jfName").value.trim(), parts, type: jf.type, tick: { ...jf.tick },
     drives: [...jf.drives], editor: $("jfEditor").value.trim(), notes: $("jfNotes").value.trim(),
     link: $("jfLinks").value.split(/\n/).map(x => x.trim()).filter(Boolean).join("\n"),
     no: no && String(no) !== String(jf.no) ? +no : null };
@@ -2290,10 +2330,14 @@ function planJobWrite(p) {
   }
   const orig = (data.rows || []).find(x => x.id === p.id);
   if (!orig) return { ok: false, stale: true, msg: "This job isn't in Backup any more. It may have been deleted." };
+  const kept = k => !!p.was && same(p[k], p.was[k]), mineToo = { drive: kept("drives"), editor: kept("editor"), notes: kept("notes"), link: kept("link") };   // not changed in this form
+  // someone else's change came in while the form was open: what you didn't touch is theirs, not the old value the form still shows
+  if (p.was && p.from && (String(orig.updatedAt) !== String(p.from.updatedAt) || !!twinOf(orig) !== (p.was.type === "both"))) { const now = formOf(orig), q = { ...p, was: null };
+    Object.keys(now).forEach(k => { if (kept(k)) q[k] = now[k]; }); if (p.tick && (p.tick.video && q.type === "photo" || p.tick.photo && q.type === "video")) q.type = "both"; q.kept = mineToo; return planJobWrite(q); }
   const prevRows = (data.rows || []).slice();
   const yr = date ? date.slice(0, 4) : String(orig.year || bk.year || new Date().getFullYear());
   const textDate = orig.date && !/^\d{4}-\d{2}-\d{2}$/.test(orig.date) && !date;   // "Mar 2026": the form can't show it, so an untouched date stays
-  const theirs = k => { const v = { drive, editor: p.editor, notes: p.notes, link }[k]; return same(String(v || "").toUpperCase(), String(orig[k] || "").toUpperCase()); };   // not changed in this form
+  const theirs = k => (p.kept || mineToo)[k];
   const twinBefore = twinOf(orig);
   let ownIsP = isPhotoSec(sectionOf(orig));
   const wantP = p.type !== "video", wantV = p.type !== "photo";
@@ -2673,7 +2717,7 @@ $("askScrim").addEventListener("click", e => { if (e.target === $("askScrim") &&
 
 let editing = null, sfType = "both", sfCrew = new Set();
 function openShoot(s, onSaved) {
-  editing = { ...s, onSaved };
+  editing = { ...s, onSaved, had: !!s.id && shoots.some(x => x.id === s.id) };
   const ds = datesOf(s).sort();
   $("sfTitle").textContent = s.id ? "Edit shoot" : "New shoot";
   $("sfName").value = s.name || ""; $("sfFrom").value = ds[0] || ""; $("sfTo").value = ds.length > 1 ? ds[ds.length - 1] : "";
@@ -2705,6 +2749,14 @@ $("shootForm").addEventListener("submit", e => {
   const s = { id: old.id || uid(), name: $("sfName").value.trim(), dates: dates.join(","), location: $("sfLoc").value.trim(), type: sfType,
     crew: [...sfCrew].join(","), notes: MSched.pack($("sfTime").value.trim(), $("sfNotes").value.trim()), jobId: old.jobId || "",
     createdBy: old.createdBy || session.name, createdAt: old.createdAt || now, updatedBy: session.name, updatedAt: now };
+  // changed by someone else while the form was open: what you didn't touch is theirs
+  const cur = old.id && shoots.find(x => x.id === old.id);
+  if (old.had && !cur) { $("sfMsg").textContent = "This shoot isn't in the Calendar any more. It may have been deleted."; return; }
+  if (cur && cur.updatedAt !== old.updatedAt) {
+    if (s.name === String(old.name || "").trim()) s.name = cur.name; if (s.dates === was.join(",")) s.dates = datesOf(cur).join(","); if (s.location === String(old.location || "").trim()) s.location = cur.location || "";
+    if (s.type === (old.type || "both")) s.type = cur.type || "both"; if (s.crew === crewOf(old).join(",")) s.crew = crewOf(cur).join(","); s.jobId = cur.jobId || "";
+    const tm = $("sfTime").value.trim(), nt = $("sfNotes").value.trim(); s.notes = MSched.pack(tm === timeOf(old) ? timeOf(cur) : tm, nt === notesOf(old).trim() ? notesOf(cur) : nt);
+  }
   const prevShoots = shoots.slice();
   const i = shoots.findIndex(x => x.id === s.id); if (i < 0) shoots.push(s); else shoots[i] = s;
   persistCache(); closeShoot(); toast("Shoot saved"); saved(); selDay = dates[0]; const d = parseYmd(dates[0]); calY = d.getFullYear(); calM = d.getMonth();
@@ -2938,7 +2990,7 @@ function shootName(t, who, d) {
   t = " " + t + " "; const any = /[a-z]/i;
   (who || []).forEach(n => { t = any.test(n) ? t.replace(new RegExp("(^|[^a-z])" + n + "(?:'s)?(?![a-z])", "ig"), "$1 ") : t.split(n).join(" "); }); Object.keys((d && d.nick) || {}).forEach(w => { t = t.replace(w, " "); });
   t = t.replace(/\b(?:to|in|into|on)\s+(?:the |my |our )?calendar\b|\bsave the date\b|(?:加|放)(?:进|入|到)\s*(?:日历|calendar)|日历里?/gi, " ").replace(/\((?:video|photo|both)\)/gi, " ");
-  const LEAD = /^[\s,，。.:：;；、&+-]*(?:(?:please|can you|could you|pls|help me|add|book|schedule|put|block|create|new|calendar|a|an|the|shoot|event|for|with|on|at|in|and|to|me|my|i|video|photo|tolong|tambah)\b(?!')|帮我|帮忙|麻烦|请|把|加(?!坡|油)一?个?|安排一?个?|排一?个?|记一下|要去?拍|去拍|拍摄|拍|行程|一个|新的|新(?=\s)|我们?|和|跟|在|的|有|个|视频|录像|照片)/i, TAIL = /(?:[\s,，。.:：;；、&+-]|\b(?:on|at|in|for|with|and|to|from|by|please|pls|shoot|video|photo|me|my|i)\b|和|跟|在|去拍|要拍|拍摄|拍|到|至|的|视频|录像|照片|帮我(?:加|安排|记)?|我)$/i;
+  const LEAD = /^[\s,，。.:：;；、&+-]*(?:(?:please|can you|could you|pls|help me|add|book|schedule|put|block|create|new(?! year)|calendar|a|an|the|shoot|event|for|with|on|at|in|and|to|me|my|i|video|photo|tolong|tambah)(?![\w'&-])|帮我|帮忙|麻烦|请|把|加(?!坡|油)一?个?|安排一?个?|排一?个?|记一下|要去?拍|去拍|拍摄|拍|行程|一个|新的|新(?=\s)|我们?|和|跟|在|的|有|个|视频|录像|照片)/i, TAIL = /(?:[\s,，。.:：;；、&+-]|\b(?:on|at|in|for|with|and|to|from|by|please|pls|shoot|video|photo|me|my|i)\b|和|跟|在|去拍|要拍|拍摄|拍|到|至|的|视频|录像|照片|帮我(?:加|安排|记)?|我)$/i;
   t = t.replace(/\b(on|at|in|for|with|from|by|and|to)\s+(?=(?:on|at|in|for|with|from|by|and|to)\b|[,，;；])/gi, " ").replace(/\s+/g, " ").trim();
   for (let i = 0, was; i < 14 && was !== t; i++) { was = t; t = t.replace(LEAD, "").trim(); }
   for (let i = 0, was; i < 14 && was !== t; i++) { was = t; t = t.replace(TAIL, "").trim(); }
@@ -2982,13 +3034,14 @@ function localM(q, sure, many) {
   }
   if (window.MBrain && MBrain.writes(q) && !sure && !datesIn(q).length) return zh ? "这个要 AI 帮忙写。现在连不上 AI，等一下再试，或者先问我资料：我找得到备份、拍摄和硬盘。" : "Writing that needs the AI, and it can't be reached right now. Try again in a bit. Meanwhile I can still look up backups, shoots and drives.";
   if (it === "add") {
-    const d = learnDb(), tm = MSched.time(q), dd = MSched.dates(tm.rest, Date.now()), ds = dd.days;
+    const d = learnDb(), tm = MSched.time(q), dd = MSched.dates(tm.text, Date.now()), ds = dd.days;
     // several jobs in one line, each with its own day: "5 Jan Lim dinner and 7 Jan Tan launch"
     const parts = q.split(/\s*(?:\band\b|&|,|，|；|;|\+|和|还有)\s*/i).filter(Boolean); if (!many && parts.length > 1 && ds.length > 1) { const own = parts.map(x => MSched.dates(MSched.time(x).rest, Date.now())); if (own.every(o => o.days.length && shootName(o.rest, [], d).length > 1)) { const cards = parts.map(x => localM(x, "add", true)); return (zh ? `好，${cards.length} 个，确认一下：` : `Got it: ${cards.length} shoots. Check them, then tap Add:`) + cards.map(c => "\n" + (c.match(/```shoot[\s\S]*```/) || [""])[0]).join(""); } }
-    let text = dd.rest; const locM = text.match(/(?:\bat\b|\bin\b|@|在)\s*([^\s,，。.;；]{2,30}(?:\s[A-Z][^\s,，。]*)?)/), loc = (locM && locM[1]) || d.loc.find(l => q.toLowerCase().includes(l.toLowerCase())) || "";
+    let text = dd.text; const locM = text.match(/(?:\bat\b|\bin\b|@|在)\s*([^\s,，。.;；]{2,30}(?:\s[A-Z][^\s,，。]*)?)/), loc = (locM && locM[1]) || d.loc.find(l => q.toLowerCase().includes(l.toLowerCase())) || "";
     const type = /video|录像|视频|摄像/i.test(q) && !/photo|照片|拍照|摄影/i.test(q) ? "video" : /photo|照片|拍照|摄影/i.test(q) && !/video|视频|录像|摄像/i.test(q) ? "photo" : "both";
     if (window.MBrain) text = text.replace(/[a-z-]+/gi, w => { const f = MBrain.spell(w.toLowerCase()); return f === w.toLowerCase() ? w : f; });
     if (locM) text = text.replace(locM[0], " "); else if (loc) text = text.replace(loc, " ");
+    text = text.replace(/[\u0001\u0002]+/g, " ");   // where the day and the time were
     const name = shootName(text, who, d);
     const card = { name: name || (zh ? "新拍摄" : "New shoot"), dates: ds, time: tm.time, location: loc, type, crew: who.length ? who : [session.name], notes: "" };
     return (zh ? (ds.length ? "好，帮你排好了，确认一下：" : "日期没听清楚，点 Edit 选日期：") : (ds.length ? "Got it. Check this and tap Add:" : "I couldn't catch the date. Tap Edit to pick it:")) + "\n```shoot\n" + JSON.stringify(card) + "\n```";

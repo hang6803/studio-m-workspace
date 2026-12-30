@@ -27,6 +27,19 @@ test("today, tomorrow and weekdays in three languages", () => run(dec30, [
 test("times", () => run(dec30, [["9am to 1pm", "", "9am - 1pm"], ["10-1pm", "", "10am - 1pm"], ["9-11pm", "", "9pm - 11pm"], ["2.30pm - 8.30pm", "", "2.30pm - 8.30pm"], ["晚上7点半到9点", "", "7.30pm - 9pm"], ["早上9点", "", "9am"], ["14:00-16:30", "", "2pm - 4.30pm"], ["12.12 sale", "", ""], ["5 people", "", ""]]));
 test("the year someone means", () => { for (const [q, y] of [["what wasn't backed up last year", "2026"], ["去年", "2026"], ["前年", "2025"], ["tahun lepas", "2026"], ["in 2024", "2024"], ["2025年", "2025"], ["Mun's jobs", ""], ["new year countdown", ""]]) assert.equal(S.yearIn(q, jan1), y, q); });
 
+test("the weekday beside a date only repeats it; a number or weekday elsewhere is part of the name", () => { const bad = [];
+  for (const [q, days, rest] of [
+    ["roadshow Fri 1 Jan to Sun 3 Jan", "2027-01-01,2027-01-02,2027-01-03", "roadshow"], ["roadshow Fri 1 Jan - Sun 3 Jan at Ipoh", "2027-01-01,2027-01-02,2027-01-03", "roadshow at Ipoh"],
+    ["roadshow Sat 9 Jan and Sun 10 Jan", "2027-01-09,2027-01-10", "roadshow"], ["Sat 9 Jan & Sun 10 Jan Mazda roadshow", "2027-01-09,2027-01-10", "Mazda roadshow"],
+    ["Lim engagement 9 jan (Sat)", "2027-01-09", "Lim engagement"], ["Lim engagement (Sat, 9 jan) KL", "2027-01-09", "Lim engagement KL"], ["1月9日（周六）陈家婚礼", "2027-01-09", "陈家婚礼"],
+    ["18th Convocation 9 jan", "2027-01-09", "18th Convocation"], ["2nd day AVM 12 jan", "2027-01-12", "2nd day AVM"], ["5th wedding Lim 9 jan", "2027-01-09", "5th wedding Lim"], ["1st Avenue mall tomorrow", "2026-12-31", "1st Avenue mall"], ["9 jan and 10th", "2027-01-09,2027-01-10", ""], ["5th and 7th Lim", "2027-01-05,2027-01-07", "Lim"],
+    ["Seri Wed event 9 jan", "2027-01-09", "Seri Wed event"], ["Black Friday sale 9 jan", "2027-01-09", "Black Friday sale"], ["Sunday Times gala 9 jan", "2027-01-09", "Sunday Times gala"], ["星期天咖啡 开幕 1月9号", "2027-01-09", "星期天咖啡 开幕"],
+    ["wedding 9/10 jan", "2027-01-09,2027-01-10", "wedding"], ["wedding 9/1", "2027-01-09", "wedding"], ["9/10/11 Jan", "2027-01-09,2027-01-10,2027-01-11", ""]]) {
+    const r = read(q, dec30); if (r.days !== days || r.rest !== rest) bad.push(`${q} -> ${r.days} "${r.rest}"`); } assert.deepEqual(bad, []); });
+test("a long list of numbers is read at once", () => { const n = Array.from({ length: 1200 }, (_, i) => i % 31 + 1);
+  for (const q of [n.join(", "), "please edit clips " + n.slice(0, 40).join(", "), "5th, ".repeat(1000), "1, ".repeat(1600), "5号, ".repeat(1000), "1月" + n.join("、"), n.join(" and "), "1/".repeat(2500), "Sat ".repeat(1200), " ".repeat(5000) + "1", "(".repeat(5000), "9 jan ".repeat(800)]) {
+    const t0 = performance.now(); S.dates(q, dec30); S.time(q); S.parse(q, { today: dec30 }); const ms = performance.now() - t0; assert.ok(ms < 700, `${q.slice(0, 20)}: ${Math.round(ms)} ms`); } });
+
 const cards = (q, today) => plain(S.parse(q, { team: ["Hang", "Mun"], today })).map(c => c.dates.join("+") + " " + c.name);
 test("a schedule: Maybank isn't May", () => assert.deepEqual(cards("5th - Maybank dinner, 7pm @Hang\n7th - Mazda launch, 10am @Mun\n9th - AVM opening, 2pm", dec30), ["2027-01-05 Maybank dinner", "2027-01-07 Mazda launch", "2027-01-09 AVM opening"]));
 test("a schedule over two months, with and without headers", () => {
